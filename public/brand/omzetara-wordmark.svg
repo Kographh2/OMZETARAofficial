@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="120" viewBox="0 0 560 120" role="img" aria-labelledby="omz-wordmark-title">
+  <title id="omz-wordmark-title">OMZETARA</title>
+  <defs>
+    <linearGradient id="omz-wordmark-blue" x1="18" y1="104" x2="102" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0B3FCB"/>
+      <stop offset="0.5" stop-color="#1668FF"/>
+      <stop offset="1" stop-color="#5BC4FF"/>
+    </linearGradient>
+    <clipPath id="omz-wordmark-circle">
+      <circle cx="60" cy="60" r="52"/>
+    </clipPath>
+    <mask id="omz-wordmark-slash" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120">
+      <rect width="120" height="120" fill="#fff"/>
+      <path d="M-4 118C40 112 25 84 60 60S80 8 124 2" fill="none" stroke="#000" stroke-width="17"/>
+    </mask>
+  </defs>
+  <g clip-path="url(#omz-wordmark-circle)" mask="url(#omz-wordmark-slash)">
+    <rect width="120" height="120" fill="url(#omz-wordmark-blue)"/>
+  </g>
+  <text x="138" y="86" font-family="'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif" font-size="58" font-weight="800" letter-spacing="-2.6" fill="#0B1F44">OMZETARA</text>
+</svg>

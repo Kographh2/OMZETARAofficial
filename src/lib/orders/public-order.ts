@@ -1,0 +1,196 @@
+import "server-only";
+import { createAdminClient } from "@/lib/supabase/server";
+import { getPublicStore } from "@/lib/storefront";
+import { getPaymentAvailability } from "@/lib/payments";
+import { BinderPayError, prepareCashPayment, prepareQrisPayment } from "@/lib/payments/qris";
+import { checkCashLocation } from "@/lib/geo";
+import { checkOfflineQueueAge, type OfflineQueueRejection } from "@/lib/offline/age";
+import { publicOrderSchema } from "@/lib/validation";
+
+export type RpcOrderResult = {
+  order_id: string;
+  order_number: string;
+  public_token: string;
+  total_idr: number;
+  paid: boolean;
+  replayed: boolean;
+};
+
+export type PublicOrderResult =
+  | {
+      ok: true;
+      order: RpcOrderResult;
+      paymentWarning: string | null;
+      offline: boolean;
+    }
+  | { ok: false; error: string; code?: OfflineQueueRejection };
+
+export const OFFLINE_ORDER_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+const ERROR_MESSAGES: Record<string, string> = {
+  ORDERING_DISABLED: "Toko sedang tidak menerima pesanan saat ini.",
+  LICENSE_INACTIVE: "Toko belum aktif untuk menerima pesanan.",
+  TENANT_NOT_ACTIVE: "Toko sedang tidak menerima pesanan.",
+  TENANT_NOT_WRITABLE: "Toko sedang tidak menerima pesanan.",
+  MIN_ORDER_NOT_MET: "Total pesanan belum memenuhi minimum pesanan.",
+  PRODUCT_UNAVAILABLE: "Salah satu produk sudah tidak tersedia. Muat ulang halaman.",
+  INVALID_OPTION: "Pilihan produk tidak valid. Muat ulang halaman.",
+  INVALID_QUANTITY: "Jumlah item tidak valid.",
+  DISCOUNT_NOT_ALLOWED: "Diskon tidak dapat digunakan pada pesanan mandiri.",
+  INVALID_ORDER_TYPE: "Jenis pesanan tidak tersedia.",
+  ORDER_TYPE_DISABLED: "Jenis pesanan ini sedang tidak tersedia.",
+};
+
+function mapError(message: string | undefined): string {
+  if (!message) return "Pesanan belum dapat dibuat. Coba lagi.";
+  for (const [code, text] of Object.entries(ERROR_MESSAGES)) {
+    if (message.includes(code)) return text;
+  }
+  if (message.includes("REQUIRED_OPTION_MISSING")) return "Pilihan wajib produk belum lengkap.";
+  console.error("[public-order] rpc gagal:", message);
+  return "Pesanan belum dapat dibuat. Coba lagi.";
+}
+
+/**
+ * Server-authoritative public order creation. Offline queues only ever carry
+ * cash orders; the server still recomputes every price and validates the store
+ * geofence before accepting anything.
+ */
+export async function submitPublicOrder(input: {
+  slug: string;
+  payload: unknown;
+}): Promise<PublicOrderResult> {
+  const parsed = publicOrderSchema.safeParse(input.payload);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "invalid",
+      error: parsed.error.issues[0]?.message ?? "Data pesanan tidak valid.",
+    };
+  }
+
+  const offline = Boolean(parsed.data.offlineQueuedAt);
+  if (offline) {
+    const age = checkOfflineQueueAge(
+      parsed.data.offlineQueuedAt as string,
+      OFFLINE_ORDER_MAX_AGE_MS,
+    );
+    if (age === "expired") {
+      return {
+        ok: false,
+        code: "expired",
+        error: "Pesanan offline sudah kedaluwarsa. Silakan buat pesanan baru.",
+      };
+    }
+    if (age === "invalid") {
+      return {
+        ok: false,
+        code: "invalid",
+        error: "Waktu pesanan offline tidak valid.",
+      };
+    }
+    if (parsed.data.paymentMethod !== "cash") {
+      return {
+        ok: false,
+        code: "invalid",
+        error: "QRIS tidak tersedia saat offline. Gunakan pembayaran tunai.",
+      };
+    }
+  }
+
+  const storeResult = await getPublicStore(input.slug);
+  if (storeResult.status !== "ok") {
+    return { ok: false, error: storeResult.reason };
+  }
+  const store = storeResult.store;
+  if (!store.orderingOpen) {
+    return { ok: false, error: store.closedReason ?? "Toko sedang tutup." };
+  }
+
+  if (parsed.data.paymentMethod === "qris" && !getPaymentAvailability().enabled) {
+    return { ok: false, error: "QRIS belum aktif. Pilih pembayaran tunai." };
+  }
+  if (parsed.data.paymentMethod === "cash") {
+    if (!store.settings.cash_orders_enabled) {
+      return { ok: false, error: "Pembayaran tunai online sedang dinonaktifkan." };
+    }
+    const locationCheck = checkCashLocation(
+      {
+        latitude: store.settings.store_latitude,
+        longitude: store.settings.store_longitude,
+      },
+      store.settings.cash_geofence_radius_m,
+      parsed.data.location,
+      Date.now(),
+      offline ? OFFLINE_ORDER_MAX_AGE_MS : undefined,
+    );
+    if (!locationCheck.ok) {
+      return { ok: false, error: locationCheck.reason ?? "Lokasi belum terverifikasi." };
+    }
+  }
+
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc("create_order", {
+    p_tenant_id: store.tenant.id,
+    p_branch_id: null,
+    p_source: "self_order",
+    p_order_type: parsed.data.orderType,
+    p_customer_name: parsed.data.customerName,
+    p_customer_contact: parsed.data.customerContact ?? null,
+    p_notes: parsed.data.notes ?? null,
+    p_items: parsed.data.items,
+    p_discount: null,
+    p_actor_user_id: null,
+    p_actor_role: null,
+    p_idempotency_key: parsed.data.idempotencyKey,
+    p_payment_method: null,
+    p_payment_provider: null,
+    p_payment_reference: null,
+  });
+
+  if (error || !data) {
+    return { ok: false, error: mapError(error?.message) };
+  }
+
+  const order = data as RpcOrderResult;
+  let paymentWarning: string | null = null;
+  try {
+    if (parsed.data.paymentMethod === "cash") {
+      await prepareCashPayment({
+        tenantId: store.tenant.id,
+        orderId: order.order_id,
+        amountIdr: Number(order.total_idr),
+        source: "self_order",
+      });
+    } else {
+      await prepareQrisPayment({
+        tenantId: store.tenant.id,
+        orderId: order.order_id,
+        amountIdr: Number(order.total_idr),
+        source: "self_order",
+      });
+    }
+  } catch (paymentError) {
+    console.error(
+      "[public-order] pembayaran gagal disiapkan:",
+      paymentError instanceof BinderPayError ? paymentError.code : "unknown",
+    );
+    paymentWarning =
+      parsed.data.paymentMethod === "cash"
+        ? "Pesanan dibuat, tetapi data pembayaran tunai gagal disiapkan. Tunjukkan halaman ini ke kasir."
+        : "Pesanan dibuat, tetapi QRIS gagal disiapkan. Tunjukkan halaman ini ke kasir atau hubungi toko.";
+  }
+
+  if (offline && parsed.data.offlineQueuedAt) {
+    const { error: offlineError } = await admin
+      .from("orders")
+      .update({ offline_created_at: parsed.data.offlineQueuedAt })
+      .eq("id", order.order_id)
+      .eq("tenant_id", store.tenant.id);
+    if (offlineError) {
+      console.warn("[public-order] offline_created_at gagal disimpan:", offlineError.message);
+    }
+  }
+
+  return { ok: true, order, paymentWarning, offline };
+}

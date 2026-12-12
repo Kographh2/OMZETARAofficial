@@ -1,0 +1,86 @@
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+import { getPublicSupabaseConfig, getRootDomain } from "@/lib/config";
+
+export async function updateSession(request: NextRequest): Promise<NextResponse> {
+  let response = NextResponse.next({ request });
+
+  const config = getPublicSupabaseConfig();
+  if (config) {
+    try {
+      const supabase = createServerClient(config.url, config.anonKey, {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
+            for (const { name, value } of cookiesToSet) {
+              request.cookies.set(name, value);
+            }
+            response = NextResponse.next({ request });
+            for (const { name, value, options } of cookiesToSet) {
+              response.cookies.set(name, value, options);
+            }
+          },
+        },
+      });
+      await supabase.auth.getUser();
+    } catch {
+      // A temporary auth outage must not take down public pages.
+    }
+  }
+
+  return response;
+}
+
+export function applyHostRouting(request: NextRequest): NextResponse | null {
+  const rootDomain = getRootDomain();
+  if (!rootDomain) return null;
+
+  const host = (request.headers.get("host") || "").split(":")[0].toLowerCase();
+  if (!host || !host.endsWith(rootDomain) || host === rootDomain || host === `www.${rootDomain}`) {
+    return null;
+  }
+
+  const pathname = request.nextUrl.pathname;
+  if (
+    pathname.startsWith("/_next") ||
+    pathname.startsWith("/api") ||
+    pathname.startsWith("/auth") ||
+    pathname.startsWith("/brand") ||
+    pathname.startsWith("/icons") ||
+    pathname === "/favicon.ico" ||
+    pathname === "/manifest.webmanifest" ||
+    pathname === "/scanner-manifest.webmanifest" ||
+    pathname === "/scanner-sw.js"
+  ) {
+    return null;
+  }
+
+  if (host === `scanner.${rootDomain}`) {
+    if (pathname.startsWith("/scanner") || pathname.startsWith("/display")) return null;
+    const url = request.nextUrl.clone();
+    url.pathname = pathname === "/" ? "/scanner" : `/scanner${pathname}`;
+    return NextResponse.rewrite(url);
+  }
+
+  if (host === `pos.${rootDomain}`) {
+    if (pathname === "/") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/dashboard";
+      return NextResponse.redirect(url);
+    }
+    return null;
+  }
+
+  if (host === `product.${rootDomain}`) {
+    if (pathname === "/") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/pricing";
+      return NextResponse.rewrite(url);
+    }
+    return null;
+  }
+
+  return null;
+}

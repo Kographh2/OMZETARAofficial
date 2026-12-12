@@ -1,0 +1,30 @@
+{
+  "name": "@omzetara/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "OMZETARA centralized backend API (Fastify + Supabase PostgreSQL)",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "esbuild src/server.ts --bundle --platform=node --target=node20 --outfile=dist/server.js --packages=external",
+    "start": "node dist/server.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --config vitest.config.ts"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.0.0",
+    "@fastify/helmet": "^13.0.1",
+    "@fastify/rate-limit": "^10.1.1",
+    "@supabase/supabase-js": "^2.49.1",
+    "fastify": "^5.2.0",
+    "jose": "^5.9.6",
+    "pino": "^9.5.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.19.2",
+    "vitest": "^2.1.8"
+  }
+}

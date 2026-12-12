@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128" role="img" aria-label="OMZETARA app icon">
+  <title>OMZETARA app icon</title>
+  <defs>
+    <linearGradient id="omz-app-bg" x1="12" y1="8" x2="116" y2="124" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0D2854"/>
+      <stop offset="0.55" stop-color="#0B1F44"/>
+      <stop offset="1" stop-color="#071630"/>
+    </linearGradient>
+    <linearGradient id="omz-app-blue" x1="34" y1="108" x2="104" y2="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0B3FCB"/>
+      <stop offset="0.52" stop-color="#1668FF"/>
+      <stop offset="1" stop-color="#5BC4FF"/>
+    </linearGradient>
+    <clipPath id="omz-app-squircle">
+      <rect width="128" height="128" rx="30"/>
+    </clipPath>
+    <clipPath id="omz-app-circle">
+      <circle cx="64" cy="64" r="62"/>
+    </clipPath>
+    <mask id="omz-app-slash" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
+      <rect width="128" height="128" fill="#fff"/>
+      <path d="M-6 128C46 122 26 92 64 64S82 6 134 0" fill="none" stroke="#000" stroke-width="19"/>
+    </mask>
+  </defs>
+  <g clip-path="url(#omz-app-squircle)">
+    <rect width="128" height="128" fill="url(#omz-app-bg)"/>
+    <path d="M0 0h55L0 55Z" fill="#fff" opacity="0.035"/>
+    <g transform="translate(22 22) scale(0.65625)">
+      <g clip-path="url(#omz-app-circle)" mask="url(#omz-app-slash)">
+        <circle cx="64" cy="64" r="62" fill="#fff"/>
+        <path d="M-6 128C46 122 26 92 64 64S82 6 134 0V134H-6Z" fill="url(#omz-app-blue)"/>
+      </g>
+    </g>
+  </g>
+</svg>

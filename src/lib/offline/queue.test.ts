@@ -21,6 +21,7 @@ import {
   removeQueuedPublicOrder,
   type QueuedPosOrder,
   type QueuedPublicOrder,
+  type SyncedPublicOrder,
 } from "./queue";
 
 class MemoryStorage {
@@ -279,6 +280,20 @@ describe("public offline queue", () => {
       token: "token-6",
     });
     expect(listSyncedPublicOrders("warung-sari")).toHaveLength(5);
+  });
+
+  it("preserves the cash confirmation token on synced public orders", () => {
+    const synced: SyncedPublicOrder = {
+      ref: "OFF-CASH",
+      orderNumber: "ORD-CASH",
+      token: "public-token",
+      cashToken: "cash-token-value",
+      syncedAt: "2026-06-15T00:00:00.000Z",
+    };
+    recordSyncedPublicOrder("warung-sari", synced);
+
+    const rows = listSyncedPublicOrders("warung-sari");
+    expect(rows.at(-1)?.cashToken).toBe("cash-token-value");
   });
 
   it("scopes synced receipts to their store", () => {

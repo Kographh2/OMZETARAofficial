@@ -4,6 +4,7 @@ import { getPublicStore } from "@/lib/storefront";
 import { getPaymentAvailability } from "@/lib/payments";
 import { logBinderPayFailure, prepareCashPayment, prepareQrisPayment } from "@/lib/payments/qris";
 import { checkCashLocation } from "@/lib/geo";
+import { createCashConfirmationToken } from "@/lib/cash-token";
 import { checkOfflineQueueAge, type OfflineQueueRejection } from "@/lib/offline/age";
 import { publicOrderSchema } from "@/lib/validation";
 
@@ -22,6 +23,7 @@ export type PublicOrderResult =
       order: RpcOrderResult;
       paymentWarning: string | null;
       offline: boolean;
+      cashToken: string | null;
     }
   | { ok: false; error: string; code?: OfflineQueueRejection };
 
@@ -154,14 +156,27 @@ export async function submitPublicOrder(input: {
 
   const order = data as RpcOrderResult;
   let paymentWarning: string | null = null;
+  let cashToken: string | null = null;
   try {
     if (parsed.data.paymentMethod === "cash") {
-      await prepareCashPayment({
+      const prepared = await prepareCashPayment({
         tenantId: store.tenant.id,
         orderId: order.order_id,
         amountIdr: Number(order.total_idr),
         source: "self_order",
       });
+      if (!prepared.alreadyPaid) {
+        const created = await createCashConfirmationToken(admin, {
+          tenantId: store.tenant.id,
+          orderId: order.order_id,
+          paymentId: prepared.paymentId,
+        });
+        cashToken = created?.token ?? null;
+        if (!created) {
+          paymentWarning =
+            "Pesanan dibuat, tetapi QR konfirmasi tunai gagal dibuat. Tunjukkan halaman ini ke kasir atau buka ulang tautan status.";
+        }
+      }
     } else {
       await prepareQrisPayment({
         tenantId: store.tenant.id,
@@ -189,5 +204,5 @@ export async function submitPublicOrder(input: {
     }
   }
 
-  return { ok: true, order, paymentWarning, offline };
+  return { ok: true, order, paymentWarning, offline, cashToken };
 }

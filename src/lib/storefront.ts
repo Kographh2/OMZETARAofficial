@@ -1,6 +1,7 @@
 import "server-only";
 import { computeTenantAccess } from "@/lib/licensing";
 import { isBinderPayConfigured } from "@/lib/payments";
+import { createCashConfirmationToken, getCashConfirmationToken } from "@/lib/cash-token";
 import { createAdminClient } from "@/lib/supabase/server";
 import { isStoreOpenAt } from "@/lib/tenant-defaults";
 import type {
@@ -225,6 +226,13 @@ export async function getPublicStore(slugInput: string): Promise<PublicStoreResu
   };
 }
 
+export interface PublicCashToken {
+  token: string;
+  expiresAt: string;
+  usedAt: string | null;
+  revokedAt: string | null;
+}
+
 export interface PublicOrderStatus {
   order: Pick<
     Order,
@@ -248,6 +256,7 @@ export interface PublicOrderStatus {
     Payment,
     "id" | "status" | "payment_method" | "paid_at" | "metadata" | "amount_idr" | "provider_reference"
   > | null;
+  cashToken: PublicCashToken | null;
   tenantName: string;
   tenantSlug: string;
   customization: StoreCustomization | null;
@@ -258,6 +267,7 @@ export interface PublicOrderStatus {
 export async function getPublicOrderStatus(
   slug: string,
   token: string,
+  cashToken?: string,
 ): Promise<PublicOrderStatus | null> {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !/^[0-9a-f-]{36}$/i.test(token)) return null;
   try {
@@ -314,10 +324,50 @@ export async function getPublicOrderStatus(
       planCode = (planData as { code: string } | null)?.code ?? null;
     }
 
+    const payment = (paymentData as PublicOrderStatus["payment"]) ?? null;
+    let cashTokenState: PublicCashToken | null = null;
+    if (payment?.payment_method === "cash" && payment.status === "awaiting_customer" && !order.paid_at) {
+      try {
+        if (cashToken) {
+          const existing = await getCashConfirmationToken(admin, {
+            tenantId: tenant.id,
+            orderId: order.id,
+            token: cashToken,
+          });
+          if (
+            existing &&
+            !existing.usedAt &&
+            !existing.revokedAt &&
+            new Date(existing.expiresAt).getTime() > Date.now()
+          ) {
+            cashTokenState = existing;
+          }
+        }
+        if (!cashTokenState) {
+          const created = await createCashConfirmationToken(admin, {
+            tenantId: tenant.id,
+            orderId: order.id,
+            paymentId: payment.id,
+          });
+          if (created) {
+            cashTokenState = {
+              token: created.token,
+              expiresAt: created.expiresAt,
+              usedAt: null,
+              revokedAt: null,
+            };
+          }
+        }
+      } catch (tokenError) {
+        console.error("[public-order] token konfirmasi tunai gagal dibaca:", tokenError);
+      }
+    }
+
     return {
       order,
       items: (itemsData as OrderItem[] | null) ?? [],
-      payment: (paymentData as PublicOrderStatus["payment"]) ?? null,
+      payment,
+      cashToken: cashTokenState,
       tenantName: tenant.name,
       tenantSlug: tenant.slug,
       customization,

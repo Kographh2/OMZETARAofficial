@@ -412,6 +412,11 @@ export const scannerScanApiSchema = z.object({
   payload: z.string().trim().min(1).max(2000),
 });
 
+export const scannerCashConfirmSchema = z.object({
+  token: z.string().trim().min(20).max(500),
+  action: z.enum(["preview", "confirm"]).default("preview"),
+});
+
 export const reportRangeSchema = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),

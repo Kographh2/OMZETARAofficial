@@ -50,16 +50,18 @@ export async function submitPublicOrderAction(formData: FormData): Promise<void>
     redirectError(slug, result.error);
   }
 
-  const { order, paymentWarning, offline } = result;
+  const { order, paymentWarning, offline, cashToken } = result;
   revalidatePath(`/order/${slug}`);
   revalidatePath(`/order/${slug}/status/${order.public_token}`);
   const message =
     paymentWarning ??
     (offline
       ? `Pesanan offline ${order.order_number} terkirim dan diterima toko. Bayar tunai di kasir.`
-      : `Pesanan ${order.order_number} diterima. Bayar tunai di kasir dengan menunjukkan kode pesanan.`);
+      : cashToken
+        ? `Pesanan ${order.order_number} diterima. Tunjukkan QR konfirmasi tunai kepada kasir setelah membayar.`
+        : `Pesanan ${order.order_number} diterima. Tunjukkan QRIS kepada kasir untuk pembayaran.`);
   redirect(
-    `/order/${slug}/status/${order.public_token}?notif=${encodeURIComponent(message)}&kind=${
+    `/order/${slug}/status/${order.public_token}?cashToken=${cashToken ? encodeURIComponent(cashToken) : ""}&notif=${encodeURIComponent(message)}&kind=${
       paymentWarning ? "error" : "success"
     }`,
   );

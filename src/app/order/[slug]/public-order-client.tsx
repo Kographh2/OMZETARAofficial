@@ -20,6 +20,14 @@ import {
 } from "lucide-react";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { distanceMeters } from "@/lib/geo";
+import {
+  describeLocationError,
+  getGeolocationPermissionState,
+  getCurrentPositionWithFallback,
+  isFreshLocation,
+  isGeolocationAvailable,
+} from "@/lib/location-client";
+import { LocationGuide } from "@/components/location-guide";
 import { SALES_TAX_PERCENT, calculateOrderTotals } from "@/lib/orders/totals";
 import {
   clearRejectedPublicOrders,
@@ -492,6 +500,7 @@ export function PublicOrderClient({ store }: { store: PublicStore }) {
           ref: queued.summary.receiptRef,
           orderNumber: result.order.order_number,
           token: result.order.public_token,
+          cashToken: result.cashToken ?? undefined,
         };
         recordSyncedPublicOrder(storeSlug, synced);
         setSyncedOrders(listSyncedPublicOrders(storeSlug));
@@ -573,39 +582,67 @@ export function PublicOrderClient({ store }: { store: PublicStore }) {
     setCart((current) => current.map((line) => (line.key === key ? { ...line, quantity: Math.min(100, quantity) } : line)));
   }
 
-  function requestLocation() {
-    if (!("geolocation" in navigator)) {
+  async function requestLocation() {
+    if (!isGeolocationAvailable()) {
       setLocationStatus("unsupported");
-      setLocationMessage("Perangkat ini tidak mendukung pemeriksaan lokasi.");
+      setLocationMessage("Browser atau perangkat ini tidak mendukung pemeriksaan lokasi.");
       return;
     }
+    if (!window.isSecureContext) {
+      setLocationStatus("unsupported");
+      setLocationMessage("Deteksi lokasi membutuhkan koneksi HTTPS. Buka halaman melalui https:// atau localhost.");
+      return;
+    }
+
+    const permission = await getGeolocationPermissionState();
+    if (permission === "denied") {
+      setLocationStatus("denied");
+      setLocationMessage("Izin lokasi ditolak. Aktifkan izin lokasi browser dan perangkat, lalu coba lagi.");
+      return;
+    }
+
     setLocationStatus("requesting");
     setLocationMessage("Memeriksa lokasi Anda…");
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setLocation({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-          accuracyM: Math.round(position.coords.accuracy),
-          capturedAt: new Date().toISOString(),
-        });
-        setLocationStatus("ready");
-        setLocationMessage(null);
-        setLocationPromptOpen(false);
-        if (store.qrisAvailable) return;
-        setPaymentMethod("cash");
-      },
-      (error) => {
-        const denied = error.code === error.PERMISSION_DENIED;
-        setLocationStatus(denied ? "denied" : "error");
-        setLocationMessage(
-          denied
-            ? "Izin lokasi ditolak. Anda tetap dapat memesan dengan QRIS."
-            : "Lokasi belum dapat diperiksa. Coba lagi atau gunakan QRIS.",
-        );
-      },
-      { enableHighAccuracy: true, timeout: 12_000, maximumAge: 0 },
-    );
+    try {
+      const position = await getCurrentPositionWithFallback();
+      const nextLatitude = position.coords.latitude;
+      const nextLongitude = position.coords.longitude;
+      const nextAccuracy = Math.round(position.coords.accuracy);
+      if (
+        !Number.isFinite(nextLatitude) ||
+        !Number.isFinite(nextLongitude) ||
+        nextLatitude < -90 ||
+        nextLatitude > 90 ||
+        nextLongitude < -180 ||
+        nextLongitude > 180 ||
+        !Number.isFinite(nextAccuracy) ||
+        nextAccuracy < 0
+      ) {
+        setLocationStatus("error");
+        setLocationMessage("Browser mengembalikan koordinat atau akurasi yang tidak valid.");
+        return;
+      }
+
+      setLocation({
+        latitude: nextLatitude,
+        longitude: nextLongitude,
+        accuracyM: nextAccuracy,
+        capturedAt: new Date().toISOString(),
+      });
+      setLocationStatus("ready");
+      setLocationMessage(
+        nextAccuracy > 200
+          ? `Akurasi lokasi masih rendah (±${nextAccuracy} m). Coba di area terbuka atau gunakan QRIS.`
+          : null,
+      );
+      setLocationPromptOpen(false);
+      if (store.qrisAvailable) return;
+      setPaymentMethod("cash");
+    } catch (error) {
+      const failure = describeLocationError(error);
+      setLocationStatus(failure.code === "permission_denied" ? "denied" : failure.code === "unsupported" ? "unsupported" : "error");
+      setLocationMessage(failure.message);
+    }
   }
 
   function choosePayment(method: PublicPaymentMethod) {
@@ -654,6 +691,12 @@ export function PublicOrderClient({ store }: { store: PublicStore }) {
     if (!cashEligible || !location) {
       setSyncMessage("Pesanan tunai offline memerlukan lokasi perangkat yang terverifikasi.");
       setLocationPromptOpen(cashConfigured);
+      return;
+    }
+    if (!isFreshLocation(location.capturedAt, 120_000)) {
+      setLocationStatus("error");
+      setLocationMessage("Lokasi sudah terlalu lama. Perbarui lokasi sebelum melanjutkan.");
+      setLocationPromptOpen(true);
       return;
     }
 
@@ -821,7 +864,7 @@ export function PublicOrderClient({ store }: { store: PublicStore }) {
                 <li key={`${synced.ref}-${synced.orderNumber}`} className="text-2xs text-positive">
                   <CheckCircle2 className="mr-1 inline h-3 w-3" />
                   {synced.ref} terkirim sebagai pesanan {synced.orderNumber}.{" "}
-                  <a href={`/order/${storeSlug}/status/${synced.token}`} className="font-medium underline">
+                  <a href={`/order/${storeSlug}/status/${synced.token}${synced.cashToken ? `?cashToken=${encodeURIComponent(synced.cashToken)}` : ""}`} className="font-medium underline">
                     Lihat status
                   </a>
                 </li>
@@ -1084,6 +1127,7 @@ export function PublicOrderClient({ store }: { store: PublicStore }) {
                 {locationMessage}
               </p>
             ) : null}
+            <LocationGuide />
             <div className="mt-3 flex gap-2">
               <button
                 type="button"

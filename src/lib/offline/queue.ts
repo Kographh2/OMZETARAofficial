@@ -38,6 +38,7 @@ export interface SyncedPublicOrder {
   ref: string;
   orderNumber: string;
   token: string;
+  cashToken?: string;
   syncedAt: string;
 }
 

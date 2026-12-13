@@ -229,13 +229,6 @@ export default async function SettingsPage() {
                       <span className="block text-2xs leading-5 text-muted">Perangkat pairing dapat membuka layar keranjang dan QRIS pelanggan.</span>
                     </span>
                   </label>
-                  <StoreLocationSync
-                    latitude={settings.store_latitude}
-                    longitude={settings.store_longitude}
-                    accuracyM={settings.store_location_accuracy_m}
-                    updatedAt={settings.store_location_updated_at}
-                    disabled={!canWrite}
-                  />
                 </div>
               </div>
 
@@ -254,6 +247,23 @@ export default async function SettingsPage() {
                 </SubmitButton>
               </div>
             </form>
+          </Card>
+
+          <Card id="lokasi-toko">
+            <CardHeader
+              title="Lokasi toko"
+              description="Koordinat toko dipakai untuk validasi radius pembayaran tunai. Deteksi hanya berjalan saat tombol ditekan."
+            />
+            <div className="p-4">
+              <StoreLocationSync
+                latitude={settings.store_latitude}
+                longitude={settings.store_longitude}
+                accuracyM={settings.store_location_accuracy_m}
+                updatedAt={settings.store_location_updated_at}
+                disabled={!canWrite}
+                showTitle={false}
+              />
+            </div>
           </Card>
 
           <Card id="tampilan">

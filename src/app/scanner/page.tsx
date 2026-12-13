@@ -12,9 +12,10 @@ export const metadata: Metadata = { title: "Scanner" };
 export default async function ScannerPage({
   searchParams,
 }: {
-  searchParams: Promise<{ paired?: string }>;
+  searchParams: Promise<{ paired?: string; mode?: string }>;
 }) {
   const params = await searchParams;
+  const cashMode = params.mode === "cash";
   const session = await getScannerSession();
 
   if (!session) {
@@ -52,8 +53,8 @@ export default async function ScannerPage({
       ) : null}
 
       <div className="flex items-center justify-between gap-2">
-        <Link href={`${getAppUrl()}/dashboard`} className="inline-flex items-center gap-1 text-2xs text-white/55 hover:text-white">
-          <ArrowLeft className="h-3 w-3" /> Dashboard
+        <Link href={cashMode ? `${getAppUrl()}/scanner` : `${getAppUrl()}/dashboard`} className="inline-flex items-center gap-1 text-2xs text-white/55 hover:text-white">
+          <ArrowLeft className="h-3 w-3" /> {cashMode ? "Scanner order" : "Dashboard"}
         </Link>
         <form action={disconnectScannerAction}>
           <button type="submit" className="inline-flex items-center gap-1 rounded border border-white/15 px-2 py-1 text-2xs text-white/60 hover:bg-white/10 hover:text-white">
@@ -61,11 +62,26 @@ export default async function ScannerPage({
           </button>
         </form>
       </div>
+      <div className="flex flex-wrap gap-2">
+        <Link
+          href={`${getAppUrl()}/scanner`}
+          className="inline-flex items-center gap-1 rounded-md border border-white/15 px-3 py-1.5 text-xs text-white/70 hover:bg-white/10 hover:text-white"
+        >
+          Scanner order
+        </Link>
+        <Link
+          href={`${getAppUrl()}/scanner?mode=cash`}
+          className="inline-flex items-center gap-1 rounded-md bg-emerald-400/15 px-3 py-1.5 text-xs font-semibold text-emerald-100 border border-emerald-300/25 hover:bg-emerald-400/20"
+        >
+          Scanner Konfirmasi Tunai
+        </Link>
+      </div>
 
       <ScannerClient
         deviceName={session.deviceName}
         branchName={session.branchName}
         deviceType={session.deviceType}
+        mode={cashMode ? "cash" : "order"}
       />
     </div>
   );

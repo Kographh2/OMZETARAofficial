@@ -13,6 +13,7 @@ import {
   Smartphone,
   Wifi,
 } from "lucide-react";
+import { extractCashToken } from "@/lib/scanner-cash";
 import { formatIDR } from "@/lib/utils";
 
 type CameraState = "idle" | "starting" | "on" | "error";
@@ -29,12 +30,25 @@ interface ScannedOrder {
   statusUrl: string;
 }
 
+interface CashPreview {
+  id: string;
+  orderNumber: string;
+  status: string;
+  totalIdr: number;
+  paid: boolean;
+  paymentMethod: string | null;
+  paymentStatus: string | null;
+  expiresAt?: string;
+}
+
 type ScanResult =
   | { status: "idle" }
   | { status: "sending"; payload: string }
   | { status: "success"; payload: string; eventId: string; at: string; duplicate?: boolean }
   | { status: "order"; payload: string; order: ScannedOrder; at: string }
+  | { status: "cash"; payload: string; token: string; preview: CashPreview; at: string }
   | { status: "paid"; payload: string; order: ScannedOrder; at: string; message: string }
+  | { status: "cash-paid"; payload: string; preview: CashPreview; at: string; message: string }
   | { status: "error"; payload: string; message: string };
 
 interface TorchCapabilities extends MediaTrackCapabilities {
@@ -107,11 +121,14 @@ export function ScannerClient({
   deviceName,
   branchName,
   deviceType,
+  mode = "order",
 }: {
   deviceName: string;
   branchName: string | null;
   deviceType: string;
+  mode?: "order" | "cash";
 }) {
+  const isCashMode = mode === "cash";
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -136,6 +153,9 @@ export function ScannerClient({
   const [confirmingOrder, setConfirmingOrder] = useState<ScannedOrder | null>(null);
   const [settling, setSettling] = useState(false);
   const [settleError, setSettleError] = useState<string | null>(null);
+  const [cashToken, setCashToken] = useState<string | null>(null);
+  const [cashSettling, setCashSettling] = useState(false);
+  const [cashError, setCashError] = useState<string | null>(null);
 
   const submitPayload = useCallback(async (rawPayload: string) => {
     const payload = rawPayload.trim();
@@ -151,6 +171,53 @@ export function ScannerClient({
     lastScanRef.current = { payload, at: now };
     sendingRef.current = true;
     setResult({ status: "sending", payload });
+    if (isCashMode) {
+      const token = extractCashToken(payload);
+      if (!token) {
+        setResult({ status: "error", payload, message: "QR ini bukan QR konfirmasi pembayaran tunai." });
+        beep(false);
+        vibrate([80, 60, 80]);
+        return;
+      }
+      try {
+        setCashToken(token);
+        const response = await fetch("/api/scanner/cash/confirm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token, action: "preview" }),
+          cache: "no-store",
+        });
+        const data = (await response.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+          expiresAt?: string;
+          order?: CashPreview;
+        };
+        if (!response.ok || !data.ok || !data.order) {
+          setResult({ status: "error", payload, message: data.error ?? "QR ini bukan QR konfirmasi pembayaran tunai." });
+          beep(false);
+          vibrate([80, 60, 80]);
+          return;
+        }
+        setResult({
+          status: "cash",
+          payload,
+          token,
+          preview: data.order,
+          at: new Date().toISOString(),
+        });
+        beep(true);
+        vibrate(60);
+        return;
+      } catch {
+        setResult({ status: "error", payload, message: "Koneksi gagal. Periksa jaringan." });
+        beep(false);
+        vibrate([80, 60, 80]);
+        return;
+      } finally {
+        sendingRef.current = false;
+      }
+    }
     try {
       const response = await fetch("/api/scanner/scan", {
         method: "POST",
@@ -200,7 +267,7 @@ export function ScannerClient({
     } finally {
       sendingRef.current = false;
     }
-  }, []);
+  }, [isCashMode]);
 
   useEffect(() => {
     payloadHandlerRef.current = (payload: string) => {
@@ -466,6 +533,49 @@ export function ScannerClient({
     }
   }
 
+  async function confirmCash() {
+    if (!cashToken || cashSettling) return;
+    setCashSettling(true);
+    setCashError(null);
+    try {
+      const response = await fetch("/api/scanner/cash/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: cashToken, action: "confirm" }),
+        cache: "no-store",
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        message?: string;
+        order?: CashPreview;
+      };
+      if (!response.ok || !data.ok || !data.order) {
+        setCashError(data.error ?? "Pembayaran tunai gagal dikonfirmasi.");
+        beep(false);
+        vibrate([80, 60, 80]);
+        return;
+      }
+      const preview = data.order;
+      setResult({
+        status: "cash-paid",
+        payload: cashToken,
+        preview,
+        at: new Date().toISOString(),
+        message: data.message ?? "Pembayaran tunai dikonfirmasi.",
+      });
+      setCashToken(null);
+      stopCamera();
+      beep(true);
+      vibrate([60, 40, 60]);
+    } catch {
+      setCashError("Koneksi gagal. Periksa jaringan lalu coba lagi.");
+      beep(false);
+    } finally {
+      setCashSettling(false);
+    }
+  }
+
   async function installApp() {
     if (!installPrompt) return;
     await installPrompt.prompt();
@@ -475,6 +585,14 @@ export function ScannerClient({
 
   return (
     <div className="space-y-4">
+      {isCashMode ? (
+        <div className="rounded-xl border border-emerald-300/25 bg-emerald-400/10 p-4">
+          <h1 className="text-base font-semibold text-white">Scanner Konfirmasi Tunai</h1>
+          <p className="mt-1 text-xs leading-5 text-emerald-100/80">
+            Scan QR pesanan pelanggan untuk mengonfirmasi pembayaran tunai. QRIS, transfer, dan pembayaran lain tidak akan diproses.
+          </p>
+        </div>
+      ) : null}
       <div className="rounded-xl border border-white/15 bg-white/5 p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -559,8 +677,8 @@ export function ScannerClient({
             value={manualCode}
             onChange={(event) => setManualCode(event.target.value)}
             maxLength={2000}
-            placeholder="Tempel atau ketik kode…"
-            aria-label="Kode pesanan"
+            placeholder={isCashMode ? "Tempel URL QR konfirmasi tunai…" : "Tempel atau ketik kode…"}
+            aria-label={isCashMode ? "Kode konfirmasi tunai" : "Kode pesanan"}
             className="min-w-0 flex-1 rounded-md border border-white/20 bg-black/30 px-3 py-2 text-sm text-white placeholder:text-white/35 focus:border-accent focus:outline-none"
           />
           <button type="submit" disabled={result.status === "sending"} className="rounded-md bg-white px-3 py-2 text-sm font-semibold text-ink hover:bg-white/90 disabled:opacity-60">
@@ -572,7 +690,9 @@ export function ScannerClient({
       {result.status !== "idle" ? (
         <div
           className={`rounded-xl border p-4 text-sm ${
-            result.status === "success" || result.status === "paid"
+            result.status === "success" ||
+            result.status === "paid" ||
+            result.status === "cash-paid"
               ? "border-emerald-300/30 bg-emerald-400/10"
               : result.status === "error"
                 ? "border-red-300/30 bg-red-400/10"
@@ -582,6 +702,36 @@ export function ScannerClient({
         >
           {result.status === "sending" ? (
             <p className="flex items-center gap-2 text-white/70"><Loader2 className="h-4 w-4 animate-spin" /> Mengirim kode…</p>
+          ) : result.status === "cash" ? (
+            <div>
+              <p className="font-semibold text-white">Pembayaran tunai · {result.preview.orderNumber}</p>
+              <dl className="mt-2 space-y-1 text-xs text-white/65">
+                <div className="flex justify-between gap-3"><dt>Total yang harus diterima</dt><dd className="font-semibold tabular-nums text-white">{formatIDR(result.preview.totalIdr)}</dd></div>
+                <div className="flex justify-between gap-3"><dt>Pembayaran</dt><dd>Tunai</dd></div>
+                <div className="flex justify-between gap-3"><dt>Status</dt><dd>Menunggu konfirmasi</dd></div>
+                <div className="flex justify-between gap-3"><dt>Pesanan</dt><dd>{result.preview.status}</dd></div>
+              </dl>
+              <div className="mt-3 rounded-lg border border-amber-300/30 bg-amber-400/10 p-3">
+                <p className="text-xs leading-5 text-amber-100">
+                  Pastikan uang tunai diterima sebelum menekan tombol. Kode QR saja bukan bukti pembayaran berhasil.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void confirmCash()}
+                  disabled={cashSettling}
+                  className="mt-2 w-full rounded-md bg-white px-3 py-2 text-sm font-semibold text-ink hover:bg-white/90 disabled:opacity-60"
+                >
+                  {cashSettling ? <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Memproses…</span> : "Konfirmasi Pembayaran Tunai"}
+                </button>
+              </div>
+              {cashError ? <p className="mt-2 text-xs text-red-100">{cashError}</p> : null}
+            </div>
+          ) : result.status === "cash-paid" ? (
+            <div>
+              <p className="font-semibold text-white">Pembayaran tunai lunas · {result.preview.orderNumber}</p>
+              <p className="mt-1 text-xs text-emerald-100">{result.message}</p>
+              <p className="mt-1 text-xs text-white/65">Total diterima: {formatIDR(result.preview.totalIdr)}. Kamera dihentikan.</p>
+            </div>
           ) : result.status === "order" ? (
             <div>
               <p className="font-semibold text-white">Pesanan {result.order.orderNumber}</p>

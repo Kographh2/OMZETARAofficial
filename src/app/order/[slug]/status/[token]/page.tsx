@@ -10,6 +10,7 @@ import { getAssetUrl } from "@/lib/storage";
 import { resolveStorefrontBrand } from "@/lib/storefront-brand";
 import { qrisDetailsFromMetadata } from "@/lib/payments/qris";
 import { getPublicOrderStatus } from "@/lib/storefront";
+import { cashStatusUrl } from "@/lib/cash-token";
 import { formatDateTime, formatIDR } from "@/lib/utils";
 import {
   ORDER_STATUS_LABELS,
@@ -31,11 +32,14 @@ const STEPS: OrderStatus[] = ["pending", "accepted", "preparing", "ready", "comp
 
 export default async function PublicOrderStatusPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string; token: string }>;
+  searchParams: Promise<{ cashToken?: string }>;
 }) {
   const { slug, token } = await params;
-  const data = await getPublicOrderStatus(slug, token);
+  const { cashToken: cashTokenParam } = await searchParams;
+  const data = await getPublicOrderStatus(slug, token, cashTokenParam);
 
   if (!data) {
     return (
@@ -56,7 +60,7 @@ export default async function PublicOrderStatusPage({
     );
   }
 
-  const { order, items, payment, tenantName, tenantSlug, customization, planCode, settings } = data;
+  const { order, items, payment, cashToken, tenantName, tenantSlug, customization, planCode, settings } = data;
   const brand = resolveStorefrontBrand({
     tenantName,
     planCode,
@@ -66,18 +70,20 @@ export default async function PublicOrderStatusPage({
   const cancelled = order.status === "cancelled";
   const paid = order.paid_at !== null || payment?.status === "paid";
   const qris = payment ? qrisDetailsFromMetadata(payment.metadata) : null;
-  const statusUrl = `${getAppUrl()}/order/${tenantSlug}/status/${token}`;
   const showQris = !paid && payment?.status === "awaiting_customer" && Boolean(qris?.content);
   const showCashQr =
     !paid &&
     payment?.payment_method === "cash" &&
     order.source === "self_order" &&
-    payment.status === "awaiting_customer";
+    payment.status === "awaiting_customer" &&
+    Boolean(cashToken);
+  const cashQrUrl = cashToken ? cashStatusUrl(tenantSlug, token, cashToken.token) : null;
   const [qrisImage, cashQrImage] = await Promise.all([
     showQris && qris ? QRCode.toDataURL(qris.content, { width: 320, margin: 1 }) : Promise.resolve(null),
-    showCashQr ? QRCode.toDataURL(statusUrl, { width: 280, margin: 1 }) : Promise.resolve(null),
+    showCashQr && cashQrUrl ? QRCode.toDataURL(cashQrUrl, { width: 320, margin: 1 }) : Promise.resolve(null),
   ]);
   const qrisExpiry = qris?.expiresAt ? formatDateTime(qris.expiresAt) : null;
+  const cashExpiry = cashToken ? formatDateTime(cashToken.expiresAt) : null;
 
   return (
     <div className="min-h-screen bg-paper">
@@ -209,17 +215,45 @@ export default async function PublicOrderStatusPage({
           <div className="mt-4 rounded border border-line bg-white p-4">
             <div className="flex items-center gap-2">
               <QrCode className="h-4 w-4 text-accent" />
-              <h2 className="text-sm font-semibold text-ink">Bayar tunai di kasir</h2>
+              <h2 className="text-sm font-semibold text-ink">Konfirmasi Pembayaran Tunai</h2>
             </div>
             <p className="mt-1 text-xs leading-5 text-muted">
-              Tunjukkan kode ini ke kasir. Kasir akan memindai kode dan mengonfirmasi pembayaran tunai.
+              Tunjukkan QR ini kepada kasir setelah uang tunai diterima. Kasir akan memindai kode dan
+              mengonfirmasi pembayaran. Pesanan belum lunas sampai konfirmasi tersebut.
             </p>
-            <div className="mt-3 flex justify-center rounded border border-line bg-white p-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={cashQrImage} alt="Kode pesanan untuk kasir" width={260} height={260} className="h-auto w-full max-w-[260px]" />
+            <div className="mt-3 grid gap-3 sm:grid-cols-[auto_1fr] sm:items-center">
+              <div className="flex justify-center rounded border border-line bg-white p-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={cashQrImage} alt="Kode konfirmasi pembayaran tunai" width={280} height={280} className="h-auto w-full max-w-[240px]" />
+              </div>
+              <dl className="space-y-1 text-xs">
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">Nomor pesanan</dt>
+                  <dd className="text-right font-medium">{order.order_number}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">Toko</dt>
+                  <dd className="text-right font-medium">{tenantName}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">Total</dt>
+                  <dd className="text-right font-semibold tabular-nums">{formatIDR(payment?.amount_idr ?? order.total_idr)}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">Status</dt>
+                  <dd className="text-right font-medium text-warning">Menunggu pembayaran tunai</dd>
+                </div>
+                {cashExpiry ? (
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted">QR berlaku sampai</dt>
+                    <dd className="text-right">{cashExpiry} WIB</dd>
+                  </div>
+                ) : null}
+              </dl>
             </div>
             <p className="mt-2 text-2xs leading-4 text-muted">
-              Pesanan belum lunas sampai kasir mengonfirmasi penerimaan uang.
+              Jangan bagikan QR ini kepada orang lain. Setelah kasir mengonfirmasi, status akan berubah
+              menjadi Lunas dan kode ini tidak dapat dipakai lagi.
             </p>
           </div>
         ) : null}

@@ -7,6 +7,7 @@ import {
   createBinderPayQris,
   formatJakartaIso,
   getBinderPayConfig,
+  getBinderPayConfigStatus,
   parseBinderPayWebhook,
   queryBinderPayQris,
   requireBinderPayConfig,
@@ -393,6 +394,10 @@ describe("BinderPay signatures", () => {
     expect(() => requireBinderPayConfig()).toThrow(
       expect.objectContaining({ code: "BINDERPAY_KEY_INVALID" }),
     );
+    expect(getBinderPayConfigStatus()).toEqual({
+      configured: false,
+      reason: "invalid_keys",
+    });
   });
 });
 

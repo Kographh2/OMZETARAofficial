@@ -108,6 +108,22 @@ export function isBinderPayConfigured(): boolean {
   return getBinderPayConfig() !== null;
 }
 
+export type BinderPayConfigStatus =
+  | { configured: true; reason: "ok" }
+  | { configured: false; reason: "missing" | "invalid_keys" };
+
+export function getBinderPayConfigStatus(): BinderPayConfigStatus {
+  const partnerId = process.env.BINDERPAY_PARTNER_ID?.trim();
+  const privateKeyRaw = process.env.BINDERPAY_PRIVATE_KEY?.trim();
+  const publicKeyRaw = process.env.BINDERPAY_PUBLIC_KEY?.trim();
+  if (!partnerId || !privateKeyRaw || !publicKeyRaw) {
+    return { configured: false, reason: "missing" };
+  }
+  return getBinderPayConfig()
+    ? { configured: true, reason: "ok" }
+    : { configured: false, reason: "invalid_keys" };
+}
+
 export function requireBinderPayConfig(): BinderPayConfig {
   const config = getBinderPayConfig();
   if (!config) {

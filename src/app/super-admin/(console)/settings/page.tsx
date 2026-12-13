@@ -6,7 +6,7 @@ import { Card, CardHeader, Field, PageHeader } from "@/components/ui/layout";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireSuperAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
-import { getPaymentAvailability } from "@/lib/payments";
+import { getBinderPayConfigStatus } from "@/lib/payments";
 import { updatePlatformSettingsAction } from "@/app/super-admin/admin-actions";
 
 export const metadata: Metadata = { title: "Pengaturan platform" };
@@ -20,7 +20,7 @@ export default async function PlatformSettingsPage({
   const params = await searchParams;
   const admin = createAdminClient();
   const { data: settings } = await admin.from("platform_settings").select("*").eq("id", 1).maybeSingle();
-  const payment = getPaymentAvailability();
+  const binderPayStatus = getBinderPayConfigStatus();
   const binderpayEnvironment = process.env.BINDERPAY_ENV === "sandbox" ? "sandbox" : "production";
 
   return (
@@ -83,7 +83,7 @@ export default async function PlatformSettingsPage({
             <CardHeader title="Pembayaran QRIS" />
             <dl className="space-y-2 p-4 text-xs">
               <div className="flex justify-between gap-2"><dt className="text-muted">Provider</dt><dd className="font-medium text-ink">BinderPay</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-muted">Status</dt><dd className="font-medium text-ink">{payment.enabled ? "Aktif" : "Belum dikonfigurasi"}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-muted">Status</dt><dd className="font-medium text-ink">{binderPayStatus.configured ? "Aktif" : binderPayStatus.reason === "invalid_keys" ? "Kunci tidak valid" : "Belum dikonfigurasi"}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-muted">Lingkungan</dt><dd className="font-medium text-ink">{binderpayEnvironment}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-muted">Webhook</dt><dd className="font-medium text-ink">Signature RSA</dd></div>
             </dl>

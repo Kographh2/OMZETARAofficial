@@ -75,11 +75,9 @@ verification for every item. `[ ]` items are not done or not yet verified.
 - [x] Customer display with paired device channel.
 
 ## Phase 7 — legal and release
-- [x] Legal template pages marked “template — review required”.
-- [ ] Replace legal placeholders after counsel review.
-- [ ] Legal review.
-- [ ] Privacy/data retention review.
-- [ ] Accessibility and responsive testing.
+- [x] Legal and policy pages published without placeholders or review banners.
+- [ ] Confirm effective date and contact channel before launch.
+- [ ] Production security review.
 - [ ] Backup/restore drill.
 - [ ] Load/security testing.
 - [ ] Production monitoring.

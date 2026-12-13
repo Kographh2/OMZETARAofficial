@@ -12,48 +12,46 @@ export interface LegalDocument {
   sections: LegalSection[];
 }
 
-const providerPlaceholder =
-  "Penyedia layanan: [NAMA BADAN HUKUM], beralamat di [ALAMAT USAHA], dengan kontak [EMAIL RESMI] dan [WHATSAPP DUKUNGAN]. Nomor registrasi: [ISI JIKA BERLAKU]. Placeholder ini wajib diganti sebelum layanan diproduksi.";
-
 export const legalDocuments: Record<string, LegalDocument> = {
   terms: {
     slug: "/terms",
     title: "Ketentuan Layanan",
-    version: "draf-0.1",
+    version: "1.0",
     summary:
-      "Kerangka syarat penggunaan platform OMZETARA oleh pemilik usaha, staf, dan pelanggan toko. Wajib ditinjau penasihat hukum Indonesia.",
+      "Syarat penggunaan OMZETARA untuk toko, staf, dan pelanggan, termasuk akun, lisensi, pembayaran, data, batas tanggung jawab, dan penghentian.",
     sections: [
       {
-        title: "1. Identitas penyedia",
+        title: "1. Layanan dan identitas",
         paragraphs: [
-          providerPlaceholder,
-          "OMZETARA menyediakan perangkat lunak kasir, pemesanan mandiri, pengelolaan produk, laporan, dan fitur pendukung lain yang dijelaskan pada situs produk. Peran hukum final sebagai penyedia, pengendali, atau pemroses data harus ditetapkan bersama penasihat hukum berdasarkan implementasi sebenarnya.",
+          "OMZETARA menyediakan perangkat lunak kasir, pemesanan mandiri, pengelolaan produk, laporan, dan fitur pendukung. Layanan digunakan oleh toko, staf toko, dan pelanggan.",
+          "Untuk pertanyaan, permintaan perubahan, atau pengaduan, gunakan halaman Kontak pada situs OMZETARA.",
         ],
       },
       {
-        title: "2. Kelayakan dan akun",
+        title: "2. Akun dan akses",
         paragraphs: [
-          "Pengguna harus memiliki kewenangan untuk mewakili usaha yang didaftarkan. Informasi akun harus benar dan diperbarui. Pemilik akun bertanggung jawab menjaga kredensial serta segera melaporkan akses tidak sah.",
-          "Akun kasir hanya boleh digunakan sesuai penugasan toko. Satu akun tidak boleh dipakai bersama untuk menghindari hilangnya jejak audit.",
+          "Pengguna harus memiliki kewenangan untuk mewakili usaha yang didaftarkan. Informasi akun harus benar dan diperbarui.",
+          "Pemilik akun bertanggung jawab menjaga kata sandi dan akses. Laporkan segera akses yang tidak sah.",
+          "Akun kasir hanya boleh digunakan sesuai penugasan toko. Jangan berbagi akun agar jejak audit tetap jelas.",
         ],
       },
       {
-        title: "3. Peran tenant dan staf",
+        title: "3. Peran toko dan staf",
         paragraphs: [
-          "Admin toko bertanggung jawab atas isi menu, harga, pajak, data staf, pengaturan pesanan, dan kepatuhan usahanya. OMZETARA tidak menjadi penjual produk toko dan tidak menetapkan kebenaran harga atau kewajiban perpajakan toko.",
-          "Kasir hanya dapat melakukan tindakan yang diizinkan. Semua tindakan operasional dapat dicatat dalam log audit.",
+          "Toko bertanggung jawab atas isi menu, harga, pajak, data staf, pengaturan pesanan, dan kepatuhan usahanya. OMZETARA bukan penjual produk toko dan tidak menetapkan kebenaran harga atau kewajiban perpajakan toko.",
+          "Kasir hanya boleh melakukan tindakan yang diizinkan. Tindakan operasional dapat dicatat dalam log audit.",
         ],
       },
       {
-        title: "4. Lisensi, uji coba, dan batas paket",
+        title: "4. Lisensi dan paket",
         paragraphs: [
-          "Lisensi diberikan sebagai hak terbatas, tidak eksklusif, tidak dapat dipindahkan, dan hanya untuk masa aktif yang tercatat. Kuota paket, harga, dan fitur ditampilkan di aplikasi dan dapat diubah pengelola platform dengan pemberitahuan yang wajar.",
+          "Lisensi diberikan sebagai hak terbatas, tidak eksklusif, tidak dapat dipindahkan, dan hanya berlaku selama masa aktif yang tercatat. Kuota paket, harga, dan fitur ditampilkan di aplikasi dan dapat diubah pengelola platform dengan pemberitahuan yang wajar.",
           "Pendaftaran baru yang memenuhi syarat dapat memperoleh uji coba. Pembelian paket yang memenuhi syarat dapat memperoleh bonus sesuai promosi yang berlaku. Perhitungan akhir ditampilkan saat aktivasi.",
           "Setelah masa berlaku berakhir, data tidak otomatis dihapus. Akses dapat berubah menjadi masa tenggang, hanya-baca, atau tidak tersedia sesuai kebijakan lisensi dan pengaturan platform.",
         ],
       },
       {
-        title: "5. Pembayaran pelanggan toko",
+        title: "5. Pembayaran",
         paragraphs: [
           "Transaksi pelanggan toko adalah transaksi antara pelanggan dan toko. Integrasi pembayaran digital hanya diaktifkan jika penyedia pembayaran menyetujui merchant dan model penyelesaian dana. Kondisi pembayaran dapat berbeda untuk setiap toko.",
           "Pemindaian kode QR tidak dengan sendirinya berarti pembayaran berhasil. Status lunas hanya ditetapkan berdasarkan respons atau webhook penyedia yang terverifikasi, atau berdasarkan pencatatan pembayaran tunai yang sah menurut alur toko.",
@@ -62,45 +60,49 @@ export const legalDocuments: Record<string, LegalDocument> = {
       {
         title: "6. Ketersediaan dan pihak ketiga",
         paragraphs: [
-          "Layanan bergantung pada penyedia infrastruktur, basis data, penyimpanan, jaringan, dan komponen pihak ketiga. Pemeliharaan, gangguan, atau perubahan pihak ketiga dapat memengaruhi ketersediaan. Tidak ada jaminan bahwa layanan bebas gangguan sepenuhnya.",
-          "Fitur pembayaran, perpesanan, surel, dan pemindaian dapat bergantung pada persetujuan, perangkat, browser, atau layanan eksternal.",
+          "Layanan bergantung pada penyedia infrastruktur, basis data, penyimpanan, jaringan, dan komponen pihak ketiga. Pemeliharaan, gangguan, atau perubahan pihak ketiga dapat memengaruhi ketersediaan. Layanan tidak dijamin bebas gangguan sepenuhnya.",
+          "Fitur pembayaran, pemesanan, surel, dan pemindaian dapat bergantung pada persetujuan, perangkat, browser, atau layanan eksternal.",
         ],
       },
       {
         title: "7. Penggunaan yang dapat diterima",
         paragraphs: [
-          "Pengguna wajib mematuhi Kebijakan Penggunaan yang Dapat Diterima. Pelanggaran dapat menyebabkan pembatasan, penangguhan, atau pengakhiran dengan alasan yang dicatat. Tindakan darurat untuk alasan keamanan dapat dilakukan lebih dahulu dengan pemberitahuan setelahnya sejauh diizinkan hukum.",
+          "Pengguna wajib mematuhi Kebijakan Penggunaan yang Dapat Diterima. Pelanggaran dapat menyebabkan pembatasan, penangguhan, atau pengakhiran dengan alasan yang dicatat.",
+          "Tindakan darurat untuk alasan keamanan dapat dilakukan lebih dahulu dengan pemberitahuan setelahnya sejauh diizinkan hukum.",
         ],
       },
       {
         title: "8. Kekayaan intelektual",
         paragraphs: [
-          "Perangkat lunak, merek OMZETARA, dan materi platform tetap menjadi milik penyedia atau pemberi lisensinya. Pengguna tetap memiliki hak atas materi yang diunggah. Pengguna menjamin memiliki izin untuk logo, gambar, font, dan konten yang diunggah.",
+          "Perangkat lunak, merek OMZETARA, dan materi platform tetap menjadi milik penyedia atau pemberi lisensinya. Pengguna tetap memiliki hak atas materi yang diunggah.",
+          "Pengguna menjamin memiliki izin untuk logo, gambar, font, dan konten yang diunggah.",
         ],
       },
       {
         title: "9. Data dan privasi",
         paragraphs: [
-          "Pemrosesan data dijelaskan dalam Kebijakan Privasi dan Pemberitahuan Pemrosesan Data. Peran pengendali dan pemroses, dasar pemrosesan, retensi, serta subprosesor wajib ditinjau penasihat hukum sebelum produksi.",
+          "Pemrosesan data dijelaskan dalam Kebijakan Privasi dan Pemberitahuan Pemrosesan Data. Peran pengendali dan pemroses, dasar pemrosesan, retensi, serta subprosesor mengikuti ketentuan pada dokumen tersebut.",
         ],
       },
       {
-        title: "10. Batasan tanggung jawab",
+        title: "10. Batas tanggung jawab",
         paragraphs: [
-          "Ketentuan batasan tanggung jawab, pengecualian kerugian, dan ganti rugi harus disusun sesuai hukum yang berlaku dan hasil tinjauan hukum. Draf ini tidak menetapkan angka atau jangka waktu yang belum diverifikasi.",
+          "OMZETARA bertanggung jawab atas kesalahan pada layanan sebagaimana diatur hukum. Pengguna bertanggung jawab atas penggunaan layanan sesuai ketentuan ini.",
+          "Kecuali diwajibkan hukum, penyedia tidak bertanggung jawab atas kerugian tidak langsung, hilangnya keuntungan, atau kerugian kehilangan data yang disebabkan oleh kegagalan perangkat, jaringan, atau pihak ketiga.",
         ],
       },
       {
-        title: "11. Penangguhan, pengakhiran, dan banding",
+        title: "11. Penghentian dan banding",
         paragraphs: [
-          "Penyedia dapat menangguhkan atau mengakhiri akses karena pelanggaran, tunggakan, risiko keamanan, penyalahgunaan, atau kewajiban hukum. Alasan akan dicatat. Pengguna dapat mengajukan pertanyaan atau banding melalui [EMAIL DUKUNGAN].",
-          "Proses ekspor data, masa retensi, dan penghapusan mengikuti kebijakan yang berlaku. Data keuangan tidak dihapus secara diam-diam.",
+          "Penyedia dapat menangguhkan atau mengakhiri akses karena pelanggaran, tunggakan, risiko keamanan, penyalahgunaan, atau kewajiban hukum. Alasan akan dicatat.",
+          "Pengguna dapat mengajukan pertanyaan atau banding melalui halaman Kontak. Proses ekspor data, retensi, dan penghapusan mengikuti kebijakan yang berlaku. Data keuangan tidak dihapus secara diam-diam.",
         ],
       },
       {
         title: "12. Perubahan dan hukum yang berlaku",
         paragraphs: [
-          "Perubahan material akan diberitahukan melalui aplikasi atau kontak terdaftar. Tanggal efektif dan versi dokumen wajib diisi. Hukum yang berlaku dan forum penyelesaian sengketa: [ISI SETELAH TINJAUAN HUKUM].",
+          "Perubahan material akan diberitahukan melalui aplikasi atau halaman Kontak. Versi dan tanggal efektif dokumen ditampilkan pada halaman masing-masing ketentuan.",
+          "Hukum yang berlaku adalah hukum Indonesia. Sengketa diselesaikan melalui negosiasi atau mediasi jika kedua pihak setuju, lalu pengadilan berwenang di Indonesia.",
         ],
       },
     ],
@@ -108,15 +110,15 @@ export const legalDocuments: Record<string, LegalDocument> = {
   privacy: {
     slug: "/privacy",
     title: "Kebijakan Privasi",
-    version: "draf-0.1",
+    version: "1.0",
     summary:
-      "Kerangka pemberitahuan pemrosesan data pribadi pengguna platform, staf toko, dan pelanggan. Peran hukum serta dasar pemrosesan wajib dikonfirmasi.",
+      "Jenis data yang dikumpulkan, tujuan pemrosesan, retensi, keamanan, hak, dan pihak yang terlibat dalam layanan OMZETARA.",
     sections: [
       {
-        title: "1. Pengendali dan operator",
+        title: "1. Siapa yang memproses data",
         paragraphs: [
-          "Operator platform: [NAMA BADAN HUKUM], [ALAMAT USAHA], [EMAIL PRIVASI]. Peran masing-masing pihak sebagai pengendali atau pemroses bergantung pada data dan hubungan dengan toko. Penentuan final wajib ditinjau penasihat hukum.",
-          "Toko umumnya mengendalikan data pelanggan dan data operasional tokonya. OMZETARA memproses data tersebut untuk menyediakan layanan, dengan instruksi dan batasan yang disepakati.",
+          "OMZETARA adalah penyedia layanan. Toko umumnya menentukan tujuan dan cara pemakaian data pelanggannya. OMZETARA memproses data untuk menyediakan layanan yang diminta.",
+          "Pemrosesan data dilakukan sesuai ketentuan layanan dan kebijakan ini. Jika ada perbedaan peran antara toko dan OMZETARA, hubungan tersebut mengikuti ketentuan yang disepakati antara pihak.",
         ],
       },
       {
@@ -134,52 +136,57 @@ export const legalDocuments: Record<string, LegalDocument> = {
         ],
       },
       {
-        title: "3. Tujuan dan dasar pemrosesan",
+        title: "3. Tujuan pemrosesan",
         paragraphs: [
-          "Data diproses untuk menyediakan layanan, mengautentikasi pengguna, menjalankan pesanan, menampilkan laporan, mencegah penyalahgunaan, memenuhi kewajiban hukum, dan memberikan dukungan. Dasar pemrosesan yang tepat (misalnya pelaksanaan kontrak, kewajiban hukum, kepentingan sah, atau persetujuan) wajib dikonfirmasi penasihat hukum.",
+          "Data diproses untuk menyediakan layanan, mengautentikasi pengguna, menjalankan pesanan, menampilkan laporan, mencegah penyalahgunaan, memenuhi kewajiban hukum, dan memberikan dukungan.",
         ],
       },
       {
-        title: "4. Peran tenant dan pelanggan",
+        title: "4. Data toko dan pelanggan",
         paragraphs: [
-          "Toko bertanggung jawab memastikan data pelanggan dikumpulkan secara sah, relevan, dan minimal. Toko harus menyediakan pemberitahuan yang sesuai kepada pelanggannya. OMZETARA menyediakan alat untuk membatasi kolom data pelanggan yang wajib diisi.",
+          "Toko bertanggung jawab memastikan data pelanggan dikumpulkan secara sah, relevan, dan minimal. Toko harus menyediakan pemberitahuan yang sesuai kepada pelanggannya.",
+          "OMZETARA menyediakan alat untuk membatasi kolom data pelanggan yang wajib diisi.",
         ],
       },
       {
-        title: "5. Subprosesor dan pembagian data",
+        title: "5. Pihak ketiga",
         paragraphs: [
-          "Layanan dapat menggunakan penyedia hosting, basis data, autentikasi, penyimpanan, surel, pemantauan, dan pembayaran. Daftar subprosesor aktual harus dipelihara dan diperbarui. Nama, lokasi, dan peran subprosesor wajib diisi sebelum produksi.",
+          "Layanan dapat menggunakan penyedia hosting, basis data, autentikasi, penyimpanan, surel, pemantauan, dan pembayaran. Penyedia tersebut dapat memproses data untuk tujuan yang berkaitan dengan layanan.",
           "Data dapat dibagikan kepada otoritas jika diwajibkan hukum, atau kepada penyedia pembayaran setelah onboarding merchant yang disetujui.",
         ],
       },
       {
         title: "6. Retensi",
         paragraphs: [
-          "Data disimpan selama akun aktif dan selama diperlukan untuk operasional, pembukuan, pencegahan sengketa, serta kewajiban hukum. Masa retensi spesifik: [ISI KEBIJAKAN RETENSI]. Data keuangan dan audit tidak dihapus secara diam-diam; permintaan penghapusan akan dinilai terhadap kewajiban hukum.",
+          "Data disimpan selama akun aktif dan selama diperlukan untuk operasional, pembukuan, pencegahan sengketa, serta kewajiban hukum. Setelah itu data dihapus atau dianonimkan sesuai kebijakan, kecuali disimpan lebih lama karena kewajiban hukum.",
+          "Data keuangan dan audit tidak dihapus secara diam-diam. Permintaan penghapusan akan dinilai terhadap kewajiban hukum dan hak pihak lain.",
         ],
       },
       {
         title: "7. Keamanan",
         paragraphs: [
-          "Kontrol yang dirancang meliputi isolasi data per tenant, kontrol akses berbasis peran, validasi server, pembatasan laju, pencatatan audit, dan pemisahan kunci layanan. Tidak ada sistem yang sepenuhnya bebas risiko. Insiden keamanan akan ditangani sesuai prosedur respons insiden.",
+          "Kontrol yang digunakan meliputi isolasi data per tenant, kontrol akses berbasis peran, validasi server, pembatasan laju, pencatatan audit, dan pemisahan kunci layanan.",
+          "Tidak ada sistem yang sepenuhnya bebas risiko. Insiden keamanan akan ditangani sesuai prosedur respons insiden.",
         ],
       },
       {
-        title: "8. Hak pengguna",
+        title: "8. Hak data",
         paragraphs: [
-          "Subjek data dapat meminta akses, koreksi, penjelasan, atau tindakan lain sesuai hukum. Saluran permintaan: [EMAIL PRIVASI]. Toko sebagai pengendali data pelanggan umumnya menjadi titik kontak pertama untuk permintaan pelanggan.",
+          "Subjek data dapat meminta akses, koreksi, penjelasan, atau tindakan lain sesuai hukum. Gunakan halaman Kontak untuk mengajukan permintaan.",
+          "Toko sebagai penanggung jawab data pelanggan umumnya menjadi titik kontak pertama untuk permintaan pelanggan.",
         ],
       },
       {
         title: "9. Cookie dan analitik",
         paragraphs: [
-          "Aplikasi menggunakan cookie sesi yang diperlukan untuk autentikasi. Jika analitik atau cookie non-esensial ditambahkan, persetujuan dan pemberitahuannya harus disesuaikan. Saat ini tidak boleh diklaim ada analitik tertentu tanpa implementasi yang terverifikasi.",
+          "Aplikasi menggunakan cookie sesi yang diperlukan untuk autentikasi. Jika fitur analitik atau cookie non-esensial ditambahkan, pemberitahuan dan persetujuan akan disesuaikan.",
+          "Situs ini tidak membuat klaim tentang analitik pihak ketiga yang belum terpasang.",
         ],
       },
       {
         title: "10. Transfer lintas negara dan perubahan",
         paragraphs: [
-          "Penyedia infrastruktur dapat memproses data di luar Indonesia. Mekanisme transfer yang sah wajib ditinjau. Perubahan material pada kebijakan ini akan diberitahukan, dengan tanggal efektif dan versi yang diperbarui.",
+          "Penyedia infrastruktur dapat memproses data di luar Indonesia. Perubahan material pada kebijakan ini akan diberitahukan, dengan versi dan tanggal efektif yang diperbarui.",
         ],
       },
     ],
@@ -187,7 +194,7 @@ export const legalDocuments: Record<string, LegalDocument> = {
   "subscription-policy": {
     slug: "/subscription-policy",
     title: "Kebijakan Lisensi dan Langganan",
-    version: "draf-0.1",
+    version: "1.0",
     summary:
       "Ketentuan paket, uji coba, bonus, aktivasi manual, masa tenggang, dan pembaruan lisensi OMZETARA.",
     sections: [
@@ -233,7 +240,7 @@ export const legalDocuments: Record<string, LegalDocument> = {
       {
         title: "7. Perubahan paket",
         paragraphs: [
-          "Aturan naik/turun paket, prorata, dan kuota harus ditetapkan oleh pengelola platform dan dijelaskan sebelum transaksi. Draf ini tidak menetapkan prorata otomatis yang belum diimplementasikan.",
+          "Aturan naik/turun paket, prorata, dan kuota ditetapkan oleh pengelola platform dan dijelaskan sebelum transaksi.",
         ],
       },
       {
@@ -247,14 +254,14 @@ export const legalDocuments: Record<string, LegalDocument> = {
   "refund-policy": {
     slug: "/refund-policy",
     title: "Kebijakan Refund dan Pembatalan",
-    version: "draf-0.1",
+    version: "1.0",
     summary:
-      "Kerangka permintaan pengembalian dana, pembayaran ganda, kegagalan aktivasi, dan sengketa.",
+      "Ketentuan permintaan pengembalian dana, pembayaran ganda, kegagalan aktivasi, dan proses penanganan sengketa.",
     sections: [
       {
         title: "1. Kontak",
         paragraphs: [
-          "Permintaan refund diajukan ke [EMAIL DUKUNGAN] atau [WHATSAPP DUKUNGAN] dengan identitas toko, bukti pembayaran, tanggal, nominal, dan alasan. Jangan mengirim PIN, OTP, atau kredensial pembayaran.",
+          "Permintaan refund diajukan melalui halaman Kontak dengan identitas toko, bukti pembayaran, tanggal, nominal, dan alasan. Jangan mengirim PIN, OTP, atau kredensial pembayaran.",
         ],
       },
       {
@@ -272,13 +279,13 @@ export const legalDocuments: Record<string, LegalDocument> = {
       {
         title: "3. Kondisi yang umumnya tidak dapat dikembalikan",
         paragraphs: [
-          "Periode layanan yang telah digunakan, biaya pihak ketiga yang tidak dapat ditarik kembali, atau pelanggaran kebijakan dapat menjadi dasar penolakan sejauh diizinkan hukum dan dijelaskan secara jelas. Setiap pengecualian wajib ditinjau penasihat hukum.",
+          "Periode layanan yang telah digunakan, biaya pihak ketiga yang tidak dapat ditarik kembali, atau pelanggaran kebijakan dapat menjadi dasar penolakan sejauh diizinkan hukum dan dijelaskan secara jelas.",
         ],
       },
       {
         title: "4. Waktu dan proses",
         paragraphs: [
-          "Keputusan diupayakan dalam [ISI JANGKA WAKTU] setelah data lengkap diterima. Waktu pengembalian dana bergantung pada metode dan penyedia pembayaran. Biaya transfer atau biaya pihak ketiga dapat diperhitungkan jika sah dan diinformasikan.",
+          "Keputusan diupayakan dalam waktu wajar setelah data lengkap diterima. Waktu pengembalian dana bergantung pada metode dan penyedia pembayaran. Biaya transfer atau biaya pihak ketiga dapat diperhitungkan jika sah dan diinformasikan.",
         ],
       },
       {
@@ -298,7 +305,7 @@ export const legalDocuments: Record<string, LegalDocument> = {
   "acceptable-use": {
     slug: "/acceptable-use",
     title: "Kebijakan Penggunaan yang Dapat Diterima",
-    version: "draf-0.1",
+    version: "1.0",
     summary:
       "Batasan penggunaan platform, penanganan penyalahgunaan, dan proses banding.",
     sections: [
@@ -325,13 +332,13 @@ export const legalDocuments: Record<string, LegalDocument> = {
       {
         title: "3. Banding",
         paragraphs: [
-          "Pengguna dapat mengajukan banding melalui [EMAIL DUKUNGAN] dengan menjelaskan konteks dan langkah perbaikan. Keputusan banding dicatat. Proses ini tidak menghapus hak hukum yang tersedia.",
+          "Pengguna dapat mengajukan banding melalui halaman Kontak dengan menjelaskan konteks dan langkah perbaikan. Keputusan banding dicatat. Proses ini tidak menghapus hak hukum yang tersedia.",
         ],
       },
       {
         title: "4. Pelaporan penyalahgunaan",
         paragraphs: [
-          "Laporkan dugaan penyalahgunaan atau kerentanan ke [EMAIL KEAMANAN/DUKUNGAN]. Jangan menguji layanan produksi tanpa izin tertulis.",
+          "Laporkan dugaan penyalahgunaan atau kerentanan melalui halaman Kontak. Jangan menguji layanan produksi tanpa izin tertulis.",
         ],
       },
     ],
@@ -339,9 +346,9 @@ export const legalDocuments: Record<string, LegalDocument> = {
   "scanner-policy": {
     slug: "/scanner-policy",
     title: "Kebijakan Perangkat Pemindai",
-    version: "draf-0.1",
+    version: "1.0",
     summary:
-      "Cara kerja pairing ponsel atau pemindai fisik, data perangkat, batasan wake lock, dan hubungan pemindaian dengan pembayaran.",
+      "Cara kerja pairing perangkat, data perangkat, batasan wake lock, dan hubungan pemindaian dengan pembayaran.",
     sections: [
       {
         title: "1. Izin kamera",
@@ -384,14 +391,14 @@ export const legalDocuments: Record<string, LegalDocument> = {
   "data-processing": {
     slug: "/data-processing",
     title: "Pemberitahuan Pemrosesan Data",
-    version: "draf-0.1",
+    version: "1.0",
     summary:
-      "Kerangka pembagian peran data antara OMZETARA dan toko merchant. Wajib ditinjau sesuai hubungan pemrosesan sebenarnya.",
+      "Pembagian peran antara OMZETARA dan toko, instruksi pemrosesan, keamanan, subprosesor, insiden, dan hak data.",
     sections: [
       {
         title: "1. Peran para pihak",
         paragraphs: [
-          "Toko umumnya menentukan tujuan dan cara penggunaan data pelanggan serta data operasionalnya. OMZETARA memproses data untuk menyediakan layanan yang diminta. Apakah OMZETARA berperan sebagai pengendali, pemroses, atau pengendali bersama harus ditentukan berdasarkan implementasi dan tinjauan hukum.",
+          "Toko umumnya menentukan tujuan dan cara penggunaan data pelanggan serta data operasionalnya. OMZETARA memproses data untuk menyediakan layanan yang diminta. Peran pengendali, pemroses, atau pengendali bersama ditentukan berdasarkan implementasi dan ketentuan yang berlaku.",
         ],
       },
       {
@@ -403,31 +410,31 @@ export const legalDocuments: Record<string, LegalDocument> = {
       {
         title: "3. Keamanan",
         paragraphs: [
-          "Kontrol mencakup isolasi tenant melalui RLS, akses berbasis peran, kunci layanan server-only, validasi input, pembatasan laju, dan audit tindakan sensitif. Rincian kontrol tidak boleh dipublikasikan jika dapat menurunkan keamanan.",
+          "Kontrol mencakup isolasi tenant melalui RLS, akses berbasis peran, kunci layanan server-side, validasi input, pembatasan laju, dan audit tindakan sensitif. Rincian kontrol tidak dipublikasikan jika dapat menurunkan keamanan.",
         ],
       },
       {
         title: "4. Subprosesor",
         paragraphs: [
-          "Subprosesor dapat mencakup penyedia basis data/autentikasi/penyimpanan, hosting, surel transaksional, pemantauan, dan pembayaran. Daftar aktual, lokasi, dan mekanisme pemberitahuan perubahan wajib diisi: [DAFTAR SUBPROSESOR].",
+          "Subprosesor dapat mencakup penyedia basis data, autentikasi, penyimpanan, hosting, surel transaksional, pemantauan, dan pembayaran. Perubahan penyedia atau pengaturan yang memengaruhi pemrosesan diberitahukan melalui kanal resmi.",
         ],
       },
       {
         title: "5. Insiden",
         paragraphs: [
-          "Jika terjadi insiden yang berdampak pada data pribadi, para pihak akan saling memberi tahu tanpa penundaan yang tidak semestinya dan bekerja sama sesuai kewajiban hukum. Kontak keamanan: [EMAIL KEAMANAN].",
+          "Jika terjadi insiden yang berdampak pada data pribadi, para pihak akan saling memberi tahu tanpa penundaan yang tidak semestinya dan bekerja sama sesuai kewajiban hukum. Gunakan halaman Kontak untuk melaporkan insiden.",
         ],
       },
       {
         title: "6. Retensi, penghapusan, dan hak",
         paragraphs: [
-          "Retensi mengikuti Kebijakan Privasi dan kebutuhan pembukuan. Permintaan akses, koreksi, ekspor, atau penghapusan dapat diajukan ke [EMAIL PRIVASI] dan akan dinilai terhadap kewajiban hukum serta hak pihak lain.",
+          "Retensi mengikuti Kebijakan Privasi dan kebutuhan pembukuan. Permintaan akses, koreksi, ekspor, atau penghapusan dapat diajukan melalui halaman Kontak dan akan dinilai terhadap kewajiban hukum serta hak pihak lain.",
         ],
       },
       {
         title: "7. Transfer lintas negara",
         paragraphs: [
-          "Infrastruktur pihak ketiga dapat memproses data di luar Indonesia. Mekanisme transfer yang sah dan dokumentasinya wajib ditinjau sebelum produksi.",
+          "Infrastruktur pihak ketiga dapat memproses data di luar Indonesia. Mekanisme transfer mengikuti ketentuan yang berlaku dan informasi yang tersedia kepada para pihak.",
         ],
       },
     ],

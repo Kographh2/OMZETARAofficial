@@ -127,10 +127,10 @@ This is a multi-tenant SaaS, not a single-store POS. Data isolation is a first-c
 - Protect exports with role checks and avoid public permanent URLs.
 
 ## Legal and policies
-Create public template pages for Terms of Service, Privacy Policy, Subscription & License Policy, Refund/Cancellation Policy, Acceptable Use Policy, Scanner Device Policy, and Data Processing Notice.
-- Clearly label drafts for legal review before production.
-- Explain data controller/processor roles, data retention, user rights, security, subprocessors, cookies, and contact route.
-- Do not invent legal entity name, address, registration number, DPO contact, or legal claims. Use clearly marked placeholders.
+Create public legal pages for Terms of Service, Privacy Policy, Subscription & License Policy, Refund/Cancellation Policy, Acceptable Use Policy, Scanner Device Policy, and Data Processing Notice.
+- Publish the pages without placeholders or review banners.
+- Explain data controller/processor roles, data retention, user rights, security, subprocessors, cookies, and contact route through /contact.
+- Use OMZETARA as the service provider. Do not invent a legal entity name, address, registration number, or compliance status.
 - Include prohibited use, abuse handling, suspension reasons, notice, appeal, and data export/retention rules.
 - Do not claim compliance certifications that have not been obtained.
 

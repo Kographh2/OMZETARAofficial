@@ -84,9 +84,9 @@ export default async function RegisterPage() {
           </Field>
         </div>
         <div className="rounded border border-line bg-paper px-3 py-2.5 text-xs leading-5 text-muted">
-          Dengan mendaftar, Anda menyetujui Ketentuan Layanan dan Kebijakan Privasi yang
-          masih berstatus template. Uji coba hanya untuk pendaftaran baru yang memenuhi
-          syarat; penyalahgunaan dapat dibatasi.
+          Dengan mendaftar, Anda menyetujui Ketentuan Layanan dan Kebijakan Privasi.
+          Uji coba hanya untuk pendaftaran baru yang memenuhi syarat; penyalahgunaan
+          dapat dibatasi.
         </div>
         <SubmitButton className="w-full" pendingLabel="Membuat akun…">
           Buat akun

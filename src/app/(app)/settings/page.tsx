@@ -386,10 +386,9 @@ export default async function SettingsPage() {
           </Card>
 
           <div className="rounded border border-line bg-white p-4 text-xs leading-5 text-muted">
-            <p className="font-medium text-ink">Dasar hukum & template</p>
+            <p className="font-medium text-ink">Dokumen hukum</p>
             <p className="mt-1">
-              Dokumen kebijakan pada situs masih template. Pastikan identitas operator, alamat,
-              dan kontak telah diisi sebelum produksi.
+              Ketentuan, privasi, dan kebijakan berlaku sejak 13 Desember 2026.
             </p>
             <Link href="/privacy" className="mt-2 inline-block font-medium text-accent hover:underline">Baca kebijakan privasi</Link>
           </div>

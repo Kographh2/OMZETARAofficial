@@ -47,8 +47,7 @@ export default async function ContactPage() {
                     </ButtonLink>
                   ) : (
                     <p className="rounded border border-line bg-paper px-3 py-2 text-xs leading-5 text-muted">
-                      Nomor WhatsApp belum diatur oleh pengelola platform. Placeholder:
-                      [WHATSAPP DUKUNGAN].
+                      Silakan gunakan kanal kontak resmi yang tersedia di halaman ini.
                     </p>
                   )}
                 </div>
@@ -63,7 +62,13 @@ export default async function ContactPage() {
                   Untuk permintaan formal, privasi, atau dokumen.
                 </p>
                 <p className="mt-2 text-sm font-medium text-ink">
-                  {supportEmail || "[EMAIL DUKUNGAN]"}
+                  {supportEmail ? (
+                    <a href={`mailto:${supportEmail}`} className="hover:underline">
+                      {supportEmail}
+                    </a>
+                  ) : (
+                    "Silakan gunakan kanal kontak resmi yang tersedia di halaman ini."
+                  )}
                 </p>
                 <p className="mt-1 text-xs text-muted">
                   Email dukungan dapat diubah oleh pengelola platform.
@@ -76,9 +81,9 @@ export default async function ContactPage() {
               <div>
                 <h2 className="text-sm font-semibold text-ink">Keamanan dan privasi</h2>
                 <p className="mt-1 text-sm leading-6 text-muted">
-                  Laporkan dugaan kebocoran atau penyalahgunaan ke [EMAIL KEAMANAN] dengan
-                  detail yang tidak memuat kata sandi, token, atau data pembayaran sensitif.
-                  Permintaan data pribadi: [EMAIL PRIVASI].
+                  Laporkan dugaan kebocoran atau penyalahgunaan melalui kanal kontak
+                  resmi. Jangan kirim kata sandi, token, atau data pembayaran sensitif.
+                  Permintaan data pribadi juga dapat diajukan melalui halaman Kontak.
                 </p>
               </div>
             </div>

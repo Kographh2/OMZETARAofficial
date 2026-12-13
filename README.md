@@ -12,7 +12,7 @@ This package is the product brief, architecture blueprint, implementation instru
 4. The initial license sales flow is manual via WhatsApp. Do not build an online license checkout unless explicitly requested later.
 5. Platform finance, tenant store sales, and customer payment records must be separated. Never count tenant sales as OMZETARA revenue.
 6. Never store payment secrets in browser code, public environment variables, or the database in plaintext.
-7. This is a build specification, not legal or payment-provider approval. Legal documents are templates requiring review.
+7. This is a build specification, not legal or payment-provider approval. Legal and policy pages are published at /terms, /privacy, and related routes.
 
 ## Quick start
 

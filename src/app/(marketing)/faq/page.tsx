@@ -65,10 +65,10 @@ const faqs = [
       "Bisa. Logo dan banner divalidasi tipe dan ukurannya. Font dapat dipilih dari daftar terkurasi atau diunggah sebagai TTF/OTF. Pengguna bertanggung jawab memastikan lisensi font. SVG tidak diizinkan untuk menghindari risiko injeksi.",
   },
   {
-    question: "Apakah OMZETARA sudah tersertifikasi?",
-    answer:
-      "Tidak ada klaim sertifikasi yang dibuat di halaman ini. Dokumen legal pada situs adalah template yang memerlukan tinjauan hukum. Status kepatuhan aktual harus diverifikasi sebelum dipromosikan.",
-  },
+        question: "Apakah OMZETARA sudah tersertifikasi?",
+        answer:
+          "Kami tidak membuat klaim sertifikasi kepatuhan pada situs ini. Ketentuan dan kebijakan terkini tersedia di halaman resmi.",
+      },
 ];
 
 export default function FaqPage() {

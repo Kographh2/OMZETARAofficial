@@ -107,7 +107,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
         <div className="border-t border-line">
           <div className="mx-auto flex max-w-content flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs text-muted sm:px-6">
             <p>© {new Date().getFullYear()} OMZETARA. Seluruh hak dilindungi.</p>
-            <p>Dokumen legal pada situs ini adalah template dan memerlukan tinjauan hukum.</p>
+            <p>Ketentuan, privasi, dan kebijakan berlaku sejak 13 Desember 2026.</p>
           </div>
         </div>
       </footer>

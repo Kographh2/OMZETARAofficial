@@ -95,7 +95,9 @@ export default async function PlatformSettingsPage({
 
           <div className="rounded border border-line bg-white p-4 text-2xs leading-5 text-muted">
             <p className="text-xs font-medium text-ink">Kebijakan legal</p>
-            <p className="mt-1">Halaman legal saat ini template. Perbarui identitas operator dan kontak sebelum produksi.</p>
+            <p className="mt-1">
+              Ketentuan, privasi, dan kebijakan berlaku sejak 13 Desember 2026.
+            </p>
             <Link href="/privacy" className="mt-2 inline-block font-medium text-accent hover:underline">Lihat kebijakan</Link>
           </div>
         </aside>

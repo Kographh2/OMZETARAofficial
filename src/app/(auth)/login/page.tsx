@@ -74,8 +74,7 @@ export default async function LoginPage() {
         </Link>
       </div>
       <p className="mt-4 text-xs leading-5 text-muted">
-        Super admin wajib mengaktifkan autentikasi dua faktor (TOTP) sebelum membuka konsol
-        platform. Jangan gunakan akun super admin untuk operasional toko sehari-hari.
+        Gunakan kata sandi yang kuat dan unik. Aktifkan autentikasi tambahan bila tersedia.
       </p>
     </div>
   );

@@ -232,7 +232,7 @@ ordering is deliberately limited:
 - Restrict CORS/redirect URLs to the intended domains.
 - Do not enable maintenance mode casually; public ordering and tenant access have
   separate license enforcement.
-- Replace every legal placeholder and obtain legal review before launch.
+- Confirm the legal pages show the current effective date and contact channel before launch.
 - Configure backups, log monitoring, uptime checks, and an incident contact.
 - Verify storage policies and upload size limits in the deployed environment.
 - Run the RLS and role checks against a staging Supabase project before production.

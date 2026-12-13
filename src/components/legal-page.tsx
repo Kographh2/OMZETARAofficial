@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
 import type { LegalDocument } from "@/content/legal";
+
+const EFFECTIVE_DATE = "13 Desember 2026";
 
 export function LegalPage({ document }: { document: LegalDocument }) {
   return (
@@ -31,30 +32,15 @@ export function LegalPage({ document }: { document: LegalDocument }) {
               </Link>
             ))}
           </nav>
-          <div className="mt-5 rounded border border-warning/25 bg-warningSoft p-3 text-xs leading-5 text-warning">
-            <div className="flex items-center gap-1.5 font-semibold">
-              <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
-              Template — review required
-            </div>
-            <p className="mt-1 opacity-90">
-              Dokumen ini adalah kerangka, bukan nasihat hukum. Ganti placeholder dan
-              mintakan tinjauan hukum sebelum produksi.
-            </p>
-          </div>
         </aside>
 
         <article>
-          <div className="rounded border border-warning/25 bg-warningSoft px-4 py-3 text-[13px] leading-6 text-warning">
-            <strong>Template — wajib ditinjau tim hukum.</strong> Placeholder seperti
-            [NAMA BADAN HUKUM], [ALAMAT USAHA], dan [KONTAK] tidak boleh dibiarkan pada
-            layanan produksi. Tidak ada klaim sertifikasi kepatuhan dalam dokumen ini.
-          </div>
           <h1 className="mt-6 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
             {document.title}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-7 text-muted">{document.summary}</p>
           <p className="mt-2 text-xs text-muted">
-            Versi draf: {document.version} · Tanggal efektif: [FILL IN] · Terakhir diperbarui: [FILL IN]
+            Versi {document.version} · Berlaku sejak {EFFECTIVE_DATE} · Terakhir diperbarui: {EFFECTIVE_DATE}
           </p>
 
           <div className="prose-legal mt-8 max-w-prose">
@@ -76,10 +62,9 @@ export function LegalPage({ document }: { document: LegalDocument }) {
           </div>
 
           <div className="mt-10 rounded border border-line bg-white p-4 text-sm leading-6 text-muted">
-            Pertanyaan tentang dokumen ini: [EMAIL LEGAL/RESMI] · [WHATSAPP DUKUNGAN].
-            Lihat juga{" "}
+            Pertanyaan tentang dokumen ini? Gunakan{" "}
             <Link href="/contact" className="font-medium text-accent hover:underline">
-              halaman kontak
+              halaman Kontak
             </Link>
             .
           </div>

@@ -3,9 +3,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BinderPayError,
   buildBinderPayStringToSign,
+  cancelBinderPayQris,
   createBinderPayQris,
   formatJakartaIso,
+  getBinderPayConfig,
   parseBinderPayWebhook,
+  queryBinderPayQris,
+  requireBinderPayConfig,
   shouldIgnoreProviderStatusUpdate,
   signBinderPayString,
   verifyBinderPayString,
@@ -28,6 +32,7 @@ const config: BinderPayConfig = {
 };
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
@@ -76,6 +81,11 @@ describe("createBinderPayQris request", () => {
           amount: { value: "50550.00", currency: "IDR" },
           feeAmount: { value: "550.00", currency: "IDR" },
           validityPeriod: "2026-12-13T00:00:00+07:00",
+          additionalInfo: {
+            contractId: "contract-test-123",
+            expiredAt: "2026-12-13T01:00:00+07:00",
+            isStatic: false,
+          },
         }),
         { status: 200, headers: { "content-type": "application/json" } },
       ),
@@ -107,6 +117,10 @@ describe("createBinderPayQris request", () => {
     expect(body).not.toHaveProperty("merchantId");
     expect(result.qrContent).toBe("000201010212...");
     expect(result.providerAmountIdr).toBe(50_550);
+    expect(result.contractId).toBe("contract-test-123");
+    expect(result.expiresAt.toISOString()).toBe(
+      new Date("2026-12-13T01:00:00+07:00").toISOString(),
+    );
   });
 
   it("surfaces provider HTTP errors with code, message and status", async () => {
@@ -139,6 +153,64 @@ describe("createBinderPayQris request", () => {
       providerCode: "4002701",
       providerMessage: "Invalid field format merchantId",
     });
+  });
+
+  it("surfaces a provider server error with HTTP status and code", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ responseCode: "5004700", responseMessage: "General Error" }), {
+        status: 500,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      createBinderPayQris(
+        {
+          tenantId: "tenant",
+          orderId: "order",
+          providerReference: "OMZ-TEST",
+          amountIdr: 50_000,
+          method: "qris",
+          idempotencyKey: "order:order:qris",
+        },
+        config,
+      ),
+    ).rejects.toMatchObject({
+      code: "BINDERPAY_HTTP_ERROR",
+      status: 500,
+      providerCode: "5004700",
+      providerMessage: "General Error",
+    });
+  });
+
+  it("rejects a successful response whose echoed reference differs", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          responseCode: "2004700",
+          responseMessage: "Success",
+          partnerReferenceNo: "OMZ-DIFFERENT",
+          qrContent: "000201010212...",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      createBinderPayQris(
+        {
+          tenantId: "tenant",
+          orderId: "order",
+          providerReference: "OMZ-TEST",
+          amountIdr: 50_000,
+          method: "qris",
+          idempotencyKey: "order:order:qris",
+        },
+        config,
+      ),
+    ).rejects.toMatchObject({ code: "BINDERPAY_REFERENCE_MISMATCH" });
   });
 
   it("surfaces a 200 HTTP response with a provider error code", async () => {
@@ -201,6 +273,87 @@ describe("createBinderPayQris request", () => {
       providerCode: "2004700",
     });
   });
+
+  it.each([
+    "4004700",
+    "4004701",
+    "4004702",
+    "4014700",
+    "4044716",
+    "4094700",
+    "4094701",
+    "5004700",
+    "5004701",
+  ])("surfaces provider rejection %s", async (code) => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ responseCode: code, responseMessage: "Provider rejected" }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      createBinderPayQris(
+        {
+          tenantId: "tenant",
+          orderId: "order",
+          providerReference: "OMZ-TEST",
+          amountIdr: 50_000,
+          method: "qris",
+          idempotencyKey: "order:order:qris",
+        },
+        config,
+      ),
+    ).rejects.toMatchObject({
+      code: "BINDERPAY_PROVIDER_REJECTED",
+      providerCode: code,
+      status: 200,
+    });
+  });
+
+  it("surfaces malformed provider JSON as a bad response", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("not json", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      createBinderPayQris(
+        {
+          tenantId: "tenant",
+          orderId: "order",
+          providerReference: "OMZ-TEST",
+          amountIdr: 50_000,
+          method: "qris",
+          idempotencyKey: "order:order:qris",
+        },
+        config,
+      ),
+    ).rejects.toMatchObject({
+      code: "BINDERPAY_BAD_RESPONSE",
+      status: 200,
+    });
+  });
+
+  it("surfaces network failures with the network code", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError("fetch failed"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      createBinderPayQris(
+        {
+          tenantId: "tenant",
+          orderId: "order",
+          providerReference: "OMZ-TEST",
+          amountIdr: 50_000,
+          method: "qris",
+          idempotencyKey: "order:order:qris",
+        },
+        config,
+      ),
+    ).rejects.toMatchObject({ code: "BINDERPAY_NETWORK" });
+  });
 });
 
 describe("BinderPay signatures", () => {
@@ -219,6 +372,85 @@ describe("BinderPay signatures", () => {
 
   it("formats Jakarta timestamps with a +07:00 offset", () => {
     expect(formatJakartaIso(new Date("2026-06-15T00:00:00.000Z"))).toBe("2026-06-15T07:00:00+07:00");
+  });
+
+  it("accepts a dummy RSA key pair", () => {
+    vi.stubEnv("BINDERPAY_ENV", "sandbox");
+    vi.stubEnv("BINDERPAY_PARTNER_ID", "partner");
+    vi.stubEnv("BINDERPAY_PRIVATE_KEY", privateKey);
+    vi.stubEnv("BINDERPAY_PUBLIC_KEY", publicKey);
+
+    expect(getBinderPayConfig()).not.toBeNull();
+  });
+
+  it("rejects an invalid private key with a clear config error", () => {
+    vi.stubEnv("BINDERPAY_ENV", "sandbox");
+    vi.stubEnv("BINDERPAY_PARTNER_ID", "partner");
+    vi.stubEnv("BINDERPAY_PRIVATE_KEY", "bukan-pem");
+    vi.stubEnv("BINDERPAY_PUBLIC_KEY", publicKey);
+
+    expect(getBinderPayConfig()).toBeNull();
+    expect(() => requireBinderPayConfig()).toThrow(
+      expect.objectContaining({ code: "BINDERPAY_KEY_INVALID" }),
+    );
+  });
+});
+
+describe("QRIS query and cancel", () => {
+  it("queries with the documented service 51 body", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ responseCode: "2005100", responseMessage: "Success" }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await queryBinderPayQris("OMZ-REF", "contract-123", config);
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://api-sandbox.binderpay.id/v1.0/qr/qr-mpm-query");
+    expect(JSON.parse(String(init.body))).toEqual({
+      originalPartnerReferenceNo: "OMZ-REF",
+      serviceCode: "47",
+      additionalInfo: { contractId: "contract-123" },
+    });
+    const headers = init.headers as Record<string, string>;
+    expect(headers["X-PARTNER-ID"]).toBe("partner");
+    expect(headers["CHANNEL-ID"]).toBe("QRIS");
+  });
+
+  it("cancels with the documented service 77 body", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({ responseCode: "2007700", responseMessage: "Request has been processed successfully" }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await cancelBinderPayQris("OMZ-REF", "contract-123", "Cancel order", config);
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://api-sandbox.binderpay.id/v1.0/qr/qr-mpm-cancel");
+    expect(JSON.parse(String(init.body))).toEqual({
+      originalPartnerReferenceNo: "OMZ-REF",
+      reason: "Cancel order",
+      additionalInfo: { contractId: "contract-123" },
+    });
+  });
+
+  it("refuses query or cancel without a contractId", async () => {
+    await expect(queryBinderPayQris("OMZ-REF", "   ", config)).rejects.toMatchObject({
+      code: "BINDERPAY_CONTRACT_MISSING",
+    });
+    await expect(cancelBinderPayQris("OMZ-REF", "", "Cancel order", config)).rejects.toMatchObject({
+      code: "BINDERPAY_CONTRACT_MISSING",
+    });
   });
 });
 

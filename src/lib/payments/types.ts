@@ -18,6 +18,7 @@ export interface PaymentIntentResult {
   expiresAt: Date;
   providerAmountIdr: number;
   feeAmountIdr: number;
+  contractId: string | null;
 }
 
 export interface ProviderWebhookResult {

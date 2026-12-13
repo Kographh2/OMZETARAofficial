@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/server";
 import {
   BinderPayError,
@@ -7,6 +8,7 @@ import {
   createBinderPayReference,
   requireBinderPayConfig,
 } from "@/lib/payments/binderpay";
+import { describeBinderPayFailure } from "./failure";
 
 export interface QrisDetails {
   content: string;
@@ -14,6 +16,7 @@ export interface QrisDetails {
   expiresAt: string | null;
   providerAmountIdr: number | null;
   feeAmountIdr: number | null;
+  contractId: string | null;
 }
 
 export interface PreparedQrisPayment {
@@ -45,6 +48,7 @@ function qrisMetadata(
       expires_at: qris.expiresAt,
       provider_amount_idr: qris.providerAmountIdr,
       fee_amount_idr: qris.feeAmountIdr,
+      contract_id: qris.contractId,
     },
     ...extra,
   };
@@ -66,6 +70,7 @@ export function qrisDetailsFromMetadata(
       typeof value.provider_amount_idr === "number" ? value.provider_amount_idr : null,
     feeAmountIdr:
       typeof value.fee_amount_idr === "number" ? value.fee_amount_idr : null,
+    contractId: typeof value.contract_id === "string" ? value.contract_id : null,
   };
 }
 
@@ -115,111 +120,119 @@ export async function prepareQrisPayment(input: {
   amountIdr: number;
   source: "self_order" | "pos";
 }): Promise<PreparedQrisPayment> {
-  requireBinderPayConfig();
-  if (!Number.isInteger(input.amountIdr) || input.amountIdr < 100) {
-    throw new BinderPayError(
-      "INVALID_AMOUNT",
-      "Nominal QRIS minimal Rp100.",
-    );
-  }
-
+  const correlationId = randomUUID();
+  let stage = "precheck";
+  let existing: QrisPaymentRow | null = null;
   const admin = createAdminClient();
-  await assertNoActiveOtherMethod(admin, input.tenantId, input.orderId, "cash");
   const idempotencyKey = `order:${input.orderId}:qris`;
-  const { data: existingData } = await admin
-    .from("payments")
-    .select("id, provider_reference, amount_idr, status, metadata")
-    .eq("tenant_id", input.tenantId)
-    .eq("order_id", input.orderId)
-    .eq("idempotency_key", idempotencyKey)
-    .maybeSingle();
-  let existing = existingData as QrisPaymentRow | null;
-
-  if (existing) {
-    if (existing.status === "paid") {
-      const qris = qrisDetailsFromMetadata(existing.metadata);
-      return {
-        paymentId: existing.id,
-        providerReference: existing.provider_reference ?? "",
-        amountIdr: Number(existing.amount_idr),
-        status: existing.status,
-        alreadyPaid: true,
-        qris:
-          qris ?? {
-            content: "",
-            url: null,
-            expiresAt: null,
-            providerAmountIdr: null,
-            feeAmountIdr: null,
-          },
-      };
-    }
-
-    const currentQris = qrisDetailsFromMetadata(existing.metadata);
-    const expiry = currentQris?.expiresAt ? Date.parse(currentQris.expiresAt) : NaN;
-    if (currentQris && Number.isFinite(expiry) && expiry > Date.now()) {
-      return {
-        paymentId: existing.id,
-        providerReference: existing.provider_reference ?? "",
-        amountIdr: Number(existing.amount_idr),
-        status: existing.status,
-        alreadyPaid: false,
-        qris: currentQris,
-      };
-    }
-  } else {
-    const { data: inserted, error } = await admin
-      .from("payments")
-      .insert({
-        tenant_id: input.tenantId,
-        order_id: input.orderId,
-        provider: BINDERPAY_PROVIDER_ID,
-        provider_reference: null,
-        idempotency_key: idempotencyKey,
-        amount_idr: input.amountIdr,
-        status: "created",
-        payment_method: "qris",
-        metadata: { source: input.source },
-      })
-      .select("id, provider_reference, amount_idr, status, metadata")
-      .single();
-
-    if (error?.code === "23505") {
-      const { data: raced } = await admin
-        .from("payments")
-        .select("id, provider_reference, amount_idr, status, metadata")
-        .eq("tenant_id", input.tenantId)
-        .eq("order_id", input.orderId)
-        .eq("idempotency_key", idempotencyKey)
-        .maybeSingle();
-      existing = raced as QrisPaymentRow | null;
-    } else if (error || !inserted) {
-      throw new BinderPayError("PAYMENT_WRITE_FAILED", "Pembayaran QRIS gagal dibuat.");
-    } else {
-      existing = inserted as QrisPaymentRow;
-    }
-  }
-
-  if (!existing) {
-    throw new BinderPayError("PAYMENT_WRITE_FAILED", "Pembayaran QRIS gagal dibuat.");
-  }
-
-  const providerReference = await createBinderPayReference(input.orderId);
-  const { error: reserveError } = await admin
-    .from("payments")
-    .update({
-      provider: BINDERPAY_PROVIDER_ID,
-      provider_reference: providerReference,
-      status: "created",
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", existing.id)
-    .eq("tenant_id", input.tenantId);
-  if (reserveError) {
-    throw new BinderPayError("PAYMENT_WRITE_FAILED", "Pembayaran QRIS gagal disiapkan.");
-  }
 
   try {
+    requireBinderPayConfig();
+    if (!Number.isInteger(input.amountIdr) || input.amountIdr < 100) {
+      throw new BinderPayError(
+        "INVALID_AMOUNT",
+        "Nominal QRIS minimal Rp100.",
+      );
+    }
+
+    await assertNoActiveOtherMethod(admin, input.tenantId, input.orderId, "cash");
+    const { data: existingData } = await admin
+      .from("payments")
+      .select("id, provider_reference, amount_idr, status, metadata")
+      .eq("tenant_id", input.tenantId)
+      .eq("order_id", input.orderId)
+      .eq("idempotency_key", idempotencyKey)
+      .maybeSingle();
+    existing = existingData as QrisPaymentRow | null;
+
+    if (existing) {
+      if (existing.status === "paid") {
+        const qris = qrisDetailsFromMetadata(existing.metadata);
+        return {
+          paymentId: existing.id,
+          providerReference: existing.provider_reference ?? "",
+          amountIdr: Number(existing.amount_idr),
+          status: existing.status,
+          alreadyPaid: true,
+          qris:
+            qris ?? {
+              content: "",
+              url: null,
+              expiresAt: null,
+              providerAmountIdr: null,
+              feeAmountIdr: null,
+              contractId: null,
+            },
+        };
+      }
+
+      const currentQris = qrisDetailsFromMetadata(existing.metadata);
+      const expiry = currentQris?.expiresAt ? Date.parse(currentQris.expiresAt) : NaN;
+      if (currentQris && Number.isFinite(expiry) && expiry > Date.now()) {
+        return {
+          paymentId: existing.id,
+          providerReference: existing.provider_reference ?? "",
+          amountIdr: Number(existing.amount_idr),
+          status: existing.status,
+          alreadyPaid: false,
+          qris: currentQris,
+        };
+      }
+    } else {
+      stage = "payment_insert";
+      const { data: inserted, error } = await admin
+        .from("payments")
+        .insert({
+          tenant_id: input.tenantId,
+          order_id: input.orderId,
+          provider: BINDERPAY_PROVIDER_ID,
+          provider_reference: null,
+          idempotency_key: idempotencyKey,
+          amount_idr: input.amountIdr,
+          status: "created",
+          payment_method: "qris",
+          metadata: { source: input.source },
+        })
+        .select("id, provider_reference, amount_idr, status, metadata")
+        .single();
+
+      if (error?.code === "23505") {
+        const { data: raced } = await admin
+          .from("payments")
+          .select("id, provider_reference, amount_idr, status, metadata")
+          .eq("tenant_id", input.tenantId)
+          .eq("order_id", input.orderId)
+          .eq("idempotency_key", idempotencyKey)
+          .maybeSingle();
+        existing = raced as QrisPaymentRow | null;
+      } else if (error || !inserted) {
+        throw new BinderPayError("PAYMENT_WRITE_FAILED", "Pembayaran QRIS gagal dibuat.");
+      } else {
+        existing = inserted as QrisPaymentRow;
+      }
+    }
+
+    if (!existing) {
+      throw new BinderPayError("PAYMENT_WRITE_FAILED", "Pembayaran QRIS gagal dibuat.");
+    }
+
+    stage = "reference_reserve";
+    const providerReference = await createBinderPayReference(input.orderId);
+    const { error: reserveError } = await admin
+      .from("payments")
+      .update({
+        provider: BINDERPAY_PROVIDER_ID,
+        provider_reference: providerReference,
+        status: "created",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", existing.id)
+      .eq("tenant_id", input.tenantId);
+    if (reserveError) {
+      throw new BinderPayError("PAYMENT_WRITE_FAILED", "Pembayaran QRIS gagal disiapkan.");
+    }
+
+    stage = "provider_request";
     const intent = await createBinderPayQris({
       tenantId: input.tenantId,
       orderId: input.orderId,
@@ -234,7 +247,10 @@ export async function prepareQrisPayment(input: {
       expiresAt: intent.expiresAt.toISOString(),
       providerAmountIdr: intent.providerAmountIdr,
       feeAmountIdr: intent.feeAmountIdr,
+      contractId: intent.contractId ?? null,
     };
+
+    stage = "payment_persist";
     const { error: updateError } = await admin
       .from("payments")
       .update({
@@ -258,39 +274,49 @@ export async function prepareQrisPayment(input: {
       qris,
     };
   } catch (error) {
-    const code = error instanceof BinderPayError ? error.code : "BINDERPAY_ERROR";
-    const previousMetadata =
-      existing.metadata && typeof existing.metadata === "object"
-        ? (existing.metadata as Record<string, unknown>)
-        : {};
-    const failureDetails =
-      error instanceof BinderPayError
-        ? {
-            provider_error_code: error.providerCode,
-            provider_error_message: error.providerMessage
-              ? error.providerMessage.slice(0, 500)
-              : null,
-            provider_http_status: error.status,
-            duration_ms: error.durationMs,
-          }
-        : {};
-    const { error: metadataError } = await admin
-      .from("payments")
-      .update({
-        status: "failed",
-        metadata: {
-          ...previousMetadata,
-          source: input.source,
-          qris_error: code,
-          ...failureDetails,
-        },
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", existing.id)
-      .eq("tenant_id", input.tenantId);
-    if (metadataError) {
-      console.error("[qris] gagal menyimpan metadata error QRIS:", metadataError.message);
+    const failure = describeBinderPayFailure(error, stage, correlationId);
+    const code = typeof failure.code === "string" ? failure.code : "BINDERPAY_UNEXPECTED";
+
+    if (existing && existing.status !== "paid") {
+      const previousMetadata =
+        existing.metadata && typeof existing.metadata === "object"
+          ? (existing.metadata as Record<string, unknown>)
+          : {};
+      const { error: metadataError } = await admin
+        .from("payments")
+        .update({
+          status: "failed",
+          metadata: {
+            ...previousMetadata,
+            source: input.source,
+            qris_error: code,
+            ...failure,
+          },
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", existing.id)
+        .eq("tenant_id", input.tenantId);
+      if (metadataError) {
+        console.error("[qris] gagal menyimpan metadata error QRIS:", metadataError.message);
+      }
     }
+
+    if (!(error instanceof BinderPayError)) {
+      throw new BinderPayError(
+        "BINDERPAY_UNEXPECTED",
+        error instanceof Error ? error.message : String(error),
+        null,
+        null,
+        null,
+        null,
+        error,
+        stage,
+        correlationId,
+      );
+    }
+
+    error.stage = stage;
+    error.correlationId = correlationId;
     throw error;
   }
 }
@@ -369,22 +395,4 @@ export async function prepareCashPayment(input: {
 }
 
 export { BinderPayError };
-
-function binderPayFailureDetails(error: unknown): Record<string, unknown> {
-  if (!(error instanceof BinderPayError)) {
-    return { code: "BINDERPAY_ERROR" };
-  }
-  return {
-    code: error.code,
-    provider_code: error.providerCode,
-    provider_message: error.providerMessage
-      ? error.providerMessage.slice(0, 500)
-      : null,
-    http_status: error.status,
-    duration_ms: error.durationMs,
-  };
-}
-
-export function logBinderPayFailure(context: string, error: unknown): void {
-  console.error(`[${context}] QRIS gagal disiapkan:`, binderPayFailureDetails(error));
-}
+export { describeBinderPayFailure, logBinderPayFailure } from "./failure";

@@ -46,6 +46,7 @@ import type {
   OrderType,
   PublicOrderInput,
   PublicPaymentMethod,
+  OrderTotals,
 } from "@/lib/types";
 import type { PublicProduct, PublicProductOption, PublicStore } from "@/lib/storefront";
 import { submitPublicOrderAction, submitQueuedPublicOrderAction } from "./actions";
@@ -60,6 +61,248 @@ interface PublicLine {
 
 function modifiersKey(productId: string, valueIds: string[]): string {
   return `${productId}:${[...valueIds].sort().join(",")}`;
+}
+
+interface CartPanelProps {
+  store: PublicStore;
+  cart: PublicLine[];
+  itemCount: number;
+  totals: OrderTotals;
+  payload: Omit<PublicOrderInput, "slug">;
+  orderType: OrderType;
+  onOrderTypeChange: (value: OrderType) => void;
+  paymentMethod: PublicPaymentMethod;
+  onChoosePayment: (method: PublicPaymentMethod) => void;
+  online: boolean;
+  cashEligible: boolean;
+  locationDistance: number | null;
+  cashUnavailableReason: string | null;
+  cashConfigured: boolean;
+  onOpenLocation: () => void;
+  customerName: string;
+  onCustomerNameChange: (value: string) => void;
+  customerContact: string;
+  onCustomerContactChange: (value: string) => void;
+  notes: string;
+  onNotesChange: (value: string) => void;
+  showErrors: boolean;
+  orderingOpen: boolean;
+  onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
+  onQuantityChange: (key: string, quantity: number) => void;
+}
+
+// Kept outside PublicOrderClient on purpose: a component declared inside the
+// parent gets a new identity each render, which remounts the form and drops
+// focus/keyboard state on every keystroke.
+function CartPanel({
+  store,
+  cart,
+  itemCount,
+  totals,
+  payload,
+  orderType,
+  onOrderTypeChange,
+  paymentMethod,
+  onChoosePayment,
+  online,
+  cashEligible,
+  locationDistance,
+  cashUnavailableReason,
+  cashConfigured,
+  onOpenLocation,
+  customerName,
+  onCustomerNameChange,
+  customerContact,
+  onCustomerContactChange,
+  notes,
+  onNotesChange,
+  showErrors,
+  orderingOpen,
+  onSubmit,
+  onQuantityChange,
+}: CartPanelProps) {
+  const orderTypes = [
+    store.settings.allow_dine_in ? { value: "dine_in" as const, label: "Makan di tempat" } : null,
+    store.settings.allow_takeaway ? { value: "takeaway" as const, label: "Bawa pulang" } : null,
+    store.settings.allow_pickup ? { value: "pickup" as const, label: "Ambil sendiri" } : null,
+  ].filter(Boolean) as { value: OrderType; label: string }[];
+
+  return (
+    <form action={submitPublicOrderAction} onSubmit={onSubmit} className="flex h-full flex-col">
+      <input type="hidden" name="slug" value={store.tenant.slug} />
+      <input type="hidden" name="payload" value={JSON.stringify(payload)} />
+      <OrderSubmitOverlay />
+      <div className="flex-1 overflow-y-auto">
+        <div className="border-b border-line px-4 py-3">
+          <h2 className="text-sm font-semibold text-ink">Pesanan Anda</h2>
+          <p className="mt-0.5 text-2xs text-muted">{itemCount} item · {store.tenant.name}</p>
+        </div>
+
+        {cart.length === 0 ? (
+          <div className="px-4 py-10 text-center">
+            <ShoppingBag className="mx-auto h-6 w-6 text-muted" />
+            <p className="mt-2 text-sm text-muted">Keranjang masih kosong.</p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-line">
+            {cart.map((line) => (
+              <li key={line.key} className="px-4 py-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-ink">{line.product.name}</p>
+                    {line.modifiers.length > 0 ? (
+                      <p className="mt-0.5 text-2xs leading-4 text-muted">{line.modifiers.map((modifier) => modifier.valueName).join(", ")}</p>
+                    ) : null}
+                    <p className="mt-0.5 text-xs tabular-nums text-muted">
+                      {formatIDR((line.product.price_idr + line.modifiers.reduce((sum, modifier) => sum + modifier.priceDeltaIdr, 0)) * line.quantity)}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button type="button" onClick={() => onQuantityChange(line.key, line.quantity - 1)} className="rounded border border-line p-1" aria-label="Kurangi">
+                      <Minus className="h-3 w-3" />
+                    </button>
+                    <span className="w-5 text-center text-xs tabular-nums">{line.quantity}</span>
+                    <button type="button" onClick={() => onQuantityChange(line.key, line.quantity + 1)} className="rounded border border-line p-1" aria-label="Tambah">
+                      <Plus className="h-3 w-3" />
+                    </button>
+                    <button type="button" onClick={() => onQuantityChange(line.key, 0)} className="ml-1 rounded p-1 text-muted" aria-label="Hapus">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="space-y-3 border-t border-line px-4 py-3">
+          <div>
+            <p className="mb-1.5 text-2xs font-medium uppercase tracking-wider text-muted">Jenis pesanan</p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {orderTypes.map((type) => (
+                <button key={type.value} type="button" onClick={() => onOrderTypeChange(type.value)} className={cn("rounded border px-1.5 py-1.5 text-2xs font-medium", orderType === type.value ? "store-chip-active border-transparent" : "border-line bg-white text-ink")}>
+                  {type.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-1.5 text-2xs font-medium uppercase tracking-wider text-muted">Pembayaran</p>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => onChoosePayment("qris")}
+                disabled={!store.qrisAvailable || !online}
+                className={cn(
+                  "flex items-center justify-center gap-1.5 rounded border px-2 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50",
+                  paymentMethod === "qris"
+                    ? "store-chip-active border-transparent"
+                    : "border-line bg-white text-ink",
+                )}
+              >
+                <QrCode className="h-3.5 w-3.5" /> QRIS
+              </button>
+              <button
+                type="button"
+                onClick={() => onChoosePayment("cash")}
+                disabled={!store.settings.cash_orders_enabled}
+                className={cn(
+                  "flex items-center justify-center gap-1.5 rounded border px-2 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50",
+                  paymentMethod === "cash"
+                    ? "store-chip-active border-transparent"
+                    : "border-line bg-white text-ink",
+                )}
+              >
+                <Banknote className="h-3.5 w-3.5" /> Tunai
+              </button>
+            </div>
+            {!online ? (
+              <p className="mt-1.5 flex items-start gap-1 rounded border border-warning/25 bg-warningSoft px-2 py-1.5 text-2xs leading-4 text-warning">
+                <WifiOff className="mt-0.5 h-3 w-3 shrink-0" />
+                QRIS tidak tersedia saat offline. Pesanan tunai disimpan di perangkat dan dikirim setelah koneksi kembali.
+              </p>
+            ) : !store.qrisAvailable && store.settings.cash_orders_enabled ? (
+              <p className="mt-1.5 text-2xs leading-4 text-muted">QRIS belum tersedia. Pembayaran tunai dapat dipilih bila lokasi terverifikasi.</p>
+            ) : null}
+            {online && paymentMethod === "qris" && store.qrisAvailable ? (
+              <p className="mt-1.5 text-2xs leading-4 text-muted">QRIS dapat dipindai dari mana saja. Status lunas mengikuti konfirmasi BinderPay.</p>
+            ) : null}
+            {paymentMethod === "cash" ? (
+              cashEligible && locationDistance !== null ? (
+                <p className="mt-1.5 flex items-center gap-1 text-2xs leading-4 text-positive">
+                  <MapPin className="h-3.5 w-3.5 shrink-0" /> Lokasi terverifikasi · {locationDistance} m dari toko.
+                </p>
+              ) : cashUnavailableReason ? (
+                <div className="mt-1.5 rounded border border-warning/25 bg-warningSoft px-2 py-1.5 text-2xs leading-4 text-warning">
+                  <p>{cashUnavailableReason}</p>
+                  {cashConfigured ? (
+                    <button type="button" onClick={onOpenLocation} className="mt-1 inline-flex items-center gap-1 font-semibold underline">
+                      <LocateFixed className="h-3.5 w-3.5" /> Periksa lokasi
+                    </button>
+                  ) : null}
+                </div>
+              ) : null
+            ) : null}
+          </div>
+
+          <div>
+            <label htmlFor="customerName" className="mb-1 block text-2xs font-medium text-ink">
+              Nama {store.settings.customer_name_required ? <span className="text-danger">*</span> : null}
+            </label>
+            <input id="customerName" value={customerName} onChange={(event) => onCustomerNameChange(event.target.value)} required maxLength={80} className="input-base h-9 text-sm" placeholder="Nama untuk pesanan" />
+            {showErrors && store.settings.customer_name_required && !customerName.trim() ? <p className="mt-0.5 text-2xs text-danger">Nama wajib diisi.</p> : null}
+          </div>
+          <div>
+            <label htmlFor="customerContact" className="mb-1 block text-2xs font-medium text-ink">
+              No. HP / WhatsApp {store.settings.customer_phone_required ? <span className="text-danger">*</span> : <span className="font-normal text-muted">(opsional)</span>}
+            </label>
+            <input id="customerContact" value={customerContact} onChange={(event) => onCustomerContactChange(event.target.value)} required={store.settings.customer_phone_required} maxLength={80} className="input-base h-9 text-sm" placeholder="08xx" inputMode="tel" />
+            {showErrors && store.settings.customer_phone_required && !customerContact.trim() ? <p className="mt-0.5 text-2xs text-danger">Nomor wajib diisi.</p> : null}
+          </div>
+          {store.settings.customer_notes_enabled ? (
+            <div>
+              <label htmlFor="notes" className="mb-1 block text-2xs font-medium text-ink">Catatan <span className="font-normal text-muted">(opsional)</span></label>
+              <textarea id="notes" value={notes} onChange={(event) => onNotesChange(event.target.value)} rows={2} maxLength={300} className="input-base resize-none text-sm" placeholder="Contoh: tanpa es, saus terpisah" />
+            </div>
+          ) : null}
+
+          <div className="space-y-1 border-t border-line pt-2 text-xs">
+            <div className="flex justify-between text-muted"><span>Subtotal</span><span className="tabular-nums">{formatIDR(totals.subtotalIdr)}</span></div>
+            {totals.serviceChargeIdr > 0 ? <div className="flex justify-between text-muted"><span>Service</span><span className="tabular-nums">{formatIDR(totals.serviceChargeIdr)}</span></div> : null}
+            {totals.taxIdr > 0 ? <div className="flex justify-between text-muted"><span>Pajak (1%)</span><span className="tabular-nums">{formatIDR(totals.taxIdr)}</span></div> : null}
+            {totals.platformFeeIdr > 0 ? <div className="flex justify-between text-muted"><span>Biaya platform</span><span className="tabular-nums">{formatIDR(totals.platformFeeIdr)}</span></div> : null}
+            <div className="flex justify-between border-t border-line pt-1.5 text-sm font-semibold text-ink"><span>Total</span><span className="tabular-nums">{formatIDR(totals.totalIdr)}</span></div>
+          </div>
+          {totals.subtotalIdr > 0 && totals.subtotalIdr < store.settings.min_order_idr ? (
+            <p className="rounded border border-warning/25 bg-warningSoft px-2 py-1.5 text-2xs leading-4 text-warning">
+              Minimum pesanan {formatIDR(store.settings.min_order_idr)}.
+            </p>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="border-t border-line bg-white p-3">
+        <SubmitButton
+          className="w-full store-button border-transparent"
+          size="lg"
+          disabled={!orderingOpen}
+          pendingLabel={online ? "Mengirim pesanan…" : "Menyimpan…"}
+        >
+          {online
+            ? `Kirim pesanan · ${formatIDR(totals.totalIdr)}`
+            : `Simpan pesanan offline · ${formatIDR(totals.totalIdr)}`}
+        </SubmitButton>
+        <p className="mt-1.5 text-center text-2xs leading-4 text-muted">
+          {!online
+            ? "Pesanan offline memakai pembayaran tunai. Pembayaran tetap dikonfirmasi kasir setelah pesanan diterima."
+            : paymentMethod === "qris"
+              ? "Pesanan baru dianggap lunas setelah pembayaran QRIS terverifikasi."
+              : "Tunai dibayar dan dikonfirmasi di kasir. Tunjukkan kode pesanan setelah dikirim."}
+        </p>
+      </div>
+    </form>
+  );
 }
 
 export function PublicOrderClient({ store }: { store: PublicStore }) {
@@ -449,184 +692,33 @@ export function PublicOrderClient({ store }: { store: PublicStore }) {
     idempotencyKey.current = crypto.randomUUID();
   }
 
-  function CartPanel() {
-    return (
-      <form action={submitPublicOrderAction} onSubmit={handleFormSubmit} className="flex h-full flex-col">
-        <input type="hidden" name="slug" value={store.tenant.slug} />
-        <input type="hidden" name="payload" value={JSON.stringify(payload)} />
-        <OrderSubmitOverlay />
-        <div className="flex-1 overflow-y-auto">
-          <div className="border-b border-line px-4 py-3">
-            <h2 className="text-sm font-semibold text-ink">Pesanan Anda</h2>
-            <p className="mt-0.5 text-2xs text-muted">{itemCount} item · {store.tenant.name}</p>
-          </div>
-
-          {cart.length === 0 ? (
-            <div className="px-4 py-10 text-center">
-              <ShoppingBag className="mx-auto h-6 w-6 text-muted" />
-              <p className="mt-2 text-sm text-muted">Keranjang masih kosong.</p>
-            </div>
-          ) : (
-            <ul className="divide-y divide-line">
-              {cart.map((line) => (
-                <li key={line.key} className="px-4 py-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-ink">{line.product.name}</p>
-                      {line.modifiers.length > 0 ? (
-                        <p className="mt-0.5 text-2xs leading-4 text-muted">{line.modifiers.map((modifier) => modifier.valueName).join(", ")}</p>
-                      ) : null}
-                      <p className="mt-0.5 text-xs tabular-nums text-muted">
-                        {formatIDR((line.product.price_idr + line.modifiers.reduce((sum, modifier) => sum + modifier.priceDeltaIdr, 0)) * line.quantity)}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <button type="button" onClick={() => setQuantity(line.key, line.quantity - 1)} className="rounded border border-line p-1" aria-label="Kurangi">
-                        <Minus className="h-3 w-3" />
-                      </button>
-                      <span className="w-5 text-center text-xs tabular-nums">{line.quantity}</span>
-                      <button type="button" onClick={() => setQuantity(line.key, line.quantity + 1)} className="rounded border border-line p-1" aria-label="Tambah">
-                        <Plus className="h-3 w-3" />
-                      </button>
-                      <button type="button" onClick={() => setQuantity(line.key, 0)} className="ml-1 rounded p-1 text-muted" aria-label="Hapus">
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <div className="space-y-3 border-t border-line px-4 py-3">
-            <div>
-              <p className="mb-1.5 text-2xs font-medium uppercase tracking-wider text-muted">Jenis pesanan</p>
-              <div className="grid grid-cols-3 gap-1.5">
-                {enabledTypes.map((type) => (
-                  <button key={type.value} type="button" onClick={() => setOrderType(type.value)} className={cn("rounded border px-1.5 py-1.5 text-2xs font-medium", orderType === type.value ? "store-chip-active border-transparent" : "border-line bg-white text-ink")}>
-                    {type.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <p className="mb-1.5 text-2xs font-medium uppercase tracking-wider text-muted">Pembayaran</p>
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => choosePayment("qris")}
-                  disabled={!store.qrisAvailable || !online}
-                  className={cn(
-                    "flex items-center justify-center gap-1.5 rounded border px-2 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50",
-                    paymentMethod === "qris"
-                      ? "store-chip-active border-transparent"
-                      : "border-line bg-white text-ink",
-                  )}
-                >
-                  <QrCode className="h-3.5 w-3.5" /> QRIS
-                </button>
-                <button
-                  type="button"
-                  onClick={() => choosePayment("cash")}
-                  disabled={!settings.cash_orders_enabled}
-                  className={cn(
-                    "flex items-center justify-center gap-1.5 rounded border px-2 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50",
-                    paymentMethod === "cash"
-                      ? "store-chip-active border-transparent"
-                      : "border-line bg-white text-ink",
-                  )}
-                >
-                  <Banknote className="h-3.5 w-3.5" /> Tunai
-                </button>
-              </div>
-              {!online ? (
-                <p className="mt-1.5 flex items-start gap-1 rounded border border-warning/25 bg-warningSoft px-2 py-1.5 text-2xs leading-4 text-warning">
-                  <WifiOff className="mt-0.5 h-3 w-3 shrink-0" />
-                  QRIS tidak tersedia saat offline. Pesanan tunai disimpan di perangkat dan dikirim setelah koneksi kembali.
-                </p>
-              ) : !store.qrisAvailable && settings.cash_orders_enabled ? (
-                <p className="mt-1.5 text-2xs leading-4 text-muted">QRIS belum tersedia. Pembayaran tunai dapat dipilih bila lokasi terverifikasi.</p>
-              ) : null}
-              {online && paymentMethod === "qris" && store.qrisAvailable ? (
-                <p className="mt-1.5 text-2xs leading-4 text-muted">QRIS dapat dipindai dari mana saja. Status lunas mengikuti konfirmasi BinderPay.</p>
-              ) : null}
-              {paymentMethod === "cash" ? (
-                cashEligible && locationDistance !== null ? (
-                  <p className="mt-1.5 flex items-center gap-1 text-2xs leading-4 text-positive">
-                    <MapPin className="h-3 w-3 shrink-0" /> Lokasi terverifikasi · {locationDistance} m dari toko.
-                  </p>
-                ) : cashUnavailableReason ? (
-                  <div className="mt-1.5 rounded border border-warning/25 bg-warningSoft px-2 py-1.5 text-2xs leading-4 text-warning">
-                    <p>{cashUnavailableReason}</p>
-                    {cashConfigured ? (
-                      <button type="button" onClick={() => setLocationPromptOpen(true)} className="mt-1 inline-flex items-center gap-1 font-semibold underline">
-                        <LocateFixed className="h-3 w-3" /> Periksa lokasi
-                      </button>
-                    ) : null}
-                  </div>
-                ) : null
-              ) : null}
-            </div>
-
-            <div>
-              <label htmlFor="customerName" className="mb-1 block text-2xs font-medium text-ink">
-                Nama {settings.customer_name_required ? <span className="text-danger">*</span> : null}
-              </label>
-              <input id="customerName" value={customerName} onChange={(event) => setCustomerName(event.target.value)} required maxLength={80} className="input-base h-9 text-sm" placeholder="Nama untuk pesanan" />
-              {showErrors && nameMissing ? <p className="mt-0.5 text-2xs text-danger">Nama wajib diisi.</p> : null}
-            </div>
-            <div>
-              <label htmlFor="customerContact" className="mb-1 block text-2xs font-medium text-ink">
-                No. HP / WhatsApp {settings.customer_phone_required ? <span className="text-danger">*</span> : <span className="font-normal text-muted">(opsional)</span>}
-              </label>
-              <input id="customerContact" value={customerContact} onChange={(event) => setCustomerContact(event.target.value)} required={settings.customer_phone_required} maxLength={80} className="input-base h-9 text-sm" placeholder="08xx" inputMode="tel" />
-              {showErrors && phoneMissing ? <p className="mt-0.5 text-2xs text-danger">Nomor wajib diisi.</p> : null}
-            </div>
-            {settings.customer_notes_enabled ? (
-              <div>
-                <label htmlFor="notes" className="mb-1 block text-2xs font-medium text-ink">Catatan <span className="font-normal text-muted">(opsional)</span></label>
-                <textarea id="notes" value={notes} onChange={(event) => setNotes(event.target.value)} rows={2} maxLength={300} className="input-base resize-none text-sm" placeholder="Contoh: tanpa es, saus terpisah" />
-              </div>
-            ) : null}
-
-            <div className="space-y-1 border-t border-line pt-2 text-xs">
-              <div className="flex justify-between text-muted"><span>Subtotal</span><span className="tabular-nums">{formatIDR(totals.subtotalIdr)}</span></div>
-              {totals.serviceChargeIdr > 0 ? <div className="flex justify-between text-muted"><span>Service</span><span className="tabular-nums">{formatIDR(totals.serviceChargeIdr)}</span></div> : null}
-              {totals.taxIdr > 0 ? <div className="flex justify-between text-muted"><span>Pajak (1%)</span><span className="tabular-nums">{formatIDR(totals.taxIdr)}</span></div> : null}
-              {totals.platformFeeIdr > 0 ? <div className="flex justify-between text-muted"><span>Biaya platform</span><span className="tabular-nums">{formatIDR(totals.platformFeeIdr)}</span></div> : null}
-              <div className="flex justify-between border-t border-line pt-1.5 text-sm font-semibold text-ink"><span>Total</span><span className="tabular-nums">{formatIDR(totals.totalIdr)}</span></div>
-            </div>
-            {minOrderMissing ? (
-              <p className="rounded border border-warning/25 bg-warningSoft px-2 py-1.5 text-2xs leading-4 text-warning">
-                Minimum pesanan {formatIDR(settings.min_order_idr)}.
-              </p>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="border-t border-line bg-white p-3">
-          <SubmitButton
-            className="w-full store-button border-transparent"
-            size="lg"
-            disabled={!ready || !store.orderingOpen}
-            pendingLabel={online ? "Mengirim pesanan…" : "Menyimpan…"}
-          >
-            {online
-              ? `Kirim pesanan · ${formatIDR(totals.totalIdr)}`
-              : `Simpan pesanan offline · ${formatIDR(totals.totalIdr)}`}
-          </SubmitButton>
-          <p className="mt-1.5 text-center text-2xs leading-4 text-muted">
-            {!online
-              ? "Pesanan offline memakai pembayaran tunai. Pembayaran tetap dikonfirmasi kasir setelah pesanan diterima."
-              : paymentMethod === "qris"
-                ? "Pesanan baru dianggap lunas setelah pembayaran QRIS terverifikasi."
-                : "Tunai dibayar dan dikonfirmasi di kasir. Tunjukkan kode pesanan setelah dikirim."}
-          </p>
-        </div>
-      </form>
-    );
-  }
+  const cartPanelProps: CartPanelProps = {
+    store,
+    cart,
+    itemCount,
+    totals,
+    payload,
+    orderType,
+    onOrderTypeChange: setOrderType,
+    paymentMethod,
+    onChoosePayment: choosePayment,
+    online,
+    cashEligible,
+    locationDistance,
+    cashUnavailableReason,
+    cashConfigured,
+    onOpenLocation: () => setLocationPromptOpen(true),
+    customerName,
+    onCustomerNameChange: setCustomerName,
+    customerContact,
+    onCustomerContactChange: setCustomerContact,
+    notes,
+    onNotesChange: setNotes,
+    showErrors,
+    orderingOpen: store.orderingOpen,
+    onSubmit: handleFormSubmit,
+    onQuantityChange: setQuantity,
+  };
 
   return (
     <div className={cart.length > 0 ? "pb-20 lg:pb-0" : ""}>
@@ -847,7 +939,7 @@ export function PublicOrderClient({ store }: { store: PublicStore }) {
 
         <aside className="hidden lg:block">
           <div className="sticky top-4 max-h-[calc(100vh-2rem)] overflow-hidden rounded border border-line bg-white shadow-panel">
-            <CartPanel />
+            <CartPanel {...cartPanelProps} />
           </div>
         </aside>
       </div>
@@ -870,7 +962,7 @@ export function PublicOrderClient({ store }: { store: PublicStore }) {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="min-h-0 flex-1 overflow-hidden"><CartPanel /></div>
+            <div className="min-h-0 flex-1 overflow-hidden"><CartPanel {...cartPanelProps} /></div>
           </div>
         </div>
       ) : null}

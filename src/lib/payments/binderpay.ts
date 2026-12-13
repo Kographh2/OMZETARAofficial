@@ -3,6 +3,8 @@ import {
   createHash,
   createSign,
   createVerify,
+  createPrivateKey,
+  createPublicKey,
   randomUUID,
 } from "node:crypto";
 import type {
@@ -42,6 +44,9 @@ export class BinderPayError extends Error {
     public readonly providerCode: string | null = null,
     public readonly providerMessage: string | null = null,
     public readonly durationMs: number | null = null,
+    public readonly cause: unknown = undefined,
+    public stage: string | null = null,
+    public correlationId: string | null = null,
   ) {
     super(message);
     this.name = "BinderPayError";
@@ -82,12 +87,16 @@ export function getBinderPayConfig(): BinderPayConfig | null {
   ).replace(/\/$/, "");
 
   try {
+    const privateKey = normalizePem(privateKeyRaw, "PRIVATE");
+    const publicKey = normalizePem(publicKeyRaw, "PUBLIC");
+    createPrivateKey(privateKey);
+    createPublicKey(publicKey);
     return {
       baseUrl,
       partnerId,
       channelId: process.env.BINDERPAY_CHANNEL_ID?.trim() || BINDERPAY_CHANNEL_ID,
-      privateKey: normalizePem(privateKeyRaw, "PRIVATE"),
-      publicKey: normalizePem(publicKeyRaw, "PUBLIC"),
+      privateKey,
+      publicKey,
       environment,
     };
   } catch {
@@ -102,6 +111,14 @@ export function isBinderPayConfigured(): boolean {
 export function requireBinderPayConfig(): BinderPayConfig {
   const config = getBinderPayConfig();
   if (!config) {
+    const hasPrivateKey = Boolean(process.env.BINDERPAY_PRIVATE_KEY?.trim());
+    const hasPublicKey = Boolean(process.env.BINDERPAY_PUBLIC_KEY?.trim());
+    if (hasPrivateKey && hasPublicKey) {
+      throw new BinderPayError(
+        "BINDERPAY_KEY_INVALID",
+        "Kunci private/public BinderPay tidak valid. Periksa format PEM di environment.",
+      );
+    }
     throw new BinderPayError(
       "BINDERPAY_NOT_CONFIGURED",
       "BinderPay belum dikonfigurasi. Hubungi admin platform.",
@@ -172,11 +189,17 @@ export function verifyBinderPaySignature(
 interface BinderPayQrisResponse {
   responseCode?: unknown;
   responseMessage?: unknown;
+  partnerReferenceNo?: unknown;
   qrContent?: unknown;
   qrUrl?: unknown;
   amount?: { value?: unknown; currency?: unknown } | null;
   feeAmount?: { value?: unknown; currency?: unknown } | null;
   validityPeriod?: unknown;
+  additionalInfo?: {
+    contractId?: unknown;
+    expiredAt?: unknown;
+    isStatic?: unknown;
+  } | null;
 }
 
 function parseMoney(value: unknown): number | null {
@@ -228,7 +251,16 @@ async function binderPayRequest(
     );
   }
 
-  const text = await response.text();
+  const text = await response.text().catch(() => {
+    throw new BinderPayError(
+      "BINDERPAY_NETWORK",
+      "Respons BinderPay gagal dibaca.",
+      response.status,
+      null,
+      null,
+      Date.now() - startedAt,
+    );
+  });
   let data: BinderPayQrisResponse;
   try {
     data = text ? (JSON.parse(text) as BinderPayQrisResponse) : {};
@@ -290,6 +322,18 @@ export async function createBinderPayQris(
   const responseCode =
     typeof data.responseCode === "string" ? data.responseCode.trim() : "";
   const qrContent = typeof data.qrContent === "string" ? data.qrContent.trim() : "";
+  const echoedReference =
+    typeof data.partnerReferenceNo === "string" ? data.partnerReferenceNo.trim() : "";
+  if (echoedReference && echoedReference !== input.providerReference) {
+    throw new BinderPayError(
+      "BINDERPAY_REFERENCE_MISMATCH",
+      "partnerReferenceNo dari respons tidak sama dengan request.",
+      200,
+      responseCode || null,
+      typeof data.responseMessage === "string" ? data.responseMessage : null,
+      Date.now() - startedAt,
+    );
+  }
   if (responseCode && responseCode !== "2004700") {
     throw new BinderPayError(
       "BINDERPAY_PROVIDER_REJECTED",
@@ -320,16 +364,35 @@ export async function createBinderPayQris(
     );
   }
 
-  const validity = typeof data.validityPeriod === "string" ? Date.parse(data.validityPeriod) : NaN;
+  const additionalInfo =
+    data.additionalInfo && typeof data.additionalInfo === "object"
+      ? data.additionalInfo
+      : {};
+  const contractId =
+    typeof additionalInfo.contractId === "string" && additionalInfo.contractId.trim()
+      ? additionalInfo.contractId.trim()
+      : null;
+
+  const additionalExpiredAt =
+    typeof additionalInfo.expiredAt === "string" ? Date.parse(additionalInfo.expiredAt) : NaN;
+  const rootValidity =
+    typeof data.validityPeriod === "string" ? Date.parse(data.validityPeriod) : NaN;
+  const expiryMillis = Number.isFinite(additionalExpiredAt)
+    ? additionalExpiredAt
+    : Number.isFinite(rootValidity)
+      ? rootValidity
+      : expiresAt.getTime();
+
   return {
     provider: BINDERPAY_PROVIDER_ID,
     providerReference: input.providerReference,
     status: "awaiting_customer",
     qrContent,
     qrUrl,
-    expiresAt: Number.isFinite(validity) ? new Date(validity) : expiresAt,
+    expiresAt: new Date(expiryMillis),
     providerAmountIdr,
     feeAmountIdr,
+    contractId,
   };
 }
 
@@ -339,31 +402,46 @@ export async function createBinderPayReference(orderId: string): Promise<string>
   return `OMZ-${compactOrder}-${suffix}`;
 }
 
-export function queryBinderPayQris(
+export async function queryBinderPayQris(
   partnerReferenceNo: string,
+  contractId: string,
   config = requireBinderPayConfig(),
 ): Promise<BinderPayQrisResponse> {
+  if (!contractId.trim()) {
+    throw new BinderPayError(
+      "BINDERPAY_CONTRACT_MISSING",
+      "contractId dari generate QRIS wajib dikirim untuk query.",
+    );
+  }
   return binderPayRequest(
     QRIS_QUERY_PATH,
     {
-      partnerReferenceNo,
-      merchantId: config.partnerId,
+      originalPartnerReferenceNo: partnerReferenceNo,
+      serviceCode: "47",
+      additionalInfo: { contractId: contractId.trim() },
     },
     config,
   );
 }
 
-export function cancelBinderPayQris(
+export async function cancelBinderPayQris(
   partnerReferenceNo: string,
+  contractId: string,
   reason: string,
   config = requireBinderPayConfig(),
 ): Promise<BinderPayQrisResponse> {
+  if (!contractId.trim()) {
+    throw new BinderPayError(
+      "BINDERPAY_CONTRACT_MISSING",
+      "contractId dari generate QRIS wajib dikirim untuk cancel.",
+    );
+  }
   return binderPayRequest(
     QRIS_CANCEL_PATH,
     {
-      partnerReferenceNo,
-      merchantId: config.partnerId,
+      originalPartnerReferenceNo: partnerReferenceNo,
       reason,
+      additionalInfo: { contractId: contractId.trim() },
     },
     config,
   );

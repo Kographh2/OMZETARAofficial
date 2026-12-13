@@ -2,7 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getPublicStore } from "@/lib/storefront";
 import { getPaymentAvailability } from "@/lib/payments";
-import { BinderPayError, prepareCashPayment, prepareQrisPayment } from "@/lib/payments/qris";
+import { logBinderPayFailure, prepareCashPayment, prepareQrisPayment } from "@/lib/payments/qris";
 import { checkCashLocation } from "@/lib/geo";
 import { checkOfflineQueueAge, type OfflineQueueRejection } from "@/lib/offline/age";
 import { publicOrderSchema } from "@/lib/validation";
@@ -171,10 +171,7 @@ export async function submitPublicOrder(input: {
       });
     }
   } catch (paymentError) {
-    console.error(
-      "[public-order] pembayaran gagal disiapkan:",
-      paymentError instanceof BinderPayError ? paymentError.code : "unknown",
-    );
+    logBinderPayFailure("[public-order] pembayaran gagal disiapkan", paymentError);
     paymentWarning =
       parsed.data.paymentMethod === "cash"
         ? "Pesanan dibuat, tetapi data pembayaran tunai gagal disiapkan. Tunjukkan halaman ini ke kasir."

@@ -21,6 +21,7 @@ const QRIS_CANCEL_PATH = "/v1.0/qr/qr-mpm-cancel";
 const CALLBACK_SIGNATURE_PATH = "/v1.0/qr/qr-mpm-notify";
 const SIGNATURE_TOLERANCE_MS = 5 * 60_000;
 const DEFAULT_EXPIRY_MINUTES = 30;
+const MIN_QRIS_AMOUNT_IDR = 100;
 
 type BinderPayEnvironment = "sandbox" | "production";
 
@@ -38,6 +39,9 @@ export class BinderPayError extends Error {
     public readonly code: string,
     message: string,
     public readonly status: number | null = null,
+    public readonly providerCode: string | null = null,
+    public readonly providerMessage: string | null = null,
+    public readonly durationMs: number | null = null,
   ) {
     super(message);
     this.name = "BinderPayError";
@@ -192,6 +196,7 @@ async function binderPayRequest(
   const rawBody = JSON.stringify(body);
   const timestamp = formatJakartaIso(new Date());
   const externalId = randomUUID();
+  const startedAt = Date.now();
   const signature = signBinderPayString(
     buildBinderPayStringToSign("POST", path, rawBody, timestamp),
     config,
@@ -213,7 +218,14 @@ async function binderPayRequest(
       cache: "no-store",
     });
   } catch {
-    throw new BinderPayError("BINDERPAY_NETWORK", "Tidak dapat menghubungi BinderPay.", null);
+    throw new BinderPayError(
+      "BINDERPAY_NETWORK",
+      "Tidak dapat menghubungi BinderPay.",
+      null,
+      null,
+      null,
+      Date.now() - startedAt,
+    );
   }
 
   const text = await response.text();
@@ -221,7 +233,14 @@ async function binderPayRequest(
   try {
     data = text ? (JSON.parse(text) as BinderPayQrisResponse) : {};
   } catch {
-    throw new BinderPayError("BINDERPAY_BAD_RESPONSE", "Respons BinderPay tidak valid.", response.status);
+    throw new BinderPayError(
+      "BINDERPAY_BAD_RESPONSE",
+      "Respons BinderPay tidak valid.",
+      response.status,
+      null,
+      null,
+      Date.now() - startedAt,
+    );
   }
 
   if (!response.ok) {
@@ -229,7 +248,14 @@ async function binderPayRequest(
       typeof data.responseMessage === "string" && data.responseMessage.trim()
         ? data.responseMessage.trim()
         : "BinderPay menolak permintaan.";
-    throw new BinderPayError("BINDERPAY_HTTP_ERROR", message, response.status);
+    throw new BinderPayError(
+      "BINDERPAY_HTTP_ERROR",
+      message,
+      response.status,
+      typeof data.responseCode === "string" ? data.responseCode : null,
+      typeof data.responseMessage === "string" ? data.responseMessage : null,
+      Date.now() - startedAt,
+    );
   }
   return data;
 }
@@ -238,28 +264,50 @@ export async function createBinderPayQris(
   input: PaymentIntentInput,
   config = requireBinderPayConfig(),
 ): Promise<PaymentIntentResult> {
-  if (!Number.isInteger(input.amountIdr) || input.amountIdr <= 0) {
-    throw new BinderPayError("INVALID_AMOUNT", "Nominal pembayaran tidak valid.");
+  if (
+    !Number.isInteger(input.amountIdr) ||
+    input.amountIdr < MIN_QRIS_AMOUNT_IDR
+  ) {
+    throw new BinderPayError(
+      "INVALID_AMOUNT",
+      `Nominal QRIS minimal Rp${MIN_QRIS_AMOUNT_IDR}.`,
+    );
   }
 
+  const startedAt = Date.now();
   const expiresAt = new Date(Date.now() + DEFAULT_EXPIRY_MINUTES * 60_000);
   const data = await binderPayRequest(
     QRIS_GENERATE_PATH,
     {
       partnerReferenceNo: input.providerReference,
       amount: { value: input.amountIdr.toFixed(2), currency: "IDR" },
-      merchantId: config.partnerId,
       validityPeriod: formatJakartaIso(expiresAt),
       additionalInfo: { isStatic: false },
     },
     config,
   );
 
+  const responseCode =
+    typeof data.responseCode === "string" ? data.responseCode.trim() : "";
   const qrContent = typeof data.qrContent === "string" ? data.qrContent.trim() : "";
+  if (responseCode && responseCode !== "2004700") {
+    throw new BinderPayError(
+      "BINDERPAY_PROVIDER_REJECTED",
+      `BinderPay menolak permintaan QRIS (${responseCode}).`,
+      200,
+      responseCode,
+      typeof data.responseMessage === "string" ? data.responseMessage : null,
+      Date.now() - startedAt,
+    );
+  }
   if (!qrContent) {
     throw new BinderPayError(
       "BINDERPAY_QR_MISSING",
       typeof data.responseMessage === "string" ? data.responseMessage : "BinderPay tidak mengembalikan QRIS.",
+      200,
+      responseCode || null,
+      typeof data.responseMessage === "string" ? data.responseMessage : null,
+      Date.now() - startedAt,
     );
   }
   const qrUrl = typeof data.qrUrl === "string" && data.qrUrl.trim() ? data.qrUrl.trim() : null;

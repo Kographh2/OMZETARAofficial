@@ -1,6 +1,6 @@
 import "server-only";
 import { getPaymentAvailability } from "@/lib/payments";
-import { BinderPayError, prepareQrisPayment } from "@/lib/payments/qris";
+import { logBinderPayFailure, prepareQrisPayment } from "@/lib/payments/qris";
 import { checkOfflineQueueAge, type OfflineQueueRejection } from "@/lib/offline/age";
 import { createAdminClient } from "@/lib/supabase/server";
 import type { PosOrderInput, TenantContext } from "@/lib/types";
@@ -121,10 +121,7 @@ export async function submitPosOrder(
         source: "pos",
       });
     } catch (intentError) {
-      console.error(
-        "[order] QRIS gagal disiapkan:",
-        intentError instanceof BinderPayError ? intentError.code : "unknown",
-      );
+      logBinderPayFailure("[order] QRIS gagal disiapkan", intentError);
       warning =
         "Pesanan dibuat, tetapi QRIS gagal disiapkan. Periksa konfigurasi BinderPay atau coba lagi dari halaman pesanan.";
     }

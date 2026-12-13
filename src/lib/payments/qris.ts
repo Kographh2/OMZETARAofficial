@@ -116,8 +116,11 @@ export async function prepareQrisPayment(input: {
   source: "self_order" | "pos";
 }): Promise<PreparedQrisPayment> {
   requireBinderPayConfig();
-  if (!Number.isInteger(input.amountIdr) || input.amountIdr <= 0) {
-    throw new BinderPayError("INVALID_AMOUNT", "Nominal pembayaran QRIS tidak valid.");
+  if (!Number.isInteger(input.amountIdr) || input.amountIdr < 100) {
+    throw new BinderPayError(
+      "INVALID_AMOUNT",
+      "Nominal QRIS minimal Rp100.",
+    );
   }
 
   const admin = createAdminClient();
@@ -256,18 +259,38 @@ export async function prepareQrisPayment(input: {
     };
   } catch (error) {
     const code = error instanceof BinderPayError ? error.code : "BINDERPAY_ERROR";
-    await admin
+    const previousMetadata =
+      existing.metadata && typeof existing.metadata === "object"
+        ? (existing.metadata as Record<string, unknown>)
+        : {};
+    const failureDetails =
+      error instanceof BinderPayError
+        ? {
+            provider_error_code: error.providerCode,
+            provider_error_message: error.providerMessage
+              ? error.providerMessage.slice(0, 500)
+              : null,
+            provider_http_status: error.status,
+            duration_ms: error.durationMs,
+          }
+        : {};
+    const { error: metadataError } = await admin
       .from("payments")
       .update({
         status: "failed",
         metadata: {
+          ...previousMetadata,
           source: input.source,
           qris_error: code,
+          ...failureDetails,
         },
         updated_at: new Date().toISOString(),
       })
       .eq("id", existing.id)
       .eq("tenant_id", input.tenantId);
+    if (metadataError) {
+      console.error("[qris] gagal menyimpan metadata error QRIS:", metadataError.message);
+    }
     throw error;
   }
 }
@@ -346,3 +369,22 @@ export async function prepareCashPayment(input: {
 }
 
 export { BinderPayError };
+
+function binderPayFailureDetails(error: unknown): Record<string, unknown> {
+  if (!(error instanceof BinderPayError)) {
+    return { code: "BINDERPAY_ERROR" };
+  }
+  return {
+    code: error.code,
+    provider_code: error.providerCode,
+    provider_message: error.providerMessage
+      ? error.providerMessage.slice(0, 500)
+      : null,
+    http_status: error.status,
+    duration_ms: error.durationMs,
+  };
+}
+
+export function logBinderPayFailure(context: string, error: unknown): void {
+  console.error(`[${context}] QRIS gagal disiapkan:`, binderPayFailureDetails(error));
+}

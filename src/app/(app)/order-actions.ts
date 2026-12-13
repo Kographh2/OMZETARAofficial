@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getPaymentAvailability } from "@/lib/payments";
-import { BinderPayError, prepareQrisPayment } from "@/lib/payments/qris";
+import { logBinderPayFailure, prepareQrisPayment } from "@/lib/payments/qris";
 import { createAdminClient, createServerSupabase } from "@/lib/supabase/server";
 import { requireWritableTenant } from "@/lib/tenant";
 import { firstIssue, orderStatusSchema, posOrderSchema } from "@/lib/validation";
@@ -136,16 +136,13 @@ export async function prepareOrderQrisAction(formData: FormData): Promise<void> 
       source: order.source === "self_order" ? "self_order" : "pos",
     });
   } catch (error) {
-    console.error(
-      "[order] QRIS ulang gagal:",
-      error instanceof BinderPayError ? error.code : "unknown",
-    );
-    redirect(
-      `${orderPath}?notif=${encodeURIComponent(
-        "QRIS gagal disiapkan. Periksa konfigurasi BinderPay lalu coba lagi.",
-      )}&kind=error`,
-    );
-  }
+      logBinderPayFailure("[order] QRIS ulang", error);
+      redirect(
+        `${orderPath}?notif=${encodeURIComponent(
+          "QRIS gagal disiapkan. Periksa konfigurasi BinderPay lalu coba lagi.",
+        )}&kind=error`,
+      );
+    }
 
   revalidatePath(orderPath);
   revalidatePath("/orders");

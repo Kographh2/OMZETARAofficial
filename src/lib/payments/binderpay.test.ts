@@ -1,8 +1,9 @@
 import { generateKeyPairSync } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BinderPayError,
   buildBinderPayStringToSign,
+  createBinderPayQris,
   formatJakartaIso,
   parseBinderPayWebhook,
   shouldIgnoreProviderStatusUpdate,
@@ -26,6 +27,10 @@ const config: BinderPayConfig = {
   environment: "sandbox",
 };
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 function callback(status: string, amount = "15000.00") {
   return JSON.stringify({
     originalPartnerReferenceNo: "OMZ-ORDER-1",
@@ -35,6 +40,168 @@ function callback(status: string, amount = "15000.00") {
     paidAmount: { value: amount, currency: "IDR" },
   });
 }
+
+describe("createBinderPayQris request", () => {
+  it("rejects amounts below the documented minimum before calling BinderPay", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      createBinderPayQris(
+        {
+          tenantId: "tenant",
+          orderId: "order",
+          providerReference: "OMZ-TEST",
+          amountIdr: 50,
+          method: "qris",
+          idempotencyKey: "order:order:qris",
+        },
+        config,
+      ),
+    ).rejects.toMatchObject({
+      code: "INVALID_AMOUNT",
+      message: "Nominal QRIS minimal Rp100.",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sends the documented QRIS body without an undocumented merchantId", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          responseCode: "2004700",
+          responseMessage: "Success",
+          partnerReferenceNo: "OMZ-TEST",
+          qrContent: "000201010212...",
+          amount: { value: "50550.00", currency: "IDR" },
+          feeAmount: { value: "550.00", currency: "IDR" },
+          validityPeriod: "2026-12-13T00:00:00+07:00",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await createBinderPayQris(
+      {
+        tenantId: "tenant",
+        orderId: "order",
+        providerReference: "OMZ-TEST",
+        amountIdr: 50_000,
+        method: "qris",
+        idempotencyKey: "order:order:qris",
+      },
+      config,
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://api-sandbox.binderpay.id/v1.0/qr/qr-mpm-generate");
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(body).toEqual({
+      partnerReferenceNo: "OMZ-TEST",
+      amount: { value: "50000.00", currency: "IDR" },
+      validityPeriod: expect.any(String),
+      additionalInfo: { isStatic: false },
+    });
+    expect(body).not.toHaveProperty("merchantId");
+    expect(result.qrContent).toBe("000201010212...");
+    expect(result.providerAmountIdr).toBe(50_550);
+  });
+
+  it("surfaces provider HTTP errors with code, message and status", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          responseCode: "4002701",
+          responseMessage: "Invalid field format merchantId",
+        }),
+        { status: 400, headers: { "content-type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      createBinderPayQris(
+        {
+          tenantId: "tenant",
+          orderId: "order",
+          providerReference: "OMZ-TEST",
+          amountIdr: 50_000,
+          method: "qris",
+          idempotencyKey: "order:order:qris",
+        },
+        config,
+      ),
+    ).rejects.toMatchObject({
+      code: "BINDERPAY_HTTP_ERROR",
+      status: 400,
+      providerCode: "4002701",
+      providerMessage: "Invalid field format merchantId",
+    });
+  });
+
+  it("surfaces a 200 HTTP response with a provider error code", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          responseCode: "4002701",
+          responseMessage: "Invalid field format merchantId",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      createBinderPayQris(
+        {
+          tenantId: "tenant",
+          orderId: "order",
+          providerReference: "OMZ-TEST",
+          amountIdr: 50_000,
+          method: "qris",
+          idempotencyKey: "order:order:qris",
+        },
+        config,
+      ),
+    ).rejects.toMatchObject({
+      code: "BINDERPAY_PROVIDER_REJECTED",
+      providerCode: "4002701",
+      providerMessage: "Invalid field format merchantId",
+    });
+  });
+
+  it("surfaces a successful HTTP response that is missing QR data", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          responseCode: "2004700",
+          responseMessage: "Success",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      createBinderPayQris(
+        {
+          tenantId: "tenant",
+          orderId: "order",
+          providerReference: "OMZ-TEST",
+          amountIdr: 50_000,
+          method: "qris",
+          idempotencyKey: "order:order:qris",
+        },
+        config,
+      ),
+    ).rejects.toMatchObject({
+      code: "BINDERPAY_QR_MISSING",
+      providerCode: "2004700",
+    });
+  });
+});
 
 describe("BinderPay signatures", () => {
   it("builds the documented canonical string", () => {

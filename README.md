@@ -30,7 +30,10 @@ This package is the product brief, architecture blueprint, implementation instru
 - `product.domain.biz.id`: product landing page, plans, features, FAQ, and WhatsApp sales CTA.
 - `pos.domain.biz.id`: authenticated POS application, tenant admin dashboard, cashier interface.
 - `scanner.domain.biz.id`: paired scanner PWA for phone cameras and compatible HID scanners.
-- `api.domain.biz.id`: optional API hostname; may be implemented as Next.js route handlers initially.
+- `api.domain.biz.id`: API platform hostname. Backend `apps/api` (Fastify) disajikan
+  lewat route handler Next di deployment yang sama, sehingga semua respons berupa
+  JSON (`application/json`). Pastikan `API_BASE_URL` di web app menunjuk ke
+  `https://api.omzetara.biz.id` dan verifikasi dengan `npm run verify:api`.
 
 Tenant ordering links use:
 `https://domain.biz.id/order/{tenant-slug}`

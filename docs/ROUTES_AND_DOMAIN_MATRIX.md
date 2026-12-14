@@ -21,5 +21,7 @@
 | scanner | `/scanner` | Paired scanner | Paired device |
 | scanner | `/scanner/pair/[token]` | Pair scanner or display | One-time token |
 | scanner | `/display` | Paired customer display | Paired display device |
+| api | `/health`, `/health/live`, `/health/ready` | API health/readiness (JSON) | Public |
+| api | `/v1/*` | Backend API (Fastify, dijalankan sebagai route handler Next) | Bearer token / API key |
 
 Root domain must not show a tenant menu at `/`, even if the browser previously visited a store.

@@ -239,3 +239,46 @@ ordering is deliberately limited:
 - The included rate limiter is process-local. For multi-instance or serverless
   production, use a shared Redis/database-backed limiter or enforce equivalent
   limits at the edge; separate instances do not share counters.
+
+### 9.1 API platform on `api.omzetara.biz.id`
+
+`apps/api` is the single implementation (Fastify + Supabase). On the Vercel
+deployment it is mounted through Next route handlers so the API hostname returns
+JSON instead of the Next 404/marketing HTML:
+
+- `src/app/health/route.ts` and `src/app/health/[...path]/route.ts` serve
+  `/health`, `/health/live`, and `/health/ready`.
+- `src/app/v1/route.ts` and `src/app/v1/[...path]/route.ts` serve `/v1/*`.
+- `src/lib/api-server.ts` adapts each request with Fastify `inject`; no second
+  business logic is duplicated.
+- Root `vercel.json` adds no-store headers and an `X-Omzetara-API` marker for
+  API responses. Set `API_BASE_URL` in Vercel Project Settings → Environment
+  Variables (Production and Preview); the legacy `vercel.json` `env` property
+  is deprecated.
+
+Required Vercel environment variables (server-only):
+
+- `SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `SUPABASE_JWT_SECRET` is optional; when absent the API verifies Supabase JWTs
+  through the project JWKS endpoint.
+- `API_BASE_URL` must be set in Project Settings (default target:
+  `https://api.omzetara.biz.id`); override only if the API moves to a separate
+  host (for example a container running `apps/api` directly).
+
+Verify after deploy:
+
+```bash
+npm run verify:api
+# or:
+curl -i https://api.omzetara.biz.id/health
+curl -i https://api.omzetara.biz.id/v1/admin/api/overview
+```
+
+`/health` must return `application/json` with `{"status":"ok"}`. The protected
+admin probe may return `401`/`403` JSON, but it must never return HTML.
+
+To run `apps/api` standalone instead (Docker/Node/Render/Fly/Railway), keep the
+same `API_BASE_URL` pointed at that host and set `API_HOST`, `API_PORT`,
+`API_CORS_ORIGINS`, and the Supabase/JWT variables there. Do not run both the
+Next adapter and a standalone API on the same hostname at once.

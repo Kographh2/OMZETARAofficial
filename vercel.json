@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "headers": [
+    {
+      "source": "/health",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "X-Omzetara-API", "value": "fastify-adapter" }
+      ]
+    },
+    {
+      "source": "/v1/:path*",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "X-Omzetara-API", "value": "fastify-adapter" }
+      ]
+    }
+  ]
+}

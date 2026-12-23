@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { Card, PageHeader } from "@/components/ui/layout";
 import Technical from "./technical";
 import { Issuer } from "./issuer";
+import { AppQrisSettings } from "@/components/app-qris-settings";
 
 export const metadata = { title: "Akses aplikasi" };
 export default async function Page({
@@ -53,6 +54,7 @@ export default async function Page({
           />
         )}
       </Card>
+      <div className="max-w-2xl"><AppQrisSettings platform /></div>
     </>
   );
 }

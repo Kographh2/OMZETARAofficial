@@ -3,9 +3,15 @@
 ## Persiapan server
 
 1. Pastikan migrasi pembayaran termasuk 0010 sudah diterapkan. Perbarui API Fastify dan aplikasi Next.js yang menerima webhook.
-2. Di kedua server, gunakan konfigurasi BinderPay yang sama sesuai .env.example. Isi BINDERPAY_MERCHANT_TENANT_ID dengan UUID tenant pemilik akun merchant yang sudah disetujui. Satu konfigurasi hanya melayani satu tenant. Simpan kunci di server.
+2. Terapkan [migrasi 0020](../supabase/migrations/0020_branch_app_qris.sql) setelah 0018. Konfigurasi BinderPay tetap milik platform. Tidak ada kredensial toko yang harus diisi. Jika BINDERPAY_MERCHANT_TENANT_ID sudah diatur, hanya toko tersebut yang dapat diaktifkan.
 3. Arahkan webhook BinderPay ke URL HTTPS aplikasi Next.js dengan jalur /api/payments/webhook/binderpay. Pastikan webhook dapat diterima dan tanda tangannya terverifikasi.
 4. Gunakan tenant dan basis data uji terpisah untuk sandbox. QR sandbox tidak melunasi pesanan. Sebelum membuka layanan produksi, verifikasi penerimaan pembayaran dan rekonsiliasi bersama merchant.
+
+## QRIS aplikasi per cabang
+
+- Cabang baru mulai dengan QRIS aplikasi nonaktif. Jika platform belum menetapkan toko penerima dana, Admin OMZETARA membuka /super-admin/api#qris dan menyalakan cabang pertama milik toko yang disetujui. Pilihan ini mengikat satu toko untuk mencegah penerimaan dana gabungan lintas toko. Menonaktifkan seluruh cabang tidak memindahkan ikatan.
+- Admin Toko membuka /applications#qris melalui Desktop & tablet, lalu menyalakan atau mematikan setiap cabang. Aplikasi memeriksa ulang saat mendapat fokus, setiap 30 detik, dan sebelum transaksi QRIS. API selalu memeriksa cabang saat menerbitkan QR baru.
+- Mematikan sakelar hanya menghentikan tagihan baru di aplikasi. QR lama yang masih berlaku bisa dibuka dari Riwayat. Statusnya tetap mengikuti konfirmasi pembayaran yang sah. Pengaturan ini tidak mengubah kasir web, pemesanan mandiri, atau pembayaran tunai.
 
 ## Penggunaan di Windows
 

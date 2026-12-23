@@ -6,6 +6,7 @@ import {
   createBinderPayQris,
   createBinderPayReference,
   getBinderPayConfig,
+  sha256Hex,
 } from "../lib/binderpay";
 import { sendData } from "../lib/respond";
 
@@ -53,11 +54,32 @@ export async function paymentRoutes(app: FastifyInstance) {
     write: true,
     branch: true,
   });
+  async function checkBranch(tenantId: string, branchId: unknown) {
+    const { data, error } = await app.supabase
+      .from("pos_branch_qris")
+      .select("enabled")
+      .eq("tenant_id", tenantId)
+      .eq("branch_id", branchId)
+      .maybeSingle();
+    if (error)
+      throw new AppError(
+        "DATABASE_ERROR",
+        "Pengaturan QRIS cabang belum tersedia. Hubungi Admin OMZETARA.",
+        503,
+      );
+    if (data?.enabled !== true)
+      throw new AppError(
+        "QRIS_BRANCH_DISABLED",
+        "QRIS nonaktif di cabang ini. Minta Admin Toko mengaktifkannya di Desktop & tablet.",
+        403,
+      );
+  }
   function merchant(tenantId: string) {
     const config = getBinderPayConfig();
     if (
       !config ||
-      process.env.BINDERPAY_MERCHANT_TENANT_ID?.trim() !== tenantId ||
+      (process.env.BINDERPAY_MERCHANT_TENANT_ID?.trim() &&
+        process.env.BINDERPAY_MERCHANT_TENANT_ID.trim() !== tenantId) ||
       config.baseUrl !==
         (config.environment === "sandbox"
           ? "https://api-sandbox.binderpay.id"
@@ -65,7 +87,7 @@ export async function paymentRoutes(app: FastifyInstance) {
     ) {
       throw new AppError(
         "QRIS_DISABLED",
-        "QRIS belum diaktifkan untuk merchant toko ini.",
+        "QRIS platform belum tersedia untuk cabang ini. Hubungi Admin OMZETARA.",
         503,
       );
     }
@@ -75,9 +97,17 @@ export async function paymentRoutes(app: FastifyInstance) {
   app.get(
     "/v1/payments/qris/availability",
     { preHandler: authorize },
-    async (request) => {
-      if (request.principal?.kind !== "user")
+    async (request, reply) => {
+      reply.header("Cache-Control", "no-store");
+      if (
+        request.principal?.kind !== "user" ||
+        request.tenantContext?.role !== "cashier"
+      )
         throw new AppError("FORBIDDEN", "Akun kasir diperlukan.", 403);
+      await checkBranch(
+        String(request.tenantContext!.tenant.id),
+        request.tenantContext!.branch!.id,
+      );
       const config = merchant(String(request.tenantContext!.tenant.id));
       return { environment: config.environment };
     },
@@ -90,7 +120,10 @@ export async function paymentRoutes(app: FastifyInstance) {
       config: { rateLimit: { max: 30, timeWindow: 60000 } },
     },
     async (request, reply) => {
-      if (request.principal?.kind !== "user")
+      if (
+        request.principal?.kind !== "user" ||
+        request.tenantContext?.role !== "cashier"
+      )
         throw new AppError("FORBIDDEN", "Akun kasir diperlukan.", 403);
       const { order_id: orderId } = qrisSchema.parse(request.body);
       const context = request.tenantContext!;
@@ -145,6 +178,13 @@ export async function paymentRoutes(app: FastifyInstance) {
           active.payment_method !== "qris" ||
           active.status !== "awaiting_customer" ||
           active.metadata?.environment !== environment ||
+          !active.metadata?.desktop_qris ||
+          (active.metadata?.app_branch_id
+            ? active.metadata.app_branch_id !== context.branch!.id ||
+              active.metadata.platform_partner !==
+                sha256Hex(config.partnerId) ||
+              active.metadata.app_tenant_id !== tenantId
+            : process.env.BINDERPAY_MERCHANT_TENANT_ID?.trim() !== tenantId) ||
           Number(active.amount_idr) !== amountIdr ||
           !qr?.content ||
           !(Date.parse(qr.expires_at) > Date.now())
@@ -165,12 +205,20 @@ export async function paymentRoutes(app: FastifyInstance) {
         });
       }
 
+      await checkBranch(tenantId, context.branch!.id);
       // Reserve before contacting the provider. The unique active-payment index
       // and attempt key prevent two terminals from issuing different codes.
       const idempotencyKey =
         "order:" + orderId + ":desktop-qris:" + previous.length;
       const providerReference = await createBinderPayReference(orderId);
-      const meta = { source: "desktop", desktop_qris: true, environment };
+      const meta = {
+        source: "desktop",
+        desktop_qris: true,
+        environment,
+        app_branch_id: context.branch!.id,
+        app_tenant_id: tenantId,
+        platform_partner: sha256Hex(config.partnerId),
+      };
       const { data: reserved, error: insertError } = await app.supabase
         .from("payments")
         .insert({

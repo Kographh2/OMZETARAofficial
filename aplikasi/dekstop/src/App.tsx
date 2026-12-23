@@ -48,6 +48,27 @@ export default function App() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [cart, setCart] = useState<CartLine[]>([]);
+  const [branchQrisOff,setBranchQrisOff]=useState(false);
+  useEffect(()=>{
+    setBranchQrisOff(false);
+    if(!cashier||!tokens)return;
+    let stopped=false;
+    let inFlight=false;
+    const check=async()=>{
+      if(inFlight||document.hidden)return;
+      inFlight=true;
+      try{
+        await api.qrisAvailability(tokens.accessToken,cashier.tenant.id);
+        if(!stopped)setBranchQrisOff(false);
+      }catch(e){
+        if(!stopped&&e instanceof ApiError&&e.code==="QRIS_BRANCH_DISABLED")setBranchQrisOff(true);
+      }finally{inFlight=false}
+    };
+    void check();
+    const timer=setInterval(check,30000);
+    window.addEventListener("focus",check);
+    return ()=>{stopped=true;clearInterval(timer);window.removeEventListener("focus",check)};
+  },[cashier,tokens]);
   const [pendingOrder, setPendingOrder] = useState<Order | null>(null);
   const [receipt, setReceipt] = useState<Order | null>(null);
   const [loginBusy, setLoginBusy] = useState(false);
@@ -387,6 +408,7 @@ export default function App() {
           return;
         }
       }catch(e){
+        if(e instanceof ApiError&&e.code==="QRIS_BRANCH_DISABLED")setBranchQrisOff(true);
         setCheckoutError(e instanceof ApiError && [404,501].includes(e.status)
           ?"QRIS belum tersedia di server. Hubungi Admin OMZETARA.":errorMessage(e));
         setBusy(false);
@@ -488,7 +510,10 @@ export default function App() {
       if(current.paid_at){setReceipt(current);setScreen("receipt");return}
       const active=current.payments?.some(p=>p.payment_method==="qris" && !["failed","cancelled","expired"].includes(p.status));
       const target=active?"qris":choice;
-      if(target==="qris")await api.qrisAvailability(token,cashier.tenant.id);
+      if(target==="qris"&&!active){
+        const available=await api.qrisAvailability(token,cashier.tenant.id);
+        if(available.environment==="sandbox"&&!window.confirm("Mode sandbox. QRIS hanya untuk pengujian, tanpa uang asli. Lanjutkan?"))return;
+      }
       setMethod(target);
       keysRef.current.payment = "pay-" + order.id;
       setPendingOrder(current);
@@ -614,6 +639,7 @@ export default function App() {
           />
         ) : (
           <CashierScreen
+            branchQrisOff={branchQrisOff}
             cashier={cashier}
             products={products}
             categories={categories}

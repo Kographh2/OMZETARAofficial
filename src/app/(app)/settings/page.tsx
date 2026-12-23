@@ -35,6 +35,7 @@ export default async function SettingsPage() {
         description="Identitas, operasional, penerimaan pesanan, dan tampilan halaman pelanggan."
         actions={
           <>
+            <ButtonLink href="/applications#qris" variant="secondary">QRIS aplikasi</ButtonLink>
             <ButtonLink href={`/order/${context.tenant.slug}`} external variant="secondary">
               <ExternalLink className="h-4 w-4" /> Lihat toko
             </ButtonLink>

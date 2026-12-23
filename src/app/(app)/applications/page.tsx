@@ -2,6 +2,7 @@ import { installations } from "@/lib/installations";
 import { getSalesWhatsAppNumber } from "@/lib/config";
 import { PageHeader } from "@/components/ui/layout";
 import { Connections } from "./connections";
+import { AppQrisSettings } from "@/components/app-qris-settings";
 
 export const metadata = { title: "Desktop & tablet" };
 export default async function Page() {
@@ -32,6 +33,7 @@ export default async function Page() {
         }
       />
       <Connections initial={rows} />
+      <AppQrisSettings />
     </>
   );
 }

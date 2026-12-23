@@ -45,6 +45,7 @@ const chapters = [
       "Buka Desktop & tablet. Hubungi Admin OMZETARA untuk meminta QR aktivasi khusus perangkat dan cabang yang dituju.",
       "Tempel kode dari QR pada kolom Kredensial dari super admin. Isi Nama kepala cabang lalu pilih Buat kode perangkat.",
       "Masukkan kode yang muncul saat pertama membuka aplikasi sebelum masa berlakunya habis. Periksa status Terhubung di Akses cabang. Jangan bagikan kode atau QR kepada pihak lain.",
+      "Di Desktop & tablet, buka QRIS aplikasi per cabang. Nyalakan sakelar di samping nama cabang. Jika akses belum diberikan, hubungi Admin OMZETARA. Pengaturan ini tidak mengubah pembayaran web.",
     ],
   },
   {

@@ -14,12 +14,14 @@ export function CartPanel({
   onDecrease,
   onRemove,
   onCheckout,
+  branchQrisOff,
   busy,
 }: {
   lines: CartLine[];
   onIncrease: (productId: string) => void;
   onDecrease: (productId: string) => void;
   onRemove: (productId: string) => void;
+  branchQrisOff: boolean;
   onCheckout: (method:"cash"|"qris") => void;
   busy: boolean;
 }) {
@@ -83,8 +85,8 @@ export function CartPanel({
       <Button className="btn-block btn-pay" onClick={()=>onCheckout("cash")} disabled={lines.length === 0 || busy} busy={busy}>
         <Banknote size={20}/>Tunai
       </Button>
-      <Button className="btn-block btn-pay" onClick={()=>onCheckout("qris")} disabled={!lines.length || busy}>
-        <QrCode size={20}/>QRIS
+      <Button className="btn-block btn-pay" onClick={()=>onCheckout("qris")} disabled={branchQrisOff || !lines.length || busy}>
+        <QrCode size={20}/>{branchQrisOff?"QRIS nonaktif":"QRIS"}
       </Button>
       </div>
     </Card>
@@ -105,6 +107,7 @@ export function CashierScreen({
   onDecrease,
   onRemove,
   onCheckout,
+  branchQrisOff,
   onRetryCatalog,
   onOpenHistory,
   onLogout,
@@ -124,6 +127,7 @@ export function CashierScreen({
   onAdd: (product: Product) => void;
   onDecrease: (productId: string) => void;
   onRemove: (productId: string) => void;
+  branchQrisOff: boolean;
   onCheckout: (method:"cash"|"qris") => void;
   onRetryCatalog: () => void;
   onOpenHistory: () => void;
@@ -319,6 +323,7 @@ export function CashierScreen({
         <aside className="pos-side" aria-busy={busy}>
           <nav aria-label="Layar pelanggan">{monitor}</nav>
           <CartPanel
+            branchQrisOff={branchQrisOff}
             lines={cart}
             onIncrease={(productId) => {
               const line = cart.find((item) => item.product.id === productId);

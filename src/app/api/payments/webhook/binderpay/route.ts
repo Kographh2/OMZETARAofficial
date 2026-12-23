@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import {
   BinderPayError,
   BINDERPAY_PROVIDER_ID,
@@ -178,8 +178,13 @@ export async function POST(request: Request) {
   }
 
   const desktop = payment.metadata?.desktop_qris === true;
+  // A later switch-off only stops new charges. Verify the binding recorded at issuance.
+  const issuedByPlatform = payment.metadata?.app_branch_id
+    ? payment.metadata.app_tenant_id === payment.tenant_id &&
+      payment.metadata.platform_partner === createHash("sha256").update(config.partnerId).digest("hex")
+    : payment.tenant_id === process.env.BINDERPAY_MERCHANT_TENANT_ID?.trim();
   if (desktop && (payment.metadata?.environment !== "production" || config.environment !== "production" ||
-    payment.tenant_id !== process.env.BINDERPAY_MERCHANT_TENANT_ID?.trim())) {
+    !issuedByPlatform)) {
     await finish("ignored", "DESKTOP_SETTLEMENT_DISABLED");
     return NextResponse.json(SUCCESS_BODY);
   }

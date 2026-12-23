@@ -146,12 +146,21 @@ describe("OMZETARA API foundation", () => {
     try {
       vi.stubEnv("BINDERPAY_MERCHANT_TENANT_ID","other");
       expect((await post({order_id:orderId})).statusCode).toBe(503);
-      vi.stubEnv("BINDERPAY_MERCHANT_TENANT_ID","t1");
+      vi.stubEnv("BINDERPAY_MERCHANT_TENANT_ID","");
+      const check=()=>app.inject({method:"GET",url:"/v1/payments/qris/availability",headers});
+      expect((await check()).json().error.code).toBe("QRIS_BRANCH_DISABLED");
+      db.seed("pos_branch_qris",[{tenant_id:"t2",branch_id:"b1",enabled:true},{tenant_id:"t1",branch_id:"b2",enabled:true}]);
+      expect((await post({order_id:orderId})).statusCode).toBe(403);
+      expect(generate).not.toHaveBeenCalled();
+      db.seed("pos_branch_qris",[{tenant_id:"t1",branch_id:"b1",enabled:true}]);
+      expect((await check()).statusCode).toBe(200);
       expect((await post({order_id:other})).statusCode).toBe(404);
       expect((await post({order_id:orderId,amount:1})).statusCode).toBe(422);
       const first=await post({order_id:orderId});
       expect(first.statusCode).toBe(201);
       expect(first.json().data).toMatchObject({orderId,amountIdr:12000,environment:"sandbox"});
+      db.seed("pos_branch_qris",[{tenant_id:"t1",branch_id:"b1",enabled:false}]);
+      expect((await check()).statusCode).toBe(403);
       expect((await post({order_id:orderId})).json().data).toEqual(first.json().data);
       expect(generate).toHaveBeenCalledTimes(1);
       const cash=await app.inject({method:"POST",url:"/v1/orders/"+orderId+"/pay-cash",headers,

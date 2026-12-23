@@ -39,11 +39,12 @@ export async function tenantRoutes(app: FastifyInstance) {
       .maybeSingle();
 
     return {
-      tenant: context.tenant,
-      settings: settings ?? null,
-      role: context.role,
-      permissions: context.permissions,
-    };
+          tenant: context.tenant,
+          settings: settings ?? null,
+          branch: context.branch ?? null,
+          role: context.role,
+          permissions: context.permissions,
+        };
   });
 
   app.get("/v1/tenants/me/settings", { preHandler: auth({ tenant: true, permission: "settings:read" }) }, async (request) => {

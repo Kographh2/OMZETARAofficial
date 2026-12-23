@@ -1,5 +1,6 @@
 import { parseEnv, type ApiEnv } from "./config/env";
 import { createAdminClient } from "./lib/supabase/admin";
+import { createAuthClient } from "./lib/supabase/auth-client";
 import { buildApp } from "./app";
 
 async function main(): Promise<void> {
@@ -19,7 +20,11 @@ async function main(): Promise<void> {
     SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY ?? "placeholder",
   }) as never);
 
-  const app = await buildApp({ env, supabase });
+  const authClient = env.SUPABASE_URL && env.SUPABASE_ANON_KEY
+    ? createAuthClient(env)
+    : null;
+
+  const app = await buildApp({ env, supabase, authClient });
   await app.listen({ host: env.API_HOST, port: env.API_PORT });
 
   const shutdown = async () => {

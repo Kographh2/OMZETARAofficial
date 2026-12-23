@@ -36,6 +36,33 @@ async function deviceFromToken(
 }
 
 export async function deviceRoutes(app: FastifyInstance) {
+  const platform = z.enum(["desktop", "tablet"]);
+  app.post("/v1/installations/activate", {
+    config: { rateLimit: { max: 6, timeWindow: 60000, keyGenerator: (req) => req.ip } },
+  }, async (request, reply) => {
+    const input = z.object({ platform, pin: z.string().regex(/^[0-9]{8}$/) }).strict().parse(request.body);
+    const token = "pos_" + randomBytes(32).toString("hex");
+    // The database trigger checks expiry, membership and license in this same update.
+    const { data, error } = await app.supabase.from("pos_installations")
+      .update({ pin_hash: null, token_hash: hash(token), connected_at: new Date().toISOString() })
+      .eq("pin_hash", hash(input.pin)).eq("platform", input.platform)
+      .is("revoked_at", null).is("connected_at", null).select("id").maybeSingle();
+    if (error || !data) throw new AppError("INVALID_PIN", "Kode salah, kedaluwarsa atau sudah digunakan.", 403);
+    reply.header("Cache-Control", "no-store");
+    return sendData(reply, request, { token });
+  });
+
+  app.post("/v1/installations/check", async (request, reply) => {
+    const input = z.object({ platform }).parse(request.body);
+    const token = request.headers["x-device-token"];
+    if (typeof token !== "string") throw new AppError("DEVICE_REQUIRED", "Aktivasi diperlukan.", 403);
+    const { data, error } = await app.supabase.from("pos_live_tokens").select("tenant_id,branch_id")
+      .eq("token_hash", hash(token)).eq("platform", input.platform).maybeSingle();
+    if (error) throw new AppError("DATABASE_ERROR", "Status perangkat belum tersedia.", 503);
+    if (!data) throw new AppError("DEVICE_REQUIRED", "Akses tidak aktif. Hubungi admin cabang.", 403);
+    return sendData(reply, request, data);
+  });
+
   app.post(
     "/v1/devices/register",
     { preHandler: auth({ tenant: true, permission: "devices:write", write: true }) },

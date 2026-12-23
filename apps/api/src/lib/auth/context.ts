@@ -64,6 +64,7 @@ const CASHIER_PERMISSIONS = new Set<string>([
   "orders:cancel",
   "transactions:read",
   "payments:read",
+  "payments:write",
 ]);
 
 const PLATFORM_PERMISSIONS = [

@@ -1,0 +1,37 @@
+import { installations } from "@/lib/installations";
+import { getSalesWhatsAppNumber } from "@/lib/config";
+import { PageHeader } from "@/components/ui/layout";
+import { Connections } from "./connections";
+
+export const metadata = { title: "Desktop & tablet" };
+export default async function Page() {
+  const rows = await installations();
+  const phone =
+    process.env.SUPER_ADMIN_WHATSAPP?.replace(/\D/g, "") ||
+    getSalesWhatsAppNumber();
+  return (
+    <>
+      <PageHeader
+        title="Desktop & tablet"
+        description="Hubungi super admin untuk meminta QR aktivasi per perangkat."
+        actions={
+          phone ? (
+            <a
+              className="text-sm underline"
+              href={
+                "https://wa.me/" +
+                phone +
+                "?text=Mohon%20aktivasi%20aplikasi%20kasir"
+              }
+            >
+              WhatsApp +{phone}
+            </a>
+          ) : (
+            "Nomor super admin belum diatur"
+          )
+        }
+      />
+      <Connections initial={rows} />
+    </>
+  );
+}

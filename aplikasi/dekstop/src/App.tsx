@@ -1,0 +1,568 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api } from "./lib/api/api";
+import { ApiError, installation } from "./lib/api/client";
+import { chooseCashierAccess } from "./lib/auth/permissions";
+import {
+  addToCart,
+  canAdd,
+  removeFromCart,
+  setQuantity,
+  type CartLine,
+} from "./lib/pos/cart";
+import { buildOrderInput, newIdempotencyKey } from "./lib/pos/checkout";
+import {
+  createTokenStore,
+  type TokenPair,
+  type TokenStore,
+} from "./lib/storage/tokens";
+import { clearMeta, loadMeta, saveMeta, type SessionMeta } from "./lib/storage/meta";
+import { LoginScreen } from "./components/LoginScreen";
+import { TenantPicker } from "./components/TenantPicker";
+import { CashierScreen } from "./components/CashierScreen";
+import { CashPaymentPanel } from "./components/CashPaymentPanel";
+import { ReceiptView } from "./components/ReceiptView";
+import { HistoryScreen } from "./components/HistoryScreen";
+import type { AccessEntry, CashierMe, Category, Order, Product } from "./types/api";
+
+type Screen = "login" | "select" | "cashier" | "history" | "receipt";
+
+function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  if (error instanceof Error) return error.message;
+  return "Terjadi kesalahan tidak dikenal.";
+}
+
+export default function App() {
+  const tokenStore = useMemo<TokenStore>(() => createTokenStore(), []);
+  const [tokens, setTokens] = useState<TokenPair | null>(null);
+  const tokensRef = useRef<TokenPair | null>(null);
+  const [meta, setMeta] = useState<SessionMeta | null>(null);
+  const metaRef = useRef<SessionMeta | null>(null);
+  const [cashier, setCashier] = useState<CashierMe | null>(null);
+  const [pickerEntries, setPickerEntries] = useState<AccessEntry[]>([]);
+  const [screen, setScreen] = useState<Screen>("login");
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [pendingOrder, setPendingOrder] = useState<Order | null>(null);
+  const [receipt, setReceipt] = useState<Order | null>(null);
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [historyOrders, setHistoryOrders] = useState<Order[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyReloadKey, setHistoryReloadKey] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [connection, setConnection] = useState<"online" | "offline">(
+    typeof navigator !== "undefined" && navigator.onLine ? "online" : "offline",
+  );
+  const keysRef = useRef({
+    order: newIdempotencyKey("order"),
+    payment: newIdempotencyKey("pay"),
+  });
+
+  useEffect(() => {
+    tokensRef.current = tokens;
+  }, [tokens]);
+
+  useEffect(() => {
+    metaRef.current = meta;
+  }, [meta]);
+
+  useEffect(() => {
+    const update = () => setConnection(navigator.onLine ? "online" : "offline");
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+
+  const loadCatalog = useCallback(async (me: CashierMe, token: string) => {
+    setCatalogLoading(true);
+    setCatalogError(null);
+    try {
+      const [productData, categoryData] = await Promise.all([
+        api.products(token, me.tenant.id),
+        api.categories(token, me.tenant.id),
+      ]);
+      setProducts(productData.products);
+      setCategories(categoryData.categories);
+    } catch (error) {
+      setProducts([]);
+      setCategories([]);
+      setCatalogError(errorMessage(error));
+    } finally {
+      setCatalogLoading(false);
+    }
+  }, []);
+
+  const enterCashier = useCallback(
+    async (entry: AccessEntry, pair: TokenPair) => {
+      const attempt = async (branchId?: string) =>
+        api.cashierMe(pair.accessToken, entry.id, branchId);
+
+      let me: CashierMe;
+      try {
+        me = await attempt(metaRef.current?.branchId ?? undefined);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 403 && metaRef.current?.branchId) {
+          me = await attempt(undefined);
+        } else {
+          throw error;
+        }
+      }
+
+      if (!me.branch) {
+        throw new ApiError("VALIDATION_ERROR", "Cabang kasir belum ditetapkan.", 422);
+      }
+
+      tokensRef.current = pair;
+      metaRef.current = {
+        tenantId: entry.id,
+        branchId: me.branch.id,
+        email: me.user?.email ?? null,
+      };
+      setTokens(pair);
+      setMeta(metaRef.current);
+      saveMeta(metaRef.current);
+      setCashier(me);
+      setPickerEntries([]);
+      setCart([]);
+      setPendingOrder(null);
+      setReceipt(null);
+      setCheckoutError(null);
+      setNotice(null);
+      setScreen("cashier");
+      await loadCatalog(me, pair.accessToken);
+    },
+    [loadCatalog],
+  );
+
+  useEffect(() => {
+    let active = true;
+
+    async function run() {
+      const stored = await tokenStore.load();
+      if (!stored) {
+        if (active) setScreen("login");
+        return;
+      }
+
+      tokensRef.current = stored;
+      try {
+        const session = await api.session(stored.accessToken);
+        const cashiers = chooseCashierAccess(session.access.filter(entry => entry.id === installation?.tenant_id));
+        if (cashiers.length === 1) {
+          await enterCashier(cashiers[0], stored);
+        } else {
+          const previous = loadMeta();
+          setMeta({
+            tenantId: cashiers[0].id,
+            branchId: previous?.branchId ?? null,
+            email: null,
+          });
+          setPickerEntries(cashiers);
+          setScreen("select");
+        }
+      } catch (error) {
+        if (!active) return;
+
+        if (error instanceof ApiError && (error.status === 401 || error.code === "TOKEN_INVALID")) {
+          if (stored.refreshToken) {
+            try {
+              const refreshed = await api.refresh(stored.refreshToken);
+              const pair: TokenPair = {
+                accessToken: refreshed.access_token,
+                refreshToken: refreshed.refresh_token,
+              };
+              await tokenStore.save(pair);
+              tokensRef.current = pair;
+              setTokens(pair);
+              const session = await api.session(pair.accessToken);
+              const cashiers = chooseCashierAccess(session.access.filter(entry => entry.id === installation?.tenant_id));
+              if (cashiers.length === 1) {
+                await enterCashier(cashiers[0], pair);
+              } else {
+                setPickerEntries(cashiers);
+                setMeta({ tenantId: cashiers[0].id, branchId: null, email: null });
+                setScreen("select");
+              }
+              return;
+            } catch {
+              // Fall through to logout.
+            }
+          }
+
+          await tokenStore.clear();
+          clearMeta();
+          tokensRef.current = null;
+          setTokens(null);
+          if (active) setScreen("login");
+          return;
+        }
+
+        if (active) {
+          if (error instanceof ApiError && error.status === 403) {
+            await tokenStore.clear().catch(() => undefined);
+            clearMeta();
+            tokensRef.current = null;
+            setTokens(null);
+            setLoginError("Akses kasir tidak valid atau cabang belum ditetapkan. Masuk ulang.");
+            setScreen("login");
+            return;
+          }
+          setLoginError("Sesi tidak dapat diverifikasi. Masuk ulang.");
+          setScreen("login");
+        }
+      }
+    }
+
+    void run();
+    return () => {
+      active = false;
+    };
+  }, [tokenStore, enterCashier]);
+
+  const handleLogin = async (email: string, password: string) => {
+    setLoginBusy(true);
+    setLoginError(null);
+    try {
+      const auth = await api.login(email, password);
+      const pair: TokenPair = {
+        accessToken: auth.access_token,
+        refreshToken: auth.refresh_token,
+      };
+      await tokenStore.save(pair);
+      tokensRef.current = pair;
+      setTokens(pair);
+
+      const session = await api.session(pair.accessToken);
+      const cashiers = chooseCashierAccess(session.access.filter(entry => entry.id === installation?.tenant_id));
+      if (cashiers.length === 1) {
+        await enterCashier(cashiers[0], pair);
+      } else {
+        setPickerEntries(cashiers);
+        const previous = loadMeta();
+        const nextMeta = {
+          tenantId: cashiers[0].id,
+          branchId: previous?.branchId ?? null,
+          email: null,
+        };
+        setMeta(nextMeta);
+        saveMeta(nextMeta);
+        setScreen("select");
+      }
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 403 || error.code === "FORBIDDEN")) {
+        await tokenStore.clear().catch(() => undefined);
+        clearMeta();
+        tokensRef.current = null;
+        setTokens(null);
+      }
+      setLoginError(errorMessage(error));
+    } finally {
+      setLoginBusy(false);
+    }
+  };
+
+  const handleSelectTenant = async (entry: AccessEntry) => {
+    const pair = tokensRef.current;
+    if (!pair) return;
+    setLoginError(null);
+    try {
+      await enterCashier(entry, pair);
+    } catch (error) {
+      setLoginError(errorMessage(error));
+      setScreen("select");
+    }
+  };
+
+  const handleAdd = (product: Product) => {
+    const line = cart.find((item) => item.product.id === product.id);
+    const currentQuantity = line?.quantity ?? 0;
+    if (!canAdd(product, currentQuantity, 1)) {
+      setNotice("Stok atau ketersediaan produk tidak mencukupi.");
+      return;
+    }
+    setCart(addToCart(cart, product, 1));
+    setNotice(`${product.name} ditambahkan ke keranjang.`);
+  };
+
+  const handleDecrease = (productId: string) => {
+    const line = cart.find((item) => item.product.id === productId);
+    if (!line) return;
+    if (line.quantity > 1) setCart(setQuantity(cart, productId, line.quantity - 1));
+    else setCart(removeFromCart(cart, productId));
+  };
+
+  const handleRemove = (productId: string) => {
+    setCart(removeFromCart(cart, productId));
+  };
+
+  const finishOrder = (order: Order) => {
+    setReceipt(order);
+    setPendingOrder(null);
+    setCart([]);
+    setCheckoutError(null);
+    setNotice(null);
+    keysRef.current = {
+      order: newIdempotencyKey("order"),
+      payment: newIdempotencyKey("pay"),
+    };
+    setScreen("receipt");
+  };
+
+  const startCashCheckout = async () => {
+    if (!cashier?.branch || cart.length === 0) return;
+    const token = tokensRef.current?.accessToken;
+    if (!token) return;
+
+    setBusy(true);
+    setCheckoutError(null);
+    let last: unknown = null;
+
+    try {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          const input = buildOrderInput({
+            branchId: cashier.branch.id,
+            items: cart.map((line) => ({
+              productId: line.product.id,
+              quantity: line.quantity,
+            })),
+            idempotencyKey: keysRef.current.order,
+          });
+          const order = await api.createOrder(
+            input,
+            token,
+            cashier.tenant.id,
+            keysRef.current.order,
+          );
+          setPendingOrder(order);
+          if (order.paid_at) finishOrder(order);
+          return;
+        } catch (error) {
+          last = error;
+          const retryable =
+            error instanceof ApiError &&
+            (error.status >= 500 || error.code === "NETWORK_ERROR" || error.code === "TIMEOUT");
+          if (!retryable) break;
+        }
+      }
+    } finally {
+      setBusy(false);
+    }
+
+    setCheckoutError(errorMessage(last ?? new Error("Gagal membuat pesanan.")));
+  };
+
+  const confirmCash = async (cashReceivedIdr: number) => {
+    if (!pendingOrder || !cashier) return;
+    const token = tokensRef.current?.accessToken;
+    if (!token) return;
+
+    setPaying(true);
+    setCheckoutError(null);
+    try {
+      const paid = await api.payCash(
+        pendingOrder.id,
+        {
+          idempotencyKey: keysRef.current.payment,
+          cashReceivedIdr,
+        },
+        token,
+        cashier.tenant.id,
+      );
+      finishOrder(paid);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        try {
+          const current = await api.order(pendingOrder.id, token, cashier.tenant.id);
+          if (current.paid_at) finishOrder(current);
+          else setCheckoutError("Transaksi tidak dapat dilunasi. Periksa riwayat.");
+        } catch {
+          setCheckoutError(errorMessage(error));
+        }
+      } else {
+        setCheckoutError(errorMessage(error));
+      }
+    } finally {
+      setPaying(false);
+    }
+  };
+
+  const handleCancelPayment = () => {
+    setPendingOrder(null);
+    setNotice("Pesanan dibuat namun belum lunas. Buka riwayat dan tekan Lunasi untuk menyelesaikannya.");
+  };
+
+  const handlePayUnpaid = (order: Order) => {
+    if (!cashier) return;
+    setPendingOrder(order);
+    setCheckoutError(null);
+    setScreen("cashier");
+  };
+
+  const handleNewTransaction = () => {
+    setReceipt(null);
+    setPendingOrder(null);
+    setCart([]);
+    setCheckoutError(null);
+    setScreen("cashier");
+    if (cashier && tokensRef.current) {
+      void loadCatalog(cashier, tokensRef.current.accessToken);
+    }
+  };
+
+  useEffect(() => {
+    if (screen !== "history" || !cashier) return;
+    const token = tokensRef.current?.accessToken;
+    if (!token) return;
+
+    let active = true;
+    setHistoryLoading(true);
+    setHistoryError(null);
+    api
+      .orders(token, cashier.tenant.id)
+      .then((data) => {
+        if (active) setHistoryOrders(data.orders);
+      })
+      .catch((error: unknown) => {
+        if (active) setHistoryError(errorMessage(error));
+      })
+      .finally(() => {
+        if (active) setHistoryLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [screen, cashier?.tenant.id, historyReloadKey]);
+
+  const handleRetryHistory = () => {
+    setHistoryError(null);
+    setHistoryReloadKey((value) => value + 1);
+  };
+
+  const openOrderDetail = async (orderId: string) => {
+    const token = tokensRef.current?.accessToken;
+    if (!token || !cashier) return;
+    setHistoryLoading(true);
+    setHistoryError(null);
+    try {
+      const order = await api.order(orderId, token, cashier.tenant.id);
+      setReceipt(order);
+      setScreen("receipt");
+    } catch (error) {
+      setHistoryError(errorMessage(error));
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await tokenStore.clear().catch(() => undefined);
+    clearMeta();
+    tokensRef.current = null;
+    setTokens(null);
+    setCashier(null);
+    setPickerEntries([]);
+    setProducts([]);
+    setCategories([]);
+    setCart([]);
+    setPendingOrder(null);
+    setReceipt(null);
+    setCheckoutError(null);
+    setNotice(null);
+    setScreen("login");
+  };
+
+  return (
+    <div className="app-shell">
+      {notice && screen !== "login" ? <div className="toast">{notice}</div> : null}
+
+      {screen === "login" ? (
+        <LoginScreen
+          onLogin={handleLogin}
+          busy={loginBusy}
+          error={loginError}
+          notice={screen === "login" && !tokens ? notice : null}
+        />
+      ) : null}
+
+      {screen === "select" ? (
+        <TenantPicker
+          entries={pickerEntries}
+          onPick={handleSelectTenant}
+          busy={busy || loginBusy}
+          error={loginError}
+        />
+      ) : null}
+
+      {screen === "cashier" && cashier ? (
+        pendingOrder ? (
+          <CashPaymentPanel
+            order={pendingOrder}
+            busy={paying}
+            error={checkoutError}
+            onPay={confirmCash}
+            onCancel={handleCancelPayment}
+          />
+        ) : (
+          <CashierScreen
+            cashier={cashier}
+            products={products}
+            categories={categories}
+            cart={cart}
+            connection={connection}
+            catalogLoading={catalogLoading}
+            catalogError={catalogError}
+            busy={busy}
+            checkoutError={checkoutError}
+            notice={notice}
+            onAdd={handleAdd}
+            onDecrease={handleDecrease}
+            onRemove={handleRemove}
+            onCheckout={startCashCheckout}
+            onRetryCatalog={() => {
+              if (cashier && tokensRef.current) {
+                void loadCatalog(cashier, tokensRef.current.accessToken);
+              }
+            }}
+            onOpenHistory={() => setScreen("history")}
+            onLogout={() => void handleLogout()}
+            onScanError={setNotice}
+          />
+        )
+      ) : null}
+
+      {screen === "history" && cashier ? (
+        <HistoryScreen
+          orders={historyOrders}
+          loading={historyLoading}
+          error={historyError}
+          onRetry={handleRetryHistory}
+          onSelect={openOrderDetail}
+          onPay={handlePayUnpaid}
+          onBack={() => setScreen("cashier")}
+        />
+      ) : null}
+
+      {screen === "receipt" && receipt && cashier ? (
+        <ReceiptView
+          order={receipt}
+          cashier={cashier}
+          onNew={handleNewTransaction}
+          onHistory={() => setScreen("history")}
+        />
+      ) : null}
+    </div>
+  );
+}

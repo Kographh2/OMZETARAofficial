@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { SignJWT } from "jose";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app";
@@ -7,6 +7,8 @@ import { mapRpcError } from "../src/lib/rpc";
 import { verifyWebhookSignature } from "../src/lib/webhook";
 import { FakeSupabase } from "./support/fake-supabase";
 
+const digest = (value:string) => createHash("sha256").update(value).digest("hex");
+const activeDevice = { tenant_id:"t1", branch_id:"b1", token_hash:digest("pos_test") };
 const jwtSecret = "test_jwt_secret_32_chars_minimum";
 const webhookSecret = "test_webhook_secret";
 const rawEnv = {
@@ -27,8 +29,8 @@ const env = parseEnv(rawEnv);
 
 const apps: Array<Awaited<ReturnType<typeof buildApp>>> = [];
 
-async function makeApp(supabase: FakeSupabase) {
-  const app = await buildApp({ env, supabase: supabase as any });
+async function makeApp(supabase: FakeSupabase, authClient?: unknown) {
+  const app = await buildApp({ env, supabase: supabase as any, authClient: authClient as any });
   apps.push(app);
   return app;
 }
@@ -40,6 +42,45 @@ function tokenFor(userId: string, email = "user@example.com") {
     .setIssuedAt()
     .setExpirationTime("5m")
     .sign(new TextEncoder().encode(jwtSecret));
+}
+
+function fakeAuthClient() {
+  return {
+    auth: {
+      signInWithPassword: async ({ email, password }: { email: string; password: string }) => {
+        if (email === "cashier@example.com" && password === "cashier-pass") {
+          return {
+            data: {
+              user: { id: "u1", email },
+              session: {
+                access_token: "access-1",
+                refresh_token: "refresh-token-1",
+                expires_at: 9999999999,
+              },
+            },
+            error: null,
+          };
+        }
+        return { data: { user: null, session: null }, error: { message: "Invalid login credentials" } };
+      },
+      refreshSession: async ({ refresh_token }: { refresh_token: string }) => {
+        if (refresh_token === "refresh-token-1") {
+          return {
+            data: {
+              user: { id: "u1", email: "cashier@example.com" },
+              session: {
+                access_token: "access-2",
+                refresh_token: "refresh-token-2",
+                expires_at: 9999999999,
+              },
+            },
+            error: null,
+          };
+        }
+        return { data: { user: null, session: null }, error: { message: "Invalid refresh token" } };
+      },
+    },
+  } as any;
 }
 
 describe("OMZETARA API foundation", () => {
@@ -107,6 +148,7 @@ describe("OMZETARA API foundation", () => {
       tenant_memberships: [
         { id: "m1", tenant_id: "t1", user_id: "u1", role: "cashier", is_active: true },
       ],
+      pos_live_tokens: [activeDevice, {...activeDevice, branch_id:"b2", token_hash:digest("pos_other")}],
       staff_profiles: [{ tenant_id: "t1", user_id: "u1", branch_id: "b1", is_active: true }],
       tenants: [
         { id: "t1", name: "Toko Satu", slug: "toko-satu", status: "active" },
@@ -135,27 +177,35 @@ describe("OMZETARA API foundation", () => {
     expect(permissions.statusCode).toBe(200);
     expect(permissions.json().data.permissions).toContain("orders:read");
 
+    for (const device of ["", "pos_other", "pos_revoked"]) {
+      const denied = await app.inject({
+        url: "/v1/orders",
+        headers: { authorization: "Bearer "+token, "x-tenant-id":"t1", "x-device-token":device },
+      });
+      expect(denied.statusCode).toBe(403);
+      expect(denied.json().error.code).toBe("DEVICE_REQUIRED");
+    }
     const otherBranch = await app.inject({
       url: "/v1/orders?branch_id=b2",
-      headers: { authorization: `Bearer ${token}`, "x-tenant-id": "t1" },
+      headers: { authorization: `Bearer ${token}`, "x-tenant-id": "t1", "x-device-token":"pos_test" },
     });
     expect(otherBranch.statusCode).toBe(403);
 
     const otherOrder = await app.inject({
       url: "/v1/orders/o2",
-      headers: { authorization: `Bearer ${token}`, "x-tenant-id": "t1" },
+      headers: { authorization: `Bearer ${token}`, "x-tenant-id": "t1", "x-device-token":"pos_test" },
     });
     expect(otherOrder.statusCode).toBe(403);
 
     const ownOrder = await app.inject({
       url: "/v1/orders/o1",
-      headers: { authorization: `Bearer ${token}`, "x-tenant-id": "t1" },
+      headers: { authorization: `Bearer ${token}`, "x-tenant-id": "t1", "x-device-token":"pos_test" },
     });
     expect(ownOrder.statusCode).toBe(200);
 
     const transactions = await app.inject({
       url: "/v1/transactions",
-      headers: { authorization: `Bearer ${token}`, "x-tenant-id": "t1" },
+      headers: { authorization: `Bearer ${token}`, "x-tenant-id": "t1", "x-device-token":"pos_test" },
     });
     expect(transactions.statusCode).toBe(200);
     expect(transactions.json().data.transactions.map((row: { id: string }) => row.id)).toEqual(["p1"]);
@@ -453,6 +503,107 @@ describe("OMZETARA API foundation", () => {
     expect(third.json().error.code).toBe("RATE_LIMITED");
   });
 
+  it("logs in and refreshes through the Supabase auth client", async () => {
+    const app = await makeApp(new FakeSupabase(), fakeAuthClient());
+
+    const login = await app.inject({
+      method: "POST",
+      url: "/v1/auth/login",
+      payload: { email: "cashier@example.com", password: "cashier-pass" },
+    });
+    expect(login.statusCode).toBe(200);
+    expect(login.json().data.access_token).toBe("access-1");
+    expect(login.json().data.refresh_token).toBe("refresh-token-1");
+
+    const invalid = await app.inject({
+      method: "POST",
+      url: "/v1/auth/login",
+      payload: { email: "cashier@example.com", password: "wrong" },
+    });
+    expect(invalid.statusCode).toBe(401);
+    expect(invalid.json().error.code).toBe("INVALID_CREDENTIALS");
+
+    const refresh = await app.inject({
+      method: "POST",
+      url: "/v1/auth/refresh",
+      payload: { refresh_token: "refresh-token-1" },
+    });
+    expect(refresh.statusCode).toBe(200);
+    expect(refresh.json().data.access_token).toBe("access-2");
+  });
+
+  it("returns the cashier's assigned branch in tenant context", async () => {
+    const fake = new FakeSupabase({
+      platform_admins: [],
+      tenant_memberships: [
+        { id: "m1", tenant_id: "t1", user_id: "u1", role: "cashier", is_active: true },
+      ],
+      pos_live_tokens: [activeDevice, {...activeDevice, branch_id:"b2", token_hash:digest("pos_other")}],
+      staff_profiles: [{ tenant_id: "t1", user_id: "u1", branch_id: "b1", is_active: true }],
+      tenants: [{ id: "t1", name: "Toko Satu", slug: "toko-satu", status: "active" }],
+      branches: [{ id: "b1", tenant_id: "t1", name: "Cabang Satu", is_active: true }],
+    });
+    const app = await makeApp(fake);
+        const token = await tokenFor("u1");
+
+        const response = await app.inject({
+              url: "/v1/cashier/me",
+              headers: { authorization: `Bearer ${token}`, "x-tenant-id": "t1", "x-device-token":"pos_test" },
+            });
+
+            expect(response.statusCode).toBe(200);
+                expect(response.json().data.branch.id).toBe("b1");
+          });
+
+  it("settles a cash payment for an unpaid order", async () => {
+    const fake = new FakeSupabase({
+          tenants: [{ id: "t1", name: "Toko Satu", slug: "toko-satu", status: "active" }],
+          branches: [{ id: "b1", tenant_id: "t1", name: "Cabang Satu", is_active: true }],
+          tenant_memberships: [
+            { id: "m1", tenant_id: "t1", user_id: "u1", role: "cashier", is_active: true },
+          ],
+          pos_live_tokens: [activeDevice, {...activeDevice, branch_id:"b2", token_hash:digest("pos_other")}],
+      staff_profiles: [{ tenant_id: "t1", user_id: "u1", branch_id: "b1", is_active: true }],
+          orders: [
+        {
+          id: "o1",
+          tenant_id: "t1",
+          branch_id: "b1",
+          order_number: "ORD-100",
+          status: "pending",
+          paid_at: null,
+          total_idr: 25000,
+          subtotal_idr: 25000,
+          discount_idr: 0,
+          tax_idr: 0,
+          service_idr: 0,
+          platform_fee_idr: 0,
+          customer_name: null,
+          notes: null,
+          created_at: new Date().toISOString(),
+        },
+      ],
+      order_items: [
+        { id: "oi1", order_id: "o1", product_id: "p1", quantity: 1, unit_price_idr: 25000, total_idr: 25000 },
+      ],
+      payments: [],
+    });
+    const app = await makeApp(fake);
+    const token = await tokenFor("u1");
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/orders/o1/pay-cash",
+      headers: { authorization: `Bearer ${token}`, "x-tenant-id": "t1", "x-device-token":"pos_test" },
+      payload: { idempotency_key: "pay-cash-1", cash_received_idr: 30000 },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().data.order.paid_at).toBeTruthy();
+    expect(response.json().data.payments[0].status).toBe("paid");
+    expect(response.json().data.payments[0].payment_method).toBe("cash");
+  });
+
   it("maps RPC errors without leaking database details", () => {
     expect(mapRpcError({ code: "P0001", message: "PRODUCT_UNAVAILABLE" }).status).toBe(409);
     expect(mapRpcError({ code: "23505", message: "duplicate key" }).code).toBe("CONFLICT");
@@ -470,4 +621,17 @@ describe("OMZETARA API foundation", () => {
       verifyWebhookSignature(raw, String(Number(timestamp) - 10_000), signature, webhookSecret, 300),
     ).toBe(false);
   });
+});
+
+it("activates once on the intended platform and rejects replay", async () => {
+  const app = await makeApp(new FakeSupabase({
+    pos_installations: [{id:"i1", platform:"tablet", pin_hash:digest("12345678")}],
+  }));
+  const activate = (platform:string) => app.inject({
+    method:"POST",url:"/v1/installations/activate",payload:{platform,pin:"12345678"}
+  });
+  expect((await activate("desktop")).statusCode).toBe(403);
+  const success = await activate("tablet");
+  expect(success.json().data.token).toMatch(/^pos_[a-f0-9]{64}$/);
+  expect((await activate("tablet")).statusCode).toBe(403);
 });

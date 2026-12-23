@@ -1,0 +1,100 @@
+import { useState } from "react";
+import type { Order } from "../types/api";
+import { canPayCash, changeAmount, validateCashPayment } from "../lib/pos/checkout";
+import { Button, Card, Alert, Spinner, Rupiah } from "./ui";
+
+export function CashPaymentPanel({
+  order,
+  busy,
+  error,
+  onPay,
+  onCancel,
+}: {
+  order: Order;
+  busy: boolean;
+  error: string | null;
+  onPay: (cashReceivedIdr: number) => void;
+  onCancel: () => void;
+}) {
+  const [received, setReceived] = useState("");
+  const amount = received.trim() === "" ? Number.NaN : Number(received);
+  const validation = validateCashPayment(order.total_idr, amount);
+  const change = Number.isFinite(amount) ? changeAmount(order.total_idr, amount) : 0;
+  const canSubmit = canPayCash(order.total_idr, amount) && !busy;
+
+  return (
+    <main className="payment-page">
+      <Card className="payment-card">
+        <div className="brand-mark small" aria-hidden="true">
+          <span className="brand-o">O</span>
+          <span className="brand-word">
+            OMZETARA
+            <small>Konfirmasi pembayaran tunai</small>
+          </span>
+        </div>
+
+        <h1>Lunasi tunai</h1>
+        <p className="muted">
+          Pesanan {order.order_number}. Total final dihitung backend; uang diterima diisi oleh kasir.
+        </p>
+
+        {error ? <Alert tone="error">{error}</Alert> : null}
+
+        <div className="total-box">
+          <span>Total pesanan</span>
+          <strong>
+            <Rupiah value={order.total_idr} />
+          </strong>
+        </div>
+
+        <label className="field">
+          <span>Uang diterima (Rp)</span>
+          <input
+            type="number"
+            min={order.total_idr}
+            step="1000"
+            inputMode="numeric"
+            autoFocus
+            value={received}
+            onChange={(event) => setReceived(event.target.value)}
+            placeholder="0"
+            disabled={busy}
+          />
+        </label>
+
+        {Number.isFinite(amount) && amount >= order.total_idr ? (
+          <div className="change-box">
+            <span>Kembalian</span>
+            <strong>
+              <Rupiah value={change} />
+            </strong>
+          </div>
+        ) : null}
+
+        {validation ? <p className="field-error">{validation}</p> : null}
+
+        <Button
+          className="btn-block btn-pay"
+          onClick={() => onPay(amount)}
+          disabled={!canSubmit}
+          busy={busy}
+        >
+          {busy ? (
+            <>
+              <Spinner /> Memproses...
+            </>
+          ) : (
+            "Lunasi tunai"
+          )}
+        </Button>
+        <Button variant="ghost" className="btn-block" onClick={onCancel} disabled={busy}>
+          Batal
+        </Button>
+
+        <p className="fineprint">
+          Jangan klik dua kali. Jika pembayaran gagal, pesanan tetap ada dan dapat dilunasi ulang dengan kunci idempotency yang sama.
+        </p>
+      </Card>
+    </main>
+  );
+}

@@ -12,6 +12,28 @@ const deviceSchema = z.object({
   app_version: z.string().max(40).optional(),
 });
 
+const loginSchema = z.object({
+  email: z.string().trim().min(3).max(254).email(),
+  password: z.string().min(1).max(256),
+});
+
+const refreshSchema = z.object({
+  refresh_token: z.string().trim().min(10).max(4096),
+});
+
+function authSessionPayload(
+  session: { access_token: string; refresh_token: string; expires_at?: number | null },
+  user: { id: string; email?: string | null },
+) {
+  return {
+    token_type: "bearer",
+    expires_at: session.expires_at ?? null,
+    access_token: session.access_token,
+    refresh_token: session.refresh_token,
+    user: { id: user.id, email: user.email ?? null },
+  };
+}
+
 async function listAccess(app: FastifyInstance, principal: import("../lib/auth/context").Principal) {
   if (principal.kind === "credential") {
     const { data: tenants } = await app.supabase
@@ -74,6 +96,24 @@ export async function authRoutes(app: FastifyInstance) {
     };
   });
 
+  app.get("/v1/cashier/me", { preHandler: auth({ tenant: true }) }, async (request) => {
+    const context = request.tenantContext!;
+    if (context.role !== "cashier") {
+      throw new AppError("FORBIDDEN", "Aplikasi desktop hanya untuk akun kasir.", 403);
+    }
+    const principal = request.principal!;
+    return {
+      user:
+        principal.kind === "user"
+          ? { id: principal.userId, email: principal.email ?? null }
+          : null,
+      tenant: context.tenant,
+      branch: context.branch ?? null,
+      role: context.role,
+      permissions: context.permissions,
+    };
+  });
+
   app.get("/v1/auth/permissions", { preHandler: auth() }, async (request) => {
     const principal = request.principal!;
     if (principal.kind === "credential") return { permissions: principal.scopes };
@@ -96,7 +136,52 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   app.post(
-    "/v1/auth/devices",
+      "/v1/auth/login",
+      { config: { rateLimit: { max: 30, timeWindow: 60_000 } } },
+      async (request, reply) => {
+        const body = loginSchema.parse(request.body);
+        const auth = request.server.authClient;
+        if (!auth) {
+          throw new AppError("AUTH_SERVICE_NOT_CONFIGURED", "Login belum dikonfigurasi.", 503);
+        }
+
+        const { data, error } = await auth.auth.signInWithPassword({
+          email: body.email,
+          password: body.password,
+        });
+
+        if (error || !data.session || !data.user) {
+          throw new AppError("INVALID_CREDENTIALS", "Email atau kata sandi tidak sesuai.", 401);
+        }
+
+        return sendData(reply, request, authSessionPayload(data.session, data.user));
+      },
+    );
+
+    app.post(
+      "/v1/auth/refresh",
+      { config: { rateLimit: { max: 60, timeWindow: 60_000 } } },
+      async (request, reply) => {
+        const body = refreshSchema.parse(request.body);
+        const auth = request.server.authClient;
+        if (!auth) {
+          throw new AppError("AUTH_SERVICE_NOT_CONFIGURED", "Refresh belum dikonfigurasi.", 503);
+        }
+
+        const { data, error } = await auth.auth.refreshSession({
+          refresh_token: body.refresh_token,
+        });
+
+        if (error || !data.session || !data.user) {
+          throw new AppError("TOKEN_INVALID", "Sesi tidak valid atau sudah kedaluwarsa.", 401);
+        }
+
+        return sendData(reply, request, authSessionPayload(data.session, data.user));
+      },
+    );
+
+    app.post(
+      "/v1/auth/devices",
     { preHandler: auth() },
     async (request, reply) => {
       if (request.principal!.kind !== "user") {

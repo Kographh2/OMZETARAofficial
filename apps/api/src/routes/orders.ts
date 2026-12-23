@@ -17,6 +17,11 @@ const discountSchema = z.object({
   value: z.coerce.number().min(0),
 });
 
+const payCashSchema = z.object({
+  idempotency_key: z.string().trim().min(8).max(200),
+  cash_received_idr: z.coerce.number().int().min(0).optional(),
+});
+
 const createOrderSchema = z.object({
   source: z.enum(["pos", "self_order"]),
   order_type: z.enum(["dine_in", "takeaway", "pickup"]),
@@ -102,6 +107,51 @@ export async function orderRoutes(app: FastifyInstance) {
         { ...loaded, replayed: result.replayed },
         result.replayed ? 200 : 201,
       );
+    },
+  );
+
+  app.post(
+    "/v1/orders/:id/pay-cash",
+    { preHandler: auth({ tenant: true, permission: "orders:write", write: true, branch: true }) },
+    async (request, reply) => {
+      const body = payCashSchema.parse(request.body);
+      const context = request.tenantContext!;
+      const orderId = String((request.params as { id: string }).id);
+      const principal = request.principal!;
+
+      if (principal.kind !== "user") {
+        throw new AppError("FORBIDDEN", "API key tidak dapat mencatat pembayaran tunai.", 403);
+      }
+
+      const existing = await loadOrder(app, String(context.tenant.id), orderId);
+      if (context.role === "cashier" && context.branch?.id !== existing.order.branch_id) {
+        throw new AppError("FORBIDDEN", "Kasir hanya dapat membayar pesanan di cabangnya.", 403);
+      }
+      if (existing.order.status === "cancelled") {
+        throw new AppError("CONFLICT", "Pesanan dibatalkan; tidak dapat dibayar.", 409);
+      }
+      if (existing.order.paid_at) {
+        return sendData(reply, request, { ...existing, replayed: true });
+      }
+
+      const paymentId = await invokeRpc<string>(app.supabase, "settle_order_payment", {
+        p_tenant_id: context.tenant.id,
+        p_order_id: orderId,
+        p_payment_id: null,
+        p_provider: "cash",
+        p_provider_reference:
+          body.cash_received_idr != null ? `cash-${body.cash_received_idr}` : null,
+        p_payment_method: "cash",
+        p_idempotency_key: body.idempotency_key,
+        p_actor_user_id: principal.userId,
+        p_metadata:
+          body.cash_received_idr != null
+            ? { cash_received_idr: body.cash_received_idr }
+            : null,
+      });
+
+      const loaded = await loadOrder(app, String(context.tenant.id), orderId);
+      return sendData(reply, request, { ...loaded, payment_id: paymentId, replayed: false });
     },
   );
 

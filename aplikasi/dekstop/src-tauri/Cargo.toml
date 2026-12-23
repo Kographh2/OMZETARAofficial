@@ -1,0 +1,27 @@
+[package]
+name = "omzetara-desktop"
+version = "0.1.0"
+description = "OMZETARA kasir desktop"
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "omzetara_desktop"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+keyring = { version = "3", features = ["windows-native"] }
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

@@ -1,0 +1,137 @@
+import type { CashierMe, Order } from "../types/api";
+import { formatDateTime } from "../lib/format";
+import { Button, Card, Rupiah } from "./ui";
+
+export function ReceiptView({
+  order,
+  cashier,
+  onNew,
+  onHistory,
+}: {
+  order: Order;
+  cashier: CashierMe;
+  onNew: () => void;
+  onHistory: () => void;
+}) {
+  const items = order.items ?? [];
+  const payments = order.payments ?? [];
+  const payment = payments.find((row) => row.status === "paid") ?? payments[0];
+  const cashReceived =
+    payment?.metadata && typeof payment.metadata.cash_received_idr === "number"
+      ? Number(payment.metadata.cash_received_idr)
+      : null;
+  const change = cashReceived !== null ? Math.max(0, cashReceived - order.total_idr) : null;
+  const method = payment?.payment_method ?? "cash";
+  const paid = Boolean(order.paid_at);
+
+  return (
+    <main className="receipt-page">
+      <div className="receipt-toolbar no-print">
+        <Button variant="secondary" onClick={onHistory}>
+          Riwayat
+        </Button>
+        <Button variant="primary" onClick={onNew}>
+          Transaksi baru
+        </Button>
+        <Button variant="ghost" onClick={() => window.print()}>
+          Cetak struk
+        </Button>
+      </div>
+
+      <Card id="receipt-print" className="receipt">
+        <div className="receipt-head">
+          <div>
+            <strong>OMZETARA</strong>
+            <small>{cashier.tenant.name}</small>
+          </div>
+          <div>
+            <strong>Struk</strong>
+            <small>{cashier.branch?.name ?? "-"}</small>
+          </div>
+        </div>
+
+        <h2>{order.order_number}</h2>
+        <p className="muted">
+          {formatDateTime(order.created_at)} • {paid ? "Lunas" : order.status}
+        </p>
+
+        <table className="receipt-table">
+          <tbody>
+            {items.map((item) => (
+              <tr key={item.id}>
+                <td>
+                  {item.quantity} x {item.product_name ?? item.product_id}
+                </td>
+                <td>
+                  <Rupiah value={item.total_idr} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <div className="receipt-totals">
+          <div>
+            <span>Subtotal</span>
+            <span>
+              <Rupiah value={order.subtotal_idr} />
+            </span>
+          </div>
+          {order.discount_idr > 0 ? (
+            <div>
+              <span>Diskon</span>
+              <span>
+                -<Rupiah value={order.discount_idr} />
+              </span>
+            </div>
+          ) : null}
+          {order.tax_idr > 0 ? (
+            <div>
+              <span>Pajak</span>
+              <span>
+                <Rupiah value={order.tax_idr} />
+              </span>
+            </div>
+          ) : null}
+          {order.service_idr > 0 ? (
+            <div>
+              <span>Service</span>
+              <span>
+                <Rupiah value={order.service_idr} />
+              </span>
+            </div>
+          ) : null}
+          <div className="receipt-total">
+            <span>Total</span>
+            <strong>
+              <Rupiah value={order.total_idr} />
+            </strong>
+          </div>
+          {cashReceived !== null ? (
+            <div>
+              <span>Tunai diterima</span>
+              <span>
+                <Rupiah value={cashReceived} />
+              </span>
+            </div>
+          ) : null}
+          {change !== null ? (
+            <div>
+              <span>Kembalian</span>
+              <span>
+                <Rupiah value={change} />
+              </span>
+            </div>
+          ) : null}
+        </div>
+
+        <p>
+          Metode pembayaran: <strong>{method}</strong>
+        </p>
+        {payment?.paid_at ? <p>Dibayar pada: {formatDateTime(payment.paid_at)}</p> : null}
+
+        <p className="fineprint">Terima kasih. Simpan struk ini untuk rekening kasir.</p>
+      </Card>
+    </main>
+  );
+}

@@ -3,6 +3,7 @@ import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ApiEnv } from "./config/env";
 import { AppError, isAppError } from "./lib/errors";
 import { sendError } from "./lib/respond";
@@ -12,6 +13,7 @@ import { registerRoutes } from "./routes/index";
 export interface BuildOptions {
   env: ApiEnv;
   supabase: Supabase;
+  authClient?: SupabaseClient | null;
 }
 
 function rateKey(request: FastifyRequest): string {
@@ -46,6 +48,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
   });
 
   app.decorate("supabase", options.supabase);
+  app.decorate("authClient", options.authClient ?? null);
   app.decorate("env", options.env);
 
   app.addContentTypeParser("application/json", { parseAs: "buffer" }, (request, body, done) => {
@@ -72,6 +75,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
       "X-Tenant-Id",
       "X-Branch-Id",
       "X-Device-Token",
+      "Idempotency-Key",
       "X-Request-Id",
       "X-Signature",
       "X-Timestamp",

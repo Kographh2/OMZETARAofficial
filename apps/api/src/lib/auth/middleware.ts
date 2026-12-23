@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Supabase } from "../supabase/admin";
 import type { ApiEnv } from "../../config/env";
@@ -78,6 +79,18 @@ export async function authenticate(
     tenantId: typeof headerTenant === "string" ? headerTenant : null,
     branchId: typeof headerBranch === "string" ? headerBranch : null,
   });
+
+  if (tenantContext.role === "cashier") {
+    const device = request.headers["x-device-token"];
+    if (typeof device !== "string" || !device.startsWith("pos_")) {
+      throw new AppError("DEVICE_REQUIRED", "Aktivasi perangkat kasir diperlukan.", 403);
+    }
+    const { data, error } = await supabase.from("pos_live_tokens").select("branch_id")
+      .eq("tenant_id", tenantContext.tenant.id).eq("branch_id", tenantContext.branch?.id)
+      .eq("token_hash", createHash("sha256").update(device).digest("hex")).maybeSingle();
+    if (error) throw new AppError("DATABASE_ERROR", "Gagal memeriksa perangkat.", 503);
+    if (!data) throw new AppError("DEVICE_REQUIRED", "Perangkat tidak aktif untuk cabang ini.", 403);
+  }
 
   if (options.permission) {
     if (!tenantContext.permissions.includes(options.permission)) {

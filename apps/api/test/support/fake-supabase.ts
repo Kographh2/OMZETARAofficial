@@ -162,6 +162,36 @@ export class FakeSupabase {
     return new QueryBuilder(this.store, table);
   }
 
+  async rpc(fn: string, args: Record<string, any>) {
+    if (fn === "settle_order_payment") {
+      const orders = this.store.get("orders") ?? [];
+      const order = orders.find(
+        (row) => row.id === args.p_order_id && row.tenant_id === args.p_tenant_id,
+      );
+      if (!order) return { data: null, error: { message: "ORDER_NOT_FOUND" } };
+      const payments = this.store.get("payments") ?? [];
+      const existing = payments.find(
+        (row) => row.order_id === order.id && row.status === "paid",
+      );
+      if (existing) return { data: existing.id, error: null };
+      const payment = {
+        id: `pay-${order.id}`,
+        tenant_id: args.p_tenant_id,
+        order_id: order.id,
+        amount_idr: order.total_idr,
+        status: "paid",
+        payment_method: args.p_payment_method,
+        paid_at: new Date().toISOString(),
+        idempotency_key: args.p_idempotency_key,
+      };
+      this.store.set("payments", [...payments, payment]);
+      order.paid_at = payment.paid_at;
+      order.status = "completed";
+      return { data: payment.id, error: null };
+    }
+    return { data: null, error: { message: `RPC ${fn} not implemented` } };
+  }
+
   seed(table: string, rows: Row[]) {
     this.store.set(table, rows);
   }

@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {useDisplay,type QrView} from "./components/CustomerDisplay";
+import {QrisPanel} from "./components/QrisPanel";
+import {useMonitorPairing} from "./components/MonitorPairing";
+import {cartSubtotal} from "./lib/pos/cart";
 import { api } from "./lib/api/api";
 import { ApiError, installation } from "./lib/api/client";
 import { chooseCashierAccess } from "./lib/auth/permissions";
@@ -49,6 +53,28 @@ export default function App() {
   const [loginBusy, setLoginBusy] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [method,setMethod]=useState<"cash"|"qris">("cash");
+  const [qr,setQr]=useState<QrView|null>(null);
+  const [confirmed,setConfirmed]=useState<Order|null>(null);
+  useEffect(()=>{
+    if(!confirmed)return;
+    const t=setTimeout(()=>setConfirmed(null),8000);
+    return ()=>clearTimeout(t);
+  },[confirmed]);
+  const visibleOrder=screen==="cashier"?pendingOrder:null;
+  const thanks=screen==="receipt" && confirmed?.id===receipt?.id?confirmed:null;
+  const wired=useDisplay(cashier ? {
+    store:cashier.branch?.name || cashier.tenant.name,
+    total:thanks?.total_idr ?? visibleOrder?.total_idr ?? cartSubtotal(cart),
+    lines:visibleOrder ? (visibleOrder.items??[]).map(i=>({name:i.product_name||"Produk",count:i.quantity,amount:i.total_idr})) :
+      screen==="cashier"?cart.map(l=>({name:l.product.name,count:l.quantity,amount:l.quantity*l.product.price_idr})):[],
+    state:thanks?"paid":visibleOrder?method:"cart",
+    qr:visibleOrder && method==="qris"?qr:null,
+  }:null);
+  const remotePayment=thanks?.payments?.find(p=>p.payment_method==="qris"&&p.status==="paid")?.id ??
+    (visibleOrder && method==="qris" ? qr?.paymentId : null);
+  const pairing=useMonitorPairing(tokens?.accessToken??"",cashier?.tenant.id??"",remotePayment??null,wired);
+  const monitor=pairing.button;
   const [paying, setPaying] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
@@ -284,18 +310,34 @@ export default function App() {
     }
   };
 
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 2400);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  function resetKeys() {
+    keysRef.current = { order: newIdempotencyKey("order"), payment: newIdempotencyKey("pay") };
+  }
+
   const handleAdd = (product: Product) => {
+    if (busy) return;
     const line = cart.find((item) => item.product.id === product.id);
     const currentQuantity = line?.quantity ?? 0;
     if (!canAdd(product, currentQuantity, 1)) {
       setNotice("Stok atau ketersediaan produk tidak mencukupi.");
       return;
     }
+    resetKeys();
+    setCheckoutError(null);
     setCart(addToCart(cart, product, 1));
     setNotice(`${product.name} ditambahkan ke keranjang.`);
   };
 
   const handleDecrease = (productId: string) => {
+    if (busy) return;
+    resetKeys();
+    setCheckoutError(null);
     const line = cart.find((item) => item.product.id === productId);
     if (!line) return;
     if (line.quantity > 1) setCart(setQuantity(cart, productId, line.quantity - 1));
@@ -303,10 +345,16 @@ export default function App() {
   };
 
   const handleRemove = (productId: string) => {
+    if (busy) return;
+    resetKeys();
+    setCheckoutError(null);
     setCart(removeFromCart(cart, productId));
   };
 
   const finishOrder = (order: Order) => {
+    if(!order.paid_at)return;
+    setConfirmed(order);
+    setQr(null);
     setReceipt(order);
     setPendingOrder(null);
     setCart([]);
@@ -319,13 +367,33 @@ export default function App() {
     setScreen("receipt");
   };
 
-  const startCashCheckout = async () => {
-    if (!cashier?.branch || cart.length === 0) return;
+  const startCheckout = async (choice:"cash"|"qris") => {
+    if (!cashier?.branch || cart.length === 0 || busy) return;
+    setNotice(null);
+    if (cart.length > 50) {
+      setCheckoutError("Maksimal 50 jenis produk per transaksi.");
+      return;
+    }
     const token = tokensRef.current?.accessToken;
     if (!token) return;
 
     setBusy(true);
     setCheckoutError(null);
+    if(choice==="qris"){
+      try{
+        const available=await api.qrisAvailability(token,cashier.tenant.id);
+        if(available.environment==="sandbox" && !window.confirm("Mode sandbox. QRIS hanya untuk pengujian, tanpa uang asli. Lanjutkan?")) {
+          setBusy(false);
+          return;
+        }
+      }catch(e){
+        setCheckoutError(e instanceof ApiError && [404,501].includes(e.status)
+          ?"QRIS belum tersedia di server. Hubungi Admin OMZETARA.":errorMessage(e));
+        setBusy(false);
+        return;
+      }
+    }
+    setMethod(choice);
     let last: unknown = null;
 
     try {
@@ -360,7 +428,9 @@ export default function App() {
       setBusy(false);
     }
 
-    setCheckoutError(errorMessage(last ?? new Error("Gagal membuat pesanan.")));
+    setCheckoutError(last instanceof ApiError && last.status >= 500
+      ? "Pesanan belum terkonfirmasi. Periksa riwayat sebelum mencoba lagi."
+      : errorMessage(last ?? new Error("Gagal membuat pesanan.")));
   };
 
   const confirmCash = async (cashReceivedIdr: number) => {
@@ -382,7 +452,9 @@ export default function App() {
       );
       finishOrder(paid);
     } catch (error) {
-      if (error instanceof ApiError && error.status === 409) {
+      if (error instanceof ApiError && error.code==="QRIS_ACTIVE"){
+        setMethod("qris");
+      } else if (error instanceof ApiError && error.status === 409) {
         try {
           const current = await api.order(pendingOrder.id, token, cashier.tenant.id);
           if (current.paid_at) finishOrder(current);
@@ -400,17 +472,34 @@ export default function App() {
 
   const handleCancelPayment = () => {
     setPendingOrder(null);
-    setNotice("Pesanan dibuat namun belum lunas. Buka riwayat dan tekan Lunasi untuk menyelesaikannya.");
+    setCart([]);
+    setCheckoutError(null);
+    resetKeys();
+    setQr(null);
+    setNotice("Pesanan tersimpan. Periksa status di Riwayat.");
   };
 
-  const handlePayUnpaid = (order: Order) => {
-    if (!cashier) return;
-    setPendingOrder(order);
-    setCheckoutError(null);
-    setScreen("cashier");
+  const handlePayUnpaid = async (order: Order, choice:"cash"|"qris") => {
+    const token=tokensRef.current?.accessToken;
+    if(!cashier || !token)return;
+    setHistoryLoading(true);
+    try{
+      const current=await api.order(order.id,token,cashier.tenant.id);
+      if(current.paid_at){setReceipt(current);setScreen("receipt");return}
+      const active=current.payments?.some(p=>p.payment_method==="qris" && !["failed","cancelled","expired"].includes(p.status));
+      const target=active?"qris":choice;
+      if(target==="qris")await api.qrisAvailability(token,cashier.tenant.id);
+      setMethod(target);
+      keysRef.current.payment = "pay-" + order.id;
+      setPendingOrder(current);
+      setCheckoutError(null);
+      setScreen("cashier");
+    }catch(e){setHistoryError(errorMessage(e))}
+    finally{setHistoryLoading(false)}
   };
 
   const handleNewTransaction = () => {
+    resetKeys();
     setReceipt(null);
     setPendingOrder(null);
     setCart([]);
@@ -468,6 +557,8 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    void pairing.stop();
+    resetKeys();
     await tokenStore.clear().catch(() => undefined);
     clearMeta();
     tokensRef.current = null;
@@ -481,12 +572,15 @@ export default function App() {
     setReceipt(null);
     setCheckoutError(null);
     setNotice(null);
+    setConfirmed(null);
+    setQr(null);
     setScreen("login");
   };
 
   return (
     <div className="app-shell">
-      {notice && screen !== "login" ? <div className="toast">{notice}</div> : null}
+      {pairing.popup}
+      {notice && screen !== "login" ? <div className="toast" role="status">{notice}</div> : null}
 
       {screen === "login" ? (
         <LoginScreen
@@ -508,7 +602,10 @@ export default function App() {
 
       {screen === "cashier" && cashier ? (
         pendingOrder ? (
-          <CashPaymentPanel
+          method==="qris" ? <QrisPanel order={pendingOrder} token={tokens?.accessToken??""}
+            tenantId={cashier.tenant.id} monitor={monitor} onPaid={finishOrder}
+            onLeave={handleCancelPayment} onQr={setQr}/> :
+          <CashPaymentPanel monitor={monitor}
             order={pendingOrder}
             busy={paying}
             error={checkoutError}
@@ -526,11 +623,11 @@ export default function App() {
             catalogError={catalogError}
             busy={busy}
             checkoutError={checkoutError}
-            notice={notice}
             onAdd={handleAdd}
             onDecrease={handleDecrease}
             onRemove={handleRemove}
-            onCheckout={startCashCheckout}
+            monitor={monitor}
+            onCheckout={startCheckout}
             onRetryCatalog={() => {
               if (cashier && tokensRef.current) {
                 void loadCatalog(cashier, tokensRef.current.accessToken);

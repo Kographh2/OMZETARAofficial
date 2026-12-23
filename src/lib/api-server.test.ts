@@ -7,6 +7,22 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = "dummy-service-role-key-for-tests";
 process.env.SUPABASE_JWT_SECRET = "dummy-jwt-secret-for-tests";
 
 describe("API adapter (Fastify di Next route handler)", () => {
+  it("accepts preflight for Windows but rejects an unrelated origin", async () => {
+    for (const origin of ["http://tauri.localhost", "https://unknown.invalid"]) {
+      const response = await handleApiRequest(new Request("https://api.omzetara.biz.id/v1/installations/activate", {
+        method: "OPTIONS", headers: {origin, "access-control-request-method":"POST","access-control-request-headers":"content-type"},
+      }));
+      expect(response.headers.get("access-control-allow-origin")).toBe(origin.includes("tauri") ? origin : null);
+    }
+  });
+
+  it("rejects malformed activation without consuming a code", async () => {
+    const response = await handleApiRequest(new Request("https://api.omzetara.biz.id/v1/installations/activate", {
+      method:"POST",headers:{"content-type":"application/json"},body:"{}"
+    }));
+    expect(response.status).toBe(422);
+  });
+
   it("/health merespons JSON", async () => {
     const response = await handleApiRequest(
       new Request("https://api.omzetara.biz.id/health"),

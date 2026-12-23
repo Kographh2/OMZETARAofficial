@@ -1,0 +1,69 @@
+import { NextRequest } from "next/server";
+import { createHash } from "node:crypto";
+import { describe, expect, it, vi } from "vitest";
+import { GET, POST } from "@/app/api/monitor/route";
+
+const rpc = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/supabase/server", () => ({
+  createAdminClient: () => ({ rpc }),
+}));
+const host = "product.omzetara.biz.id";
+const url = "https://" + host + "/api/monitor";
+const challenge = "c".repeat(64);
+const code = "XP2S48";
+const digest = (s: string) => createHash("sha256").update(s).digest("hex");
+function submit(origin = "https://" + host) {
+  return POST(
+    new NextRequest(url, {
+      method: "POST",
+      headers: { host, origin, "Content-Type": "application/json" },
+      body: JSON.stringify({ challenge, code }),
+    }),
+  );
+}
+describe("Monitor 2 viewer", () => {
+  it("denies missing viewer cookies and cross-site pairing", async () => {
+    expect((await GET(new NextRequest(url))).status).toBe(401);
+    expect((await submit("https://other.example")).status).toBe(403);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it("does not issue a cookie for a rejected claim", async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: null });
+    const res = await submit();
+    expect(res.status).toBe(401);
+    expect(res.headers.has("set-cookie")).toBe(false);
+  });
+  it.each([
+    ["desktop", "dekstop"],
+    ["tablet", "tablet"],
+  ])(
+    "routes a %s installation without exposing credentials",
+    async (platform, path) => {
+      rpc.mockResolvedValueOnce({ data: platform, error: null });
+      const res = await submit();
+      expect(await res.json()).toEqual({ path: "/qris/app/" + path });
+      const cookie = res.cookies.get("omz_qris_view")!;
+      expect(cookie).toMatchObject({
+        secure: true,
+        httpOnly: true,
+        sameSite: "strict",
+      });
+      expect(rpc).toHaveBeenLastCalledWith("qris_monitor_claim", {
+        p_challenge: digest(challenge),
+        p_code: digest(challenge + ":" + code),
+        p_viewer: digest(cookie.value),
+      });
+      rpc.mockResolvedValueOnce({ data: { state: "idle" }, error: null });
+      const view = await GET(
+        new NextRequest(url, {
+          headers: { cookie: "omz_qris_view=" + cookie.value },
+        }),
+      );
+      expect(await view.json()).toEqual({ state: "idle" });
+      expect(view.headers.get("cache-control")).toContain("no-store");
+      expect(rpc).toHaveBeenLastCalledWith("qris_monitor_read", {
+        p_viewer: digest(cookie.value),
+      });
+    },
+  );
+});

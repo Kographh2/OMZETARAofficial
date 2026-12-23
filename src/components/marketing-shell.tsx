@@ -6,6 +6,7 @@ import { ButtonLink } from "@/components/ui/button";
 const navItems = [
   { href: "/features", label: "Fitur" },
   { href: "/pricing", label: "Harga" },
+  { href: "/panduan", label: "Panduan" },
   { href: "/faq", label: "FAQ" },
   { href: "/contact", label: "Kontak" },
 ];
@@ -82,6 +83,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
             <ul className="mt-3 space-y-2 text-sm">
               <li><Link className="text-ink hover:text-accent" href="/features">Fitur</Link></li>
               <li><Link className="text-ink hover:text-accent" href="/pricing">Harga</Link></li>
+              <li><Link className="text-ink hover:text-accent" href="/panduan">Panduan</Link></li>
               <li><Link className="text-ink hover:text-accent" href="/faq">FAQ</Link></li>
               <li><Link className="text-ink hover:text-accent" href="/contact">Kontak</Link></li>
             </ul>

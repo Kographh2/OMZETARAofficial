@@ -6,6 +6,20 @@ describe("apiRequest", () => {
     vi.unstubAllGlobals();
   });
 
+  it("uses the Windows API bridge without repeating a request through fetch", async () => {
+    const invoke = vi.fn().mockResolvedValue([403, JSON.stringify({
+      success:false,error:{code:"INVALID_PIN",message:"Kode salah"}
+    })]);
+    vi.stubGlobal("window", {__TAURI_INTERNALS__:{invoke}});
+    const fetchMock=vi.fn();
+    vi.stubGlobal("fetch",fetchMock);
+    await expect(apiRequest("/v1/installations/activate", {
+      method:"POST", body:{platform:"desktop",pin:"12345678"}
+    })).rejects.toMatchObject({code:"INVALID_PIN",status:403});
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("unwraps the success envelope", async () => {
     vi.stubGlobal(
       "fetch",

@@ -16,7 +16,7 @@ export function HistoryScreen({
   error: string | null;
   onRetry: () => void;
   onSelect: (orderId: string) => void;
-  onPay: (order: Order) => void;
+  onPay: (order: Order,method:"cash"|"qris") => void;
   onBack: () => void;
 }) {
   return (
@@ -77,7 +77,7 @@ export function HistoryScreen({
               ) : order.status === "cancelled" ? (
                 <span className="status-pill">Dibatalkan</span>
               ) : (
-                <Button onClick={() => onPay(order)}>Lunasi</Button>
+                <div className="history-pay"><Button variant="secondary" onClick={()=>onPay(order,"cash")}>Tunai</Button><Button onClick={()=>onPay(order,"qris")}>QRIS</Button></div>
               )}
             </div>
           ))}

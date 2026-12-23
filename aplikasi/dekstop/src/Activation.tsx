@@ -25,6 +25,7 @@ export default function Activation() {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(false);
+  const [ready, setReady] = useState(false);
 
   async function start(pin?: string) {
     setBusy(true);
@@ -44,7 +45,16 @@ export default function Activation() {
         if (native) await invoke("secret_set", { ...storage, value: token });
         else localStorage.setItem(storage.key, token);
       }
-      if (!token) return;
+      if (!token) {
+        if (native) {
+          const health = await apiRequest<{status:string;database:string}>("/health/ready");
+          if (health.status !== "ready" || health.database !== "up") {
+            throw new ApiError("NOT_READY","Database belum siap. Coba lagi.",503);
+          }
+          setReady(true);
+        }
+        return;
+      }
       const scope = await apiRequest<{ tenant_id: string; branch_id: string }>(
         "/v1/installations/check",
         {
@@ -61,7 +71,7 @@ export default function Activation() {
           ? reason.message
           : "Penyimpanan perangkat gagal. Hubungi admin cabang.",
       );
-      setRetry(reason instanceof ApiError && reason.status !== 403);
+      setRetry(reason instanceof ApiError && (reason.status === 0 || reason.status >= 500));
     } finally {
       setBusy(false);
     }
@@ -76,7 +86,7 @@ export default function Activation() {
         <img src={logo} width="168" alt="OMZETARA" />
         <h1>Aktivasi {platform}</h1>
         <p className="muted">
-          Hubungi super admin untuk meminta QR. Admin cabang membuka QR di
+          Hubungi Admin OMZETARA untuk meminta QR. Admin cabang membuka QR di
           dashboard dan memberikan kode 8 angka.
         </p>
         {phone ? (
@@ -95,8 +105,9 @@ export default function Activation() {
             dashboard.
           </p>
         )}
+        {ready && !error && <p role="status" className="connection-ready">API terhubung</p>}
         {error && (
-          <p className="field-error" role="alert">
+          <p className="field-error connection-error" role="alert">
             {error}
           </p>
         )}

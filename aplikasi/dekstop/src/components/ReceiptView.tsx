@@ -1,3 +1,4 @@
+import logo from "../../../../public/brand/omzetara-wordmark.svg";
 import type { CashierMe, Order } from "../types/api";
 import { formatDateTime } from "../lib/format";
 import { Button, Card, Rupiah } from "./ui";
@@ -41,7 +42,7 @@ export function ReceiptView({
       <Card id="receipt-print" className="receipt">
         <div className="receipt-head">
           <div>
-            <strong>OMZETARA</strong>
+            <img src={logo} width="136" alt="OMZETARA"/>
             <small>{cashier.tenant.name}</small>
           </div>
           <div>
@@ -101,6 +102,7 @@ export function ReceiptView({
               </span>
             </div>
           ) : null}
+          {Number(order.platform_fee_idr)>0 && <div><span>Biaya platform</span><Rupiah value={Number(order.platform_fee_idr)}/></div>}
           <div className="receipt-total">
             <span>Total</span>
             <strong>
@@ -130,7 +132,7 @@ export function ReceiptView({
         </p>
         {payment?.paid_at ? <p>Dibayar pada: {formatDateTime(payment.paid_at)}</p> : null}
 
-        <p className="fineprint">Terima kasih. Simpan struk ini untuk rekening kasir.</p>
+        <p className="fineprint">Terima kasih sudah berbelanja.</p>
       </Card>
     </main>
   );

@@ -1,6 +1,8 @@
+import logo from "../../../../public/brand/omzetara-wordmark.svg";
+import { QrCode, Banknote, Clock3, Coffee, Grid2X2, List, LogOut, Package, Plus, Search, ShoppingBasket, Store, Trash2, UserRound, Utensils } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { CartLine } from "../lib/pos/cart";
-import { canAdd, cartCount, cartSubtotal } from "../lib/pos/cart";
+import { cartCount, cartSubtotal } from "../lib/pos/cart";
 import type { ScannerBuffer } from "../lib/pos/scanner";
 import { createScannerBuffer } from "../lib/pos/scanner";
 import type { Branch, Category, CashierMe, Product } from "../types/api";
@@ -18,23 +20,23 @@ export function CartPanel({
   onIncrease: (productId: string) => void;
   onDecrease: (productId: string) => void;
   onRemove: (productId: string) => void;
-  onCheckout: () => void;
+  onCheckout: (method:"cash"|"qris") => void;
   busy: boolean;
 }) {
   return (
     <Card className="cart-panel">
       <div className="cart-head">
-        <h2>Keranjang</h2>
+        <ShoppingBasket size={22}/><h2>Keranjang</h2>
         <span className="pill">{cartCount(lines)} item</span>
       </div>
 
       {lines.length === 0 ? (
         <div className="empty">
-          <p>Keranjang masih kosong.</p>
+          <ShoppingBasket size={36} strokeWidth={1.5}/><p>Keranjang masih kosong</p>
           <p className="muted">Pilih produk untuk mulai transaksi.</p>
         </div>
       ) : (
-        <ul className="cart-lines">
+        <ul className="cart-lines" inert={busy}>
           {lines.map((line) => (
             <li key={line.product.id}>
               <div className="cart-line-main">
@@ -58,8 +60,8 @@ export function CartPanel({
                     +
                   </button>
                 </div>
-                <button type="button" className="link-danger" onClick={() => onRemove(line.product.id)}>
-                  Hapus
+                <button type="button" aria-label={"Hapus "+line.product.name} className="link-danger" onClick={() => onRemove(line.product.id)}>
+                  <Trash2 size={17}/>
                 </button>
               </div>
             </li>
@@ -74,12 +76,17 @@ export function CartPanel({
         </strong>
       </div>
       <p className="fineprint">
-        Total akhir (pajak/service/diskon) dihitung backend saat pesanan dibuat.
+        Pajak dan biaya layanan tampil saat pembayaran.
       </p>
 
-      <Button className="btn-block btn-pay" onClick={onCheckout} disabled={lines.length === 0 || busy} busy={busy}>
-        {busy ? "Memproses..." : "Bayar tunai"}
+      <div className="checkout-actions">
+      <Button className="btn-block btn-pay" onClick={()=>onCheckout("cash")} disabled={lines.length === 0 || busy} busy={busy}>
+        <Banknote size={20}/>Tunai
       </Button>
+      <Button className="btn-block btn-pay" onClick={()=>onCheckout("qris")} disabled={!lines.length || busy}>
+        <QrCode size={20}/>QRIS
+      </Button>
+      </div>
     </Card>
   );
 }
@@ -94,7 +101,6 @@ export function CashierScreen({
   catalogError,
   busy,
   checkoutError,
-  notice,
   onAdd,
   onDecrease,
   onRemove,
@@ -102,8 +108,10 @@ export function CashierScreen({
   onRetryCatalog,
   onOpenHistory,
   onLogout,
+  monitor,
   onScanError,
 }: {
+  monitor: React.ReactNode;
   cashier: CashierMe;
   products: Product[];
   categories: Category[];
@@ -113,17 +121,18 @@ export function CashierScreen({
   catalogError: string | null;
   busy: boolean;
   checkoutError: string | null;
-  notice: string | null;
   onAdd: (product: Product) => void;
   onDecrease: (productId: string) => void;
   onRemove: (productId: string) => void;
-  onCheckout: () => void;
+  onCheckout: (method:"cash"|"qris") => void;
   onRetryCatalog: () => void;
   onOpenHistory: () => void;
   onLogout: () => void;
   onScanError: (message: string) => void;
 }) {
   const [categoryId, setCategoryId] = useState<string>("all");
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [list, setList] = useState(false);
   const [search, setSearch] = useState("");
   const productsRef = useRef(products);
   const onAddRef = useRef(onAdd);
@@ -158,6 +167,12 @@ export function CashierScreen({
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
+      if (event.key === "F2") {
+        event.preventDefault();
+        searchRef.current?.select();
+        return;
+      }
       const target = event.target as HTMLElement | null;
       if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
       const scanner = scannerRef.current!;
@@ -194,50 +209,43 @@ export function CashierScreen({
   return (
     <div className="cashier-layout">
       <header className="pos-header">
-        <div className="pos-brand">
-          <span className="brand-o small">O</span>
-          <div>
-            <strong>OMZETARA</strong>
-            <small>{cashier.tenant.name}</small>
-          </div>
+        <img className="pos-logo" src={logo} alt="OMZETARA"/>
+        <div className="pos-store">
+          <Store size={19}/>
+          <div><strong>{branch?.name ?? cashier.tenant.name}</strong><small>{cashier.tenant.name}</small></div>
         </div>
         <div className="pos-context">
-          <span>
-            Cabang: <strong>{branch?.name ?? "-"}</strong>
-          </span>
-          <span>
-            Kasir: <strong>{cashier.user?.email ?? cashier.role}</strong>
-          </span>
-          <span className={`status-pill ${connection === "online" ? "status-online" : "status-offline"}`}>
-            {connection === "online" ? "Online" : "Offline"}
-          </span>
+          <span className={connection === "online" ? "network connected" : "network"}>{connection === "online" ? "Online" : "Offline"}</span>
+          <span className="cashier-user"><UserRound size={17}/><span>{cashier.user?.email ?? cashier.role}</span></span>
         </div>
         <div className="pos-actions">
-          <Button variant="secondary" onClick={onOpenHistory}>
-            Riwayat
-          </Button>
-          <Button variant="ghost" onClick={onLogout}>
-            Keluar
-          </Button>
+          <Button disabled={busy} variant="secondary" onClick={onOpenHistory}><Clock3 size={17}/>Riwayat</Button>
+          <Button disabled={busy} variant="ghost" onClick={onLogout}><LogOut size={17}/>Keluar</Button>
         </div>
       </header>
 
       <div className="pos-workspace">
         <section className="pos-products">
-          <div className="pos-toolbar">
-            <label className="field search-field">
-              <span>Cari produk / scan</span>
-              <input
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Nama, SKU, atau barcode"
-                autoComplete="off"
-              />
-            </label>
-            <span className="scanner-hint">Scanner keyboard-wedge siap (Enter)</span>
+          <div className="catalog-heading">
+            <h1>Katalog produk</h1>
+            <span>{filtered.length} produk</span>
+            <div className="view-switch" role="group" aria-label="Tampilan produk">
+              <button aria-label="Kotak" title="Kotak" aria-pressed={!list} onClick={()=>setList(false)}><Grid2X2 size={18}/></button>
+              <button aria-label="Daftar" title="Daftar" aria-pressed={list} onClick={()=>setList(true)}><List size={19}/></button>
+            </div>
           </div>
-
+          <label className="search-field">
+            <Search size={20}/>
+            <input ref={searchRef} type="search" value={search} aria-label="Cari produk"
+              onChange={event=>setSearch(event.target.value)}
+              onKeyDown={event=>{
+                if(event.key==="Enter" && filtered.length===1 && !busy){
+                  event.preventDefault();onAdd(filtered[0]);setSearch("");
+                }
+              }}
+              placeholder="Cari nama produk, SKU, atau pindai barcode" autoComplete="off"/>
+            <kbd>F2</kbd>
+          </label>
           <div className="category-chips" role="tablist" aria-label="Kategori">
             <button
               type="button"
@@ -280,9 +288,11 @@ export function CashierScreen({
             </div>
           ) : null}
 
-          <div className="product-grid">
+          <div className={list ? "product-grid list-view" : "product-grid"}>
             {filtered.map((product) => {
               const inCart = cart.find((line) => line.product.id === product.id)?.quantity ?? 0;
+              const category = categories.find(c => c.id === product.category_id)?.name;
+              const ProductIcon = /minum|kopi|teh|drink/i.test(category ?? "") ? Coffee : /makan|snack/i.test(category ?? "") ? Utensils : Package;
               const unavailable = !product.is_available;
               const limit = product.track_stock ? product.stock_quantity : null;
               const soldOut = limit !== null && Number(limit) <= 0;
@@ -290,34 +300,24 @@ export function CashierScreen({
                 <button
                   key={product.id}
                   type="button"
-                  className={`product-card ${unavailable || soldOut ? "is-disabled" : ""}`}
-                  disabled={unavailable || soldOut}
+                  className={`product-card ${inCart ? "selected" : ""}`}
+                  disabled={busy || unavailable || soldOut || inCart >= Math.min(99, limit ?? 99)}
                   onClick={() => onAdd(product)}
                 >
-                  <span className="product-photo" aria-hidden="true">
-                    {unavailable ? "!" : soldOut ? "0" : (product.name.charAt(0) || "O").toUpperCase()}
-                  </span>
-                  <span className="product-name">{product.name}</span>
-                  <span className="product-price">
-                    <Rupiah value={product.price_idr} />
-                  </span>
-                  <span className="product-meta">
-                    {unavailable
-                      ? "Tersedia"
-                      : soldOut
-                        ? "Habis"
-                        : limit !== null
-                          ? `Stok ${Math.floor(Number(limit))}`
-                          : "Siap pakai"}
-                    {inCart > 0 ? ` • ${inCart} di keranjang` : ""}
-                  </span>
+                  <span className="product-photo"><ProductIcon size={21}/></span>
+                  <span className="product-category">{category || product.sku || "Umum"}</span>
+                  <strong className="product-name">{product.name}</strong>
+                  <span className="product-meta">{unavailable ? "Tidak tersedia" : soldOut ? "Habis" : limit !== null ? "Stok " + Math.floor(limit) : product.sku || ""}</span>
+                  <strong className="product-price"><Rupiah value={product.price_idr}/></strong>
+                  <span className="product-add">{inCart>0 && <span>{inCart}</span>}<Plus size={17}/></span>
                 </button>
               );
             })}
           </div>
         </section>
 
-        <aside className="pos-side">
+        <aside className="pos-side" aria-busy={busy}>
+          <nav aria-label="Layar pelanggan">{monitor}</nav>
           <CartPanel
             lines={cart}
             onIncrease={(productId) => {
@@ -334,7 +334,6 @@ export function CashierScreen({
             busy={busy}
           />
           {checkoutError ? <Alert tone="error">{checkoutError}</Alert> : null}
-          {notice ? <Alert tone="info">{notice}</Alert> : null}
         </aside>
       </div>
     </div>

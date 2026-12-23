@@ -177,9 +177,16 @@ export async function POST(request: Request) {
     return NextResponse.json(SUCCESS_BODY);
   }
 
+  const desktop = payment.metadata?.desktop_qris === true;
+  if (desktop && (payment.metadata?.environment !== "production" || config.environment !== "production" ||
+    payment.tenant_id !== process.env.BINDERPAY_MERCHANT_TENANT_ID?.trim())) {
+    await finish("ignored", "DESKTOP_SETTLEMENT_DISABLED");
+    return NextResponse.json(SUCCESS_BODY);
+  }
   const paymentAmount = Number(payment.amount_idr);
   if (event.status === "paid") {
-    if (!Number.isFinite(event.amountIdr) || event.amountIdr < paymentAmount) {
+    if (!Number.isFinite(event.amountIdr) || event.amountIdr < paymentAmount ||
+        (desktop && event.amountIdr !== Number(payment.metadata?.qris?.provider_amount_idr ?? paymentAmount))) {
       await finish("failed", "AMOUNT_MISMATCH");
       return NextResponse.json(
         { responseCode: "4095200", responseMessage: "Nominal tidak cocok." },

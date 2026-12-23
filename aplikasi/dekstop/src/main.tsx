@@ -1,10 +1,15 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./Activation";
+import { CustomerDisplay } from "./components/CustomerDisplay";
 import "./styles.css";
+import "./register.css";
+import "./display.css";
+const display = (window as Window & { __OMZ_DISPLAY__?: string })
+  .__OMZ_DISPLAY__;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    {display ? <CustomerDisplay channel={display} /> : <App />}
   </StrictMode>,
 );

@@ -1,3 +1,4 @@
+import logo from "../../../../public/brand/omzetara-wordmark.svg";
 import { useState } from "react";
 import type { Order } from "../types/api";
 import { canPayCash, changeAmount, validateCashPayment } from "../lib/pos/checkout";
@@ -8,8 +9,10 @@ export function CashPaymentPanel({
   busy,
   error,
   onPay,
+  monitor,
   onCancel,
 }: {
+  monitor: React.ReactNode;
   order: Order;
   busy: boolean;
   error: string | null;
@@ -25,17 +28,11 @@ export function CashPaymentPanel({
   return (
     <main className="payment-page">
       <Card className="payment-card">
-        <div className="brand-mark small" aria-hidden="true">
-          <span className="brand-o">O</span>
-          <span className="brand-word">
-            OMZETARA
-            <small>Konfirmasi pembayaran tunai</small>
-          </span>
-        </div>
+        <div className="qr-top"><img src={logo} width="146" alt="OMZETARA"/>{monitor}</div>
 
         <h1>Lunasi tunai</h1>
         <p className="muted">
-          Pesanan {order.order_number}. Total final dihitung backend; uang diterima diisi oleh kasir.
+          Pesanan {order.order_number}
         </p>
 
         {error ? <Alert tone="error">{error}</Alert> : null}
@@ -52,7 +49,7 @@ export function CashPaymentPanel({
           <input
             type="number"
             min={order.total_idr}
-            step="1000"
+            step="1"
             inputMode="numeric"
             autoFocus
             value={received}
@@ -71,7 +68,13 @@ export function CashPaymentPanel({
           </div>
         ) : null}
 
-        {validation ? <p className="field-error">{validation}</p> : null}
+        <div className="quick-cash">
+          {[order.total_idr, ...[10000,20000,50000,100000].filter(n=>n>order.total_idr)].map(value=>
+            <button type="button" key={value} disabled={busy} onClick={()=>setReceived(String(value))}>
+              {value===order.total_idr?"Uang pas":<Rupiah value={value}/>}
+            </button>)}
+        </div>
+        {received && validation ? <p className="field-error">{validation}</p> : null}
 
         <Button
           className="btn-block btn-pay"
@@ -88,11 +91,11 @@ export function CashPaymentPanel({
           )}
         </Button>
         <Button variant="ghost" className="btn-block" onClick={onCancel} disabled={busy}>
-          Batal
+          Simpan sebagai belum lunas
         </Button>
 
         <p className="fineprint">
-          Jangan klik dua kali. Jika pembayaran gagal, pesanan tetap ada dan dapat dilunasi ulang dengan kunci idempotency yang sama.
+          Pastikan uang tunai sudah diterima sebelum mengonfirmasi.
         </p>
       </Card>
     </main>

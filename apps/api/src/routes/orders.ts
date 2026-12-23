@@ -46,11 +46,12 @@ async function loadOrder(app: FastifyInstance, tenantId: string, orderId: string
   if (error) throw new AppError("DATABASE_ERROR", "Gagal memuat pesanan.", 503);
   if (!order) throw new AppError("NOT_FOUND", "Pesanan tidak ditemukan.", 404);
 
-  const [{ data: items }, { data: payments }] = await Promise.all([
-    app.supabase.from("order_items").select("*").eq("order_id", orderId).order("created_at"),
-    app.supabase.from("payments").select("*").eq("order_id", orderId).order("created_at"),
+  const [{ data: items, error: itemError }, { data: payments, error: paymentError }] = await Promise.all([
+    app.supabase.from("order_items").select("*").eq("tenant_id", tenantId).eq("order_id", orderId).order("id"),
+    app.supabase.from("payments").select("*").eq("tenant_id", tenantId).eq("order_id", orderId).order("created_at"),
   ]);
 
+  if (itemError || paymentError) throw new AppError("DATABASE_ERROR", "Detail transaksi gagal dimuat. Periksa riwayat.", 503);
   return { order, items: items ?? [], payments: payments ?? [] };
 }
 
@@ -134,13 +135,19 @@ export async function orderRoutes(app: FastifyInstance) {
         return sendData(reply, request, { ...existing, replayed: true });
       }
 
+      if (existing.payments.some(p => p.payment_method === "qris" &&
+        !["cancelled","expired","failed"].includes(p.status))) {
+        throw new AppError("QRIS_ACTIVE", "QRIS masih aktif. Periksa pembayaran sebelum menerima uang tunai.", 409);
+      }
+      if (!Number.isSafeInteger(body.cash_received_idr) || body.cash_received_idr! < Number(existing.order.total_idr)) {
+        throw new AppError("VALIDATION_ERROR", "Uang diterima kurang dari total pesanan.", 422);
+      }
       const paymentId = await invokeRpc<string>(app.supabase, "settle_order_payment", {
         p_tenant_id: context.tenant.id,
         p_order_id: orderId,
         p_payment_id: null,
         p_provider: "cash",
-        p_provider_reference:
-          body.cash_received_idr != null ? `cash-${body.cash_received_idr}` : null,
+        p_provider_reference: `cash-${orderId}`,
         p_payment_method: "cash",
         p_idempotency_key: body.idempotency_key,
         p_actor_user_id: principal.userId,

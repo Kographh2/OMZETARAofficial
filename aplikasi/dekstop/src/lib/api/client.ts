@@ -1,3 +1,5 @@
+import { invoke } from "@tauri-apps/api/core";
+
 export let installation: { token: string; tenant_id: string; branch_id: string } | undefined;
 export function setInstallation(value: typeof installation) {
   installation = value;
@@ -51,21 +53,30 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     if (options.branchId && !installation) headers["X-Branch-Id"] = options.branchId;
     if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
 
-    const response = await fetch(`${BASE_URL}${path}`, {
-      method: options.method ?? "GET",
-      headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      signal: controller.signal,
-    });
-
-    const text = await response.text();
+    const method = options.method ?? "GET";
+    const body = options.body === undefined ? undefined : JSON.stringify(options.body);
+    let response: {status:number; ok:boolean};
+    let text: string;
+    if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+      const [status, raw] = await invoke<[number, string]>("api_request", {
+        path, method, headers, body: body ?? "",
+      });
+      response = {status, ok: status >= 200 && status < 300};
+      text = raw;
+    } else {
+      const web = await fetch(`${BASE_URL}${path}`, {
+        method, headers, body, signal: controller.signal, redirect: "error",
+      });
+      response = web;
+      text = await web.text();
+    }
     let payload: unknown;
     try {
       payload = text ? JSON.parse(text) : null;
     } catch {
       throw new ApiError(
         "API_NOT_JSON",
-        `Respons API bukan JSON (HTTP ${response.status}). Pastikan https://api.omzetara.biz.id menjalankan backend OMZETARA, bukan halaman HTML/404.`,
+        `Respons API bukan JSON (HTTP ${response.status}). Periksa alamat API ${BASE_URL}.`,
         response.status,
       );
     }
@@ -95,6 +106,12 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     return ((payload as { data?: unknown } | null)?.data ?? payload) as T;
   } catch (error) {
     if (error instanceof ApiError) throw error;
+    if (typeof error === "string" && /^WINHTTP_\d+$/.test(error)) {
+      const hint = error === "WINHTTP_12002" ? "Waktu tunggu habis." :
+        error === "WINHTTP_12175" ? "Sertifikat HTTPS tidak dapat diverifikasi." :
+        "Periksa jaringan dan alamat server.";
+      throw new ApiError(error, `Koneksi ke ${BASE_URL} gagal. ${hint} (${error})`, 0);
+    }
     if (error instanceof DOMException && error.name === "AbortError") {
       throw new ApiError("TIMEOUT", "Permintaan API time out. Transaksi tidak dikonfirmasi.", 0);
     }

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   BarChart3,
+  BookOpen,
   Boxes,
   Building2,
   ChevronRight,
@@ -65,7 +66,10 @@ const NAV: NavGroup[] = [
   },
   {
     label: "Pengaturan",
-    items: [{ href: "/settings", label: "Pengaturan toko", icon: Settings, adminOnly: true }],
+    items: [
+      { href: "/settings", label: "Pengaturan toko", icon: Settings, adminOnly: true },
+      { href: "/panduan", label: "Panduan", icon: BookOpen },
+    ],
   },
 ];
 
@@ -100,7 +104,11 @@ export function AppShell({
 
   const groups = NAV.map((group) => ({
     ...group,
-    items: group.items.filter((item) => !item.adminOnly || tenant.isAdmin),
+    items: group.items.filter((item) => !item.adminOnly || tenant.isAdmin).map(item =>
+      item.href === "/panduan"
+        ? { ...item, href: tenant.isAdmin ? "/panduan/admin-toko" : "/panduan/kasir" }
+        : item
+    ),
   })).filter((group) => group.items.length > 0);
 
   return (

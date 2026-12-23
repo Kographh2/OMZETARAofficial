@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { SignJWT } from "jose";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import * as binderpay from "../src/lib/binderpay";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildApp } from "../src/app";
 import { parseEnv } from "../src/config/env";
 import { mapRpcError } from "../src/lib/rpc";
@@ -90,6 +91,78 @@ describe("OMZETARA API foundation", () => {
 
   afterEach(async () => {
     await Promise.all(apps.splice(0).map((app) => app.close()));
+  });
+
+  it("binds display pairing to a cashier device and never accepts client QR payloads", async () => {
+    const db=new FakeSupabase({
+      tenants:[{id:"t1",status:"active"}],
+      branches:[{id:"b1",tenant_id:"t1",is_active:true}],
+      tenant_memberships:[{tenant_id:"t1",user_id:"u1",role:"cashier",is_active:true}],
+      staff_profiles:[{tenant_id:"t1",user_id:"u1",branch_id:"b1",is_active:true}],
+      pos_live_tokens:[activeDevice],
+    });
+    const rpc=vi.spyOn(db,"rpc").mockResolvedValue({data:{state:"waiting"},error:null} as any);
+    const app=await makeApp(db);
+    const headers={authorization:"Bearer "+await tokenFor("u1"),"x-tenant-id":"t1","x-device-token":"pos_test"};
+    const post=(payload:object,h=headers)=>app.inject({method:"POST",url:"/v1/monitors",headers:h,payload});
+    expect((await post({action:"start"},{...headers,"x-device-token":"pos_bad"})).statusCode).toBe(403);
+    expect((await post({action:"start",content:"untrusted"})).statusCode).toBeGreaterThanOrEqual(400);
+    expect(rpc).not.toHaveBeenCalled();
+    const result=await post({action:"start"});
+    expect(result.statusCode).toBe(200);
+    const {challenge,code}=result.json().data;
+    expect(code).toMatch(/^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{6}$/);
+    expect(challenge).toMatch(/^[a-f0-9]{64}$/);
+    expect(rpc).toHaveBeenCalledWith("qris_monitor_control",expect.objectContaining({
+      p_actor:"u1",p_branch:"b1",p_tenant:"t1",p_device:digest("pos_test"),
+      p_challenge:digest(challenge),p_code:digest(challenge+":"+code)
+    }));
+  });
+
+  it("only issues QRIS for the assigned branch and reuses an active reference", async () => {
+    const orderId="56df417f-8970-4438-a155-ce96c2539f64";
+    const other="56df417f-8970-4438-a155-ce96c2539f65";
+    const db=new FakeSupabase({
+      tenants:[{id:"t1",status:"active"}],
+      branches:[{id:"b1",tenant_id:"t1",is_active:true}],
+      tenant_memberships:[{tenant_id:"t1",user_id:"u1",role:"cashier",is_active:true}],
+      staff_profiles:[{tenant_id:"t1",user_id:"u1",branch_id:"b1",is_active:true}],
+      pos_live_tokens:[activeDevice],
+      orders:[{id:orderId,tenant_id:"t1",branch_id:"b1",total_idr:12000,status:"pending"},
+              {id:other,tenant_id:"t1",branch_id:"b2",total_idr:20000,status:"pending"}],
+    });
+    const app=await makeApp(db);
+    const headers={authorization:"Bearer "+await tokenFor("u1"),"x-tenant-id":"t1","x-device-token":"pos_test"};
+    const post=(payload:object)=>app.inject({method:"POST",url:"/v1/payments/qris",headers,payload});
+    vi.spyOn(binderpay,"getBinderPayConfig").mockReturnValue({
+      environment:"sandbox",baseUrl:"https://api-sandbox.binderpay.id",partnerId:"demo",channelId:"QRIS",
+      privateKey:"test",publicKey:"test"
+    });
+    const generate=vi.spyOn(binderpay,"createBinderPayQris").mockImplementation(async input=>({
+      provider:"binderpay",providerReference:input.providerReference,status:"awaiting_customer",
+      qrContent:"SANDBOX-ONLY",qrUrl:null,expiresAt:new Date(Date.now()+60000),
+      providerAmountIdr:input.amountIdr,feeAmountIdr:0,contractId:null
+    }));
+    try {
+      vi.stubEnv("BINDERPAY_MERCHANT_TENANT_ID","other");
+      expect((await post({order_id:orderId})).statusCode).toBe(503);
+      vi.stubEnv("BINDERPAY_MERCHANT_TENANT_ID","t1");
+      expect((await post({order_id:other})).statusCode).toBe(404);
+      expect((await post({order_id:orderId,amount:1})).statusCode).toBe(422);
+      const first=await post({order_id:orderId});
+      expect(first.statusCode).toBe(201);
+      expect(first.json().data).toMatchObject({orderId,amountIdr:12000,environment:"sandbox"});
+      expect((await post({order_id:orderId})).json().data).toEqual(first.json().data);
+      expect(generate).toHaveBeenCalledTimes(1);
+      const cash=await app.inject({method:"POST",url:"/v1/orders/"+orderId+"/pay-cash",headers,
+        payload:{idempotency_key:"pay-12345",cash_received_idr:12000}});
+      expect(cash.statusCode).toBe(409);
+      const wrong=await app.inject({method:"POST",url:"/v1/webhooks/payments/binderpay",payload:{}});
+      expect(wrong.statusCode).toBe(404);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.restoreAllMocks();
+    }
   });
 
   it("health endpoints respond without authentication", async () => {
@@ -460,7 +533,7 @@ describe("OMZETARA API foundation", () => {
 
     const invalid = await app.inject({
       method: "POST",
-      url: "/v1/webhooks/payments/binderpay",
+      url: "/v1/webhooks/payments/test-provider",
       headers: { ...headers, "x-signature": "deadbeef" },
       payload: raw,
     });
@@ -468,7 +541,7 @@ describe("OMZETARA API foundation", () => {
 
     const first = await app.inject({
       method: "POST",
-      url: "/v1/webhooks/payments/binderpay",
+      url: "/v1/webhooks/payments/test-provider",
       headers,
       payload: raw,
     });
@@ -477,7 +550,7 @@ describe("OMZETARA API foundation", () => {
 
     const duplicate = await app.inject({
       method: "POST",
-      url: "/v1/webhooks/payments/binderpay",
+      url: "/v1/webhooks/payments/test-provider",
       headers,
       payload: raw,
     });
@@ -584,13 +657,19 @@ describe("OMZETARA API foundation", () => {
         },
       ],
       order_items: [
-        { id: "oi1", order_id: "o1", product_id: "p1", quantity: 1, unit_price_idr: 25000, total_idr: 25000 },
+        { id: "oi1", tenant_id:"t1", order_id: "o1", product_id: "p1", quantity: 1, unit_price_idr: 25000, total_idr: 25000 },
       ],
       payments: [],
     });
     const app = await makeApp(fake);
     const token = await tokenFor("u1");
 
+    const short = await app.inject({
+      method:"POST", url:"/v1/orders/o1/pay-cash",
+      headers: {authorization: "Bearer "+token,"x-tenant-id":"t1","x-device-token":"pos_test"},
+      payload:{idempotency_key:"pay-cash-1",cash_received_idr:100}
+    });
+    expect(short.statusCode).toBe(422);
     const response = await app.inject({
       method: "POST",
       url: "/v1/orders/o1/pay-cash",
@@ -600,6 +679,7 @@ describe("OMZETARA API foundation", () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json().data.order.paid_at).toBeTruthy();
+    expect(response.json().data.items[0].id).toBe("oi1");
     expect(response.json().data.payments[0].status).toBe("paid");
     expect(response.json().data.payments[0].payment_method).toBe("cash");
   });

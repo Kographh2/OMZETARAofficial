@@ -47,7 +47,10 @@ export async function deviceRoutes(app: FastifyInstance) {
       .update({ pin_hash: null, token_hash: hash(token), connected_at: new Date().toISOString() })
       .eq("pin_hash", hash(input.pin)).eq("platform", input.platform)
       .is("revoked_at", null).is("connected_at", null).select("id").maybeSingle();
-    if (error || !data) throw new AppError("INVALID_PIN", "Kode salah, kedaluwarsa atau sudah digunakan.", 403);
+    if (error && error.code !== "P0001") {
+      throw new AppError("DATABASE_ERROR", "Database aktivasi tidak tersedia. Hubungi Admin OMZETARA.", 503);
+    }
+    if (!data) throw new AppError("INVALID_PIN", "Kode salah, kedaluwarsa atau sudah digunakan.", 403);
     reply.header("Cache-Control", "no-store");
     return sendData(reply, request, { token });
   });

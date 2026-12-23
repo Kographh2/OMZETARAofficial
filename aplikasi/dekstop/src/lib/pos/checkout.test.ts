@@ -17,6 +17,7 @@ describe("checkout builders", () => {
       customerName: "Budi",
     });
 
+    expect(Object.values(order)).not.toContain(null);
     expect(order.source).toBe("pos");
     expect(order.order_type).toBe("takeaway");
     expect(order.payment_method).toBe("unpaid");

@@ -35,6 +35,9 @@ function redact(value: unknown): unknown {
 export async function webhookRoutes(app: FastifyInstance) {
   app.post("/v1/webhooks/payments/:provider", async (request, reply) => {
     const provider = String((request.params as { provider: string }).provider).toLowerCase();
+    if(provider==="binderpay"){
+      return sendError(reply, request, "WRONG_WEBHOOK", "Gunakan endpoint notifikasi resmi BinderPay.", 404);
+    }
     const secret = request.server.env.WEBHOOK_SIGNATURE_SECRET;
     if (!secret) {
       return sendError(

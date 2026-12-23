@@ -28,7 +28,11 @@ const envSchema = z.object({
 export type ApiEnv = z.infer<typeof envSchema>;
 
 export function parseEnv(env: NodeJS.ProcessEnv = process.env): ApiEnv {
-  return envSchema.parse(env);
+  return envSchema.parse({
+    ...env,
+    SUPABASE_URL: env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL,
+    SUPABASE_ANON_KEY: env.SUPABASE_ANON_KEY || env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  });
 }
 
 export function isSupabaseConfigured(env: ApiEnv): boolean {

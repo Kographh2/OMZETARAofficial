@@ -1,4 +1,5 @@
-import { apiRequest } from "./client";
+import type { QrisTicket } from "../pos/qris";
+import { ApiError, apiRequest } from "./client";
 import type {
   AuthSession,
   CashierMe,
@@ -9,12 +10,26 @@ import type {
   SessionInfo,
 } from "../../types/api";
 
-type RequestOptions = {
-  token?: string;
-  tenantId?: string;
-  branchId?: string;
-  idempotencyKey?: string;
-};
+type OrderResponse = { order: Order; items: NonNullable<Order["items"]>; payments: NonNullable<Order["payments"]>; replayed?: boolean };
+
+function readOrder(data: OrderResponse, expectedId?: string): Order {
+  const order = data?.order;
+  if (!order?.id || (expectedId && order.id !== expectedId) ||
+      !Number.isSafeInteger(order.total_idr) || order.total_idr < 0) {
+    throw new ApiError("INVALID_ORDER", "Pesanan belum terkonfirmasi. Periksa riwayat transaksi.", 502);
+  }
+  return {
+    ...order,
+    service_idr: Number(order.service_charge_idr ?? order.service_idr ?? 0),
+    items: (data.items ?? []).map(item => ({
+      ...item,
+      product_name: String(item.product_name_snapshot ?? item.product_name ?? item.product_id),
+      total_idr: Number(item.line_total_idr ?? item.total_idr),
+    })),
+    payments: data.payments ?? [],
+    replayed: data.replayed,
+  };
+}
 
 export const api = {
   login: (email: string, password: string) =>
@@ -48,12 +63,20 @@ export const api = {
     tenantId: string,
     idempotencyKey: string,
   ) =>
-    apiRequest<Order>("/v1/orders", {
+    apiRequest<OrderResponse>("/v1/orders", {
       method: "POST",
       body: input,
       token,
       tenantId,
       idempotencyKey,
+    }).then(data => readOrder(data)),
+
+  qrisAvailability: (token:string,tenantId:string) =>
+    apiRequest<{environment:"sandbox"|"production"}>("/v1/payments/qris/availability",{token,tenantId}),
+
+  qris: (orderId:string,token:string,tenantId:string) =>
+    apiRequest<QrisTicket>("/v1/payments/qris",{
+      method:"POST",body:{order_id:orderId},token,tenantId,idempotencyKey:"qris-"+orderId,
     }),
 
   payCash: (
@@ -62,7 +85,7 @@ export const api = {
     token: string,
     tenantId: string,
   ) =>
-    apiRequest<Order>(`/v1/orders/${encodeURIComponent(orderId)}/pay-cash`, {
+    apiRequest<OrderResponse>(`/v1/orders/${encodeURIComponent(orderId)}/pay-cash`, {
       method: "POST",
       body: {
         idempotency_key: input.idempotencyKey,
@@ -73,11 +96,15 @@ export const api = {
       token,
       tenantId,
       idempotencyKey: input.idempotencyKey,
+    }).then(data => {
+      const order = readOrder(data, orderId);
+      if (!order.paid_at) throw new ApiError("PAYMENT_PENDING","Pembayaran belum terkonfirmasi. Periksa riwayat.",409);
+      return order;
     }),
 
   orders: (token: string, tenantId: string, limit = 50) =>
     apiRequest<{ orders: Order[] }>(`/v1/orders?limit=${limit}`, { token, tenantId }),
 
   order: (orderId: string, token: string, tenantId: string) =>
-    apiRequest<Order>(`/v1/orders/${encodeURIComponent(orderId)}`, { token, tenantId }),
+    apiRequest<OrderResponse>(`/v1/orders/${encodeURIComponent(orderId)}`, { token, tenantId }).then(data => readOrder(data, orderId)),
 };

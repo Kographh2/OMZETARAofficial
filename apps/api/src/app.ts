@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import { ZodError } from "zod";
+import { createAuthClient } from "./lib/supabase/auth-client";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
@@ -48,7 +50,9 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
   });
 
   app.decorate("supabase", options.supabase);
-  app.decorate("authClient", options.authClient ?? null);
+  app.decorate("authClient", options.authClient ?? (
+    options.env.SUPABASE_URL && options.env.SUPABASE_ANON_KEY ? createAuthClient(options.env) : null
+  ));
   app.decorate("env", options.env);
 
   app.addContentTypeParser("application/json", { parseAs: "buffer" }, (request, body, done) => {
@@ -63,8 +67,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
 
   await app.register(helmet);
   await app.register(cors, {
-    origin: options.env.API_CORS_ORIGINS
-      .split(",")
+    origin: ["http://tauri.localhost", "https://tauri.localhost", ...options.env.API_CORS_ORIGINS.split(",")]
       .map((value: string) => value.trim())
       .filter(Boolean),
     credentials: false,
@@ -162,6 +165,9 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
   app.setErrorHandler((error, request, reply) => {
     if ((error as { statusCode?: number }).statusCode === 429) {
       return sendError(reply, request, "RATE_LIMITED", "Terlalu banyak permintaan.", 429);
+    }
+    if (error instanceof ZodError) {
+      return sendError(reply, request, "VALIDATION_ERROR", "Format data tidak valid.", 422);
     }
     if (isAppError(error)) {
       request.log.warn({ code: error.code, requestId: request.id }, "request_rejected");

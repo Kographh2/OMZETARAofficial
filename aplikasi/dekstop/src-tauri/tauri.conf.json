@@ -14,6 +14,8 @@
       {
         "label": "main",
         "title": "OMZETARA Kasir",
+        "fullscreen": true,
+        "decorations": false,
         "width": 1360,
         "height": 840,
         "minWidth": 1024,

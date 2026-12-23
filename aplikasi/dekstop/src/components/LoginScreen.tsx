@@ -1,3 +1,4 @@
+import logo from "../../../../public/brand/omzetara-wordmark.svg";
 import { useState } from "react";
 import { Button, Alert } from "./ui";
 
@@ -18,16 +19,10 @@ export function LoginScreen({
   return (
     <main className="auth-page">
       <div className="auth-card">
-        <div className="brand-mark" aria-hidden="true">
-          <span className="brand-o">O</span>
-          <span className="brand-word">
-            OMZETARA
-            <small>Urusan jualan, beres.</small>
-          </span>
-        </div>
-        <h1>Kasir</h1>
+        <img className="page-logo" src={logo} width="156" alt="OMZETARA"/>
+        <h1>Masuk ke kasir</h1>
         <p className="muted">
-          Masuk dengan akun kasir OMZETARA. Aplikasi ini hanya untuk kasir.
+          Gunakan akun kasir yang terdaftar di cabang ini.
         </p>
 
         {notice ? <Alert tone="info">{notice}</Alert> : null}
@@ -68,7 +63,7 @@ export function LoginScreen({
         </form>
 
         <p className="fineprint">
-          Kata sandi tidak disimpan di browser. Token disimpan di secure storage OS.
+          Lupa kata sandi? Hubungi admin cabang.
         </p>
       </div>
     </main>

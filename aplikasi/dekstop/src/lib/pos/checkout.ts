@@ -19,18 +19,14 @@ export function buildOrderInput(params: {
   return {
     source: "pos",
     order_type: params.orderType ?? "takeaway",
-    customer_name: params.customerName ?? null,
-    customer_contact: null,
-    notes: params.notes ?? null,
+    ...(params.customerName?.trim() ? { customer_name: params.customerName.trim() } : {}),
+    ...(params.notes?.trim() ? { notes: params.notes.trim() } : {}),
     items: params.items.map((item) => ({
       productId: item.productId,
       quantity: item.quantity,
       optionValueIds: [],
     })),
-    discount: null,
     payment_method: "unpaid",
-    payment_provider: null,
-    payment_reference: null,
     idempotency_key: params.idempotencyKey,
   };
 }
@@ -46,7 +42,7 @@ export function buildCashPaymentInput(params: {
 }
 
 export function canPayCash(totalIdr: number, cashReceivedIdr: number): boolean {
-  return Number.isFinite(totalIdr) && Number.isFinite(cashReceivedIdr) && cashReceivedIdr >= totalIdr;
+  return Number.isSafeInteger(totalIdr) && totalIdr > 0 && Number.isSafeInteger(cashReceivedIdr) && cashReceivedIdr >= totalIdr;
 }
 
 export function changeAmount(totalIdr: number, cashReceivedIdr: number): number {
@@ -54,8 +50,8 @@ export function changeAmount(totalIdr: number, cashReceivedIdr: number): number 
 }
 
 export function validateCashPayment(totalIdr: number, cashReceivedIdr: number): string | null {
-  if (!Number.isFinite(totalIdr) || totalIdr <= 0) return "Total pesanan tidak valid.";
-  if (!Number.isFinite(cashReceivedIdr)) return "Masukkan jumlah uang diterima.";
+  if (!Number.isSafeInteger(totalIdr) || totalIdr <= 0) return "Total pesanan tidak valid.";
+  if (!Number.isSafeInteger(cashReceivedIdr)) return "Masukkan jumlah uang diterima.";
   if (cashReceivedIdr < totalIdr) return "Uang diterima kurang dari total pesanan.";
   return null;
 }

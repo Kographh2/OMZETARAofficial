@@ -2,67 +2,271 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { auth } from "../lib/auth/middleware";
 import { AppError } from "../lib/errors";
+import {
+  createBinderPayQris,
+  createBinderPayReference,
+  getBinderPayConfig,
+} from "../lib/binderpay";
 import { sendData } from "../lib/respond";
 
-const qrisSchema = z.object({
-  order_id: z.string().uuid(),
-  provider: z.enum(["binderpay"]).default("binderpay"),
-});
+const qrisSchema = z
+  .object({
+    order_id: z.string().uuid(),
+  })
+  .strict();
 
 export async function paymentRoutes(app: FastifyInstance) {
-  app.get("/v1/payments/:id/status", { preHandler: auth({ tenant: true, permission: "payments:read" }) }, async (request) => {
-    const paymentId = String((request.params as { id: string }).id);
-    const { data: payment, error } = await app.supabase
-      .from("payments")
-      .select("*")
-      .eq("id", paymentId)
-      .eq("tenant_id", request.tenantContext!.tenant.id)
-      .maybeSingle();
-    if (error) throw new AppError("DATABASE_ERROR", "Gagal memuat pembayaran.", 503);
-    if (!payment) throw new AppError("NOT_FOUND", "Pembayaran tidak ditemukan.", 404);
-    return { payment };
+  app.get(
+    "/v1/payments/:id/status",
+    { preHandler: auth({ tenant: true, permission: "payments:read" }) },
+    async (request) => {
+      const paymentId = String((request.params as { id: string }).id);
+      const { data: payment, error } = await app.supabase
+        .from("payments")
+        .select("*")
+        .eq("id", paymentId)
+        .eq("tenant_id", request.tenantContext!.tenant.id)
+        .maybeSingle();
+      if (error)
+        throw new AppError("DATABASE_ERROR", "Gagal memuat pembayaran.", 503);
+      if (!payment)
+        throw new AppError("NOT_FOUND", "Pembayaran tidak ditemukan.", 404);
+      const context = request.tenantContext!;
+      if (context.role === "cashier") {
+        const { data: order } = await app.supabase
+          .from("orders")
+          .select("id")
+          .eq("tenant_id", context.tenant.id)
+          .eq("branch_id", context.branch?.id)
+          .eq("id", payment.order_id)
+          .maybeSingle();
+        if (!order)
+          throw new AppError("NOT_FOUND", "Pembayaran tidak ditemukan.", 404);
+      }
+      return { payment };
+    },
+  );
+
+  const authorize = auth({
+    tenant: true,
+    permission: "payments:write",
+    write: true,
+    branch: true,
   });
+  function merchant(tenantId: string) {
+    const config = getBinderPayConfig();
+    if (
+      !config ||
+      process.env.BINDERPAY_MERCHANT_TENANT_ID?.trim() !== tenantId ||
+      config.baseUrl !==
+        (config.environment === "sandbox"
+          ? "https://api-sandbox.binderpay.id"
+          : "https://api.binderpay.id")
+    ) {
+      throw new AppError(
+        "QRIS_DISABLED",
+        "QRIS belum diaktifkan untuk merchant toko ini.",
+        503,
+      );
+    }
+    return config;
+  }
+
+  app.get(
+    "/v1/payments/qris/availability",
+    { preHandler: authorize },
+    async (request) => {
+      if (request.principal?.kind !== "user")
+        throw new AppError("FORBIDDEN", "Akun kasir diperlukan.", 403);
+      const config = merchant(String(request.tenantContext!.tenant.id));
+      return { environment: config.environment };
+    },
+  );
 
   app.post(
     "/v1/payments/qris",
-    { preHandler: auth({ tenant: true, permission: "payments:write", write: true, branch: true }) },
-    async (_request, reply) => {
-      const configured = Boolean(
-        process.env.BINDERPAY_PARTNER_ID &&
-          process.env.BINDERPAY_PRIVATE_KEY &&
-          process.env.BINDERPAY_PUBLIC_KEY,
+    {
+      preHandler: authorize,
+      config: { rateLimit: { max: 30, timeWindow: 60000 } },
+    },
+    async (request, reply) => {
+      if (request.principal?.kind !== "user")
+        throw new AppError("FORBIDDEN", "Akun kasir diperlukan.", 403);
+      const { order_id: orderId } = qrisSchema.parse(request.body);
+      const context = request.tenantContext!;
+      const tenantId = String(context.tenant.id);
+      const { data: order, error } = await app.supabase
+        .from("orders")
+        .select("id,total_idr,paid_at,status")
+        .eq("id", orderId)
+        .eq("tenant_id", tenantId)
+        .eq("branch_id", context.branch!.id)
+        .maybeSingle();
+      if (error)
+        throw new AppError("DATABASE_ERROR", "Gagal membaca pesanan.", 503);
+      if (!order)
+        throw new AppError("NOT_FOUND", "Pesanan tidak ditemukan.", 404);
+      if (
+        order.paid_at ||
+        ["completed", "cancelled", "refunded"].includes(order.status)
+      )
+        throw new AppError(
+          "CONFLICT",
+          "Periksa status pesanan di riwayat.",
+          409,
+        );
+      const amountIdr = Number(order.total_idr);
+      if (!Number.isSafeInteger(amountIdr) || amountIdr < 100)
+        throw new AppError("INVALID_AMOUNT", "Minimum QRIS Rp100.", 422);
+      const config = merchant(tenantId);
+      const environment = config.environment;
+      const { data: rows, error: readError } = await app.supabase
+        .from("payments")
+        .select(
+          "id,provider,provider_reference,amount_idr,payment_method,status,metadata",
+        )
+        .eq("tenant_id", tenantId)
+        .eq("order_id", orderId);
+      if (readError)
+        throw new AppError(
+          "DATABASE_ERROR",
+          "Gagal memeriksa pembayaran.",
+          503,
+        );
+      const previous = rows ?? [];
+      const active = previous.find(
+        (p) => !["expired", "failed", "cancelled"].includes(p.status),
       );
-      if (!configured) {
-        return reply.code(503).send({
-          success: false,
-          error: {
-            code: "PAYMENT_PROVIDER_NOT_CONFIGURED",
-            message: "Provider QRIS belum dikonfigurasi. API tidak menganggap pembayaran berhasil.",
-          },
-          meta: { request_id: _request.id, timestamp: new Date().toISOString() },
+      reply.header("Cache-Control", "no-store");
+      if (active) {
+        const qr = active.metadata?.qris;
+        if (
+          active.provider !== "binderpay" ||
+          active.payment_method !== "qris" ||
+          active.status !== "awaiting_customer" ||
+          active.metadata?.environment !== environment ||
+          Number(active.amount_idr) !== amountIdr ||
+          !qr?.content ||
+          !(Date.parse(qr.expires_at) > Date.now())
+        ) {
+          throw new AppError(
+            "PAYMENT_PENDING",
+            "Pembayaran sedang diperiksa. Buka Riwayat sebelum mencoba lagi.",
+            409,
+          );
+        }
+        return sendData(reply, request, {
+          paymentId: active.id,
+          orderId,
+          environment,
+          amountIdr: qr.provider_amount_idr,
+          content: qr.content,
+          expiresAt: qr.expires_at,
         });
       }
 
-      const body = qrisSchema.parse(_request.body);
-      const { data: order } = await app.supabase
-        .from("orders")
-        .select("id,total_idr,status")
-        .eq("id", body.order_id)
-        .eq("tenant_id", _request.tenantContext!.tenant.id)
-        .maybeSingle();
-      if (!order) throw new AppError("NOT_FOUND", "Pesanan tidak ditemukan.", 404);
-      if (order.status === "completed" || order.status === "cancelled") {
-        throw new AppError("CONFLICT", "Status pesanan tidak memungkinkan pembayaran QRIS.", 409);
+      // Reserve before contacting the provider. The unique active-payment index
+      // and attempt key prevent two terminals from issuing different codes.
+      const idempotencyKey =
+        "order:" + orderId + ":desktop-qris:" + previous.length;
+      const providerReference = await createBinderPayReference(orderId);
+      const meta = { source: "desktop", desktop_qris: true, environment };
+      const { data: reserved, error: insertError } = await app.supabase
+        .from("payments")
+        .insert({
+          tenant_id: tenantId,
+          order_id: orderId,
+          provider: "binderpay",
+          payment_method: "qris",
+          provider_reference: providerReference,
+          amount_idr: amountIdr,
+          status: "created",
+          idempotency_key: idempotencyKey,
+          metadata: meta,
+        })
+        .select("id")
+        .single();
+      if (insertError?.code === "23505")
+        throw new AppError(
+          "PAYMENT_PENDING",
+          "Permintaan sedang diproses. Periksa kembali.",
+          409,
+        );
+      if (!reserved || insertError)
+        throw new AppError(
+          "DATABASE_ERROR",
+          "Gagal menyiapkan pembayaran.",
+          503,
+        );
+      const paymentId = reserved.id;
+      try {
+        const intent = await createBinderPayQris(
+          {
+            tenantId,
+            orderId,
+            amountIdr,
+            method: "qris",
+            providerReference,
+            idempotencyKey,
+          },
+          config,
+        );
+        if (
+          intent.providerReference !== providerReference ||
+          !Number.isSafeInteger(intent.providerAmountIdr) ||
+          intent.providerAmountIdr < amountIdr ||
+          intent.expiresAt.getTime() <= Date.now()
+        )
+          throw new Error("Invalid QRIS");
+        const expiresAt = intent.expiresAt.toISOString();
+        const qris = {
+          content: intent.qrContent,
+          expires_at: expiresAt,
+          provider_amount_idr: intent.providerAmountIdr,
+          fee_amount_idr: intent.feeAmountIdr,
+          contract_id: intent.contractId,
+        };
+        const { data: updated, error: writeError } = await app.supabase
+          .from("payments")
+          .update({
+            status: "awaiting_customer",
+            metadata: { ...meta, qris },
+            updated_at: new Date().toISOString(),
+          })
+          .eq("tenant_id", tenantId)
+          .eq("id", paymentId)
+          .eq("status", "created")
+          .eq("provider_reference", providerReference)
+          .select("id")
+          .maybeSingle();
+        if (writeError || !updated) throw new Error("Payment changed");
+        return sendData(
+          reply,
+          request,
+          {
+            paymentId,
+            orderId,
+            environment,
+            amountIdr: intent.providerAmountIdr,
+            content: intent.qrContent,
+            expiresAt,
+          },
+          201,
+        );
+      } catch {
+        // An ambiguous timeout must not free the order for a second collection.
+        await app.supabase
+          .from("payments")
+          .update({ status: "under_review" })
+          .eq("tenant_id", tenantId)
+          .eq("id", paymentId)
+          .eq("status", "created");
+        throw new AppError(
+          "QRIS_REVIEW",
+          "QRIS belum terkonfirmasi. Minta admin memeriksa pembayaran.",
+          502,
+        );
       }
-
-      return reply.code(501).send({
-        success: false,
-        error: {
-          code: "PAYMENT_ADAPTER_NOT_IMPLEMENTED",
-          message: "Adapter QRIS provider belum diimplementasikan di API ini.",
-        },
-        meta: { request_id: _request.id, timestamp: new Date().toISOString() },
-      });
     },
   );
 }

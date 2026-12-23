@@ -13,7 +13,7 @@ export default async function Page() {
     <>
       <PageHeader
         title="Desktop & tablet"
-        description="Hubungi super admin untuk meminta QR aktivasi per perangkat."
+        description="Hubungi Admin OMZETARA untuk meminta QR aktivasi per perangkat."
         actions={
           phone ? (
             <a

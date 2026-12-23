@@ -5,10 +5,28 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("order contract", () => {
+  it("reads the nested order and receipt columns", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({success:true,data:{
+      order:{id:"o1",total_idr:100,service_charge_idr:0},
+      items:[{product_name_snapshot:"Tea",line_total_idr:100}],payments:[]
+    }}))));
+    const order = await api.order("o1","token","t1");
+    expect(order.total_idr).toBe(100);
+    expect(order.items?.[0]).toMatchObject({product_name:"Tea",total_idr:100});
+  });
+  it("refuses an unconfirmed cash response",async()=>{
+    vi.stubGlobal("fetch", vi.fn(async()=>new Response(JSON.stringify({success:true,data:{
+      order:{id:"o1",total_idr:100,paid_at:null}
+    }}))));
+    await expect(api.payCash("o1",{idempotencyKey:"cash-key",cashReceivedIdr:100},"token","t1")).rejects.toMatchObject({code:"PAYMENT_PENDING"});
+  });
+});
+
 describe("api.payCash", () => {
   it("posts the cash settlement with the payment idempotency key", async () => {
     const fetchMock = vi.fn(async () =>
-      new Response(JSON.stringify({ success: true, data: { id: "order-1", paid_at: "2026-01-01T00:00:00Z" } }), {
+      new Response(JSON.stringify({ success: true, data: { order: {id: "order-1", total_idr:25000, paid_at: "2026-01-01T00:00:00Z"}, items:[], payments:[] } }), {
         status: 200,
         headers: { "content-type": "application/json" },
       }),

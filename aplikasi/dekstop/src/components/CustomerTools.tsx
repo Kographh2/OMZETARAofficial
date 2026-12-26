@@ -1,3 +1,4 @@
+import { ScreenScan } from "./ScreenScan";
 import { useCallback, useRef, useState } from "react";
 import {
   PointTools,
@@ -34,11 +35,17 @@ export function usePoints(token: string, tenantId: string) {
     [token, tenantId],
   );
 }
-function counter(auth: Auth, num: string, op: string, expected?: string) {
+function counter(
+  auth: Auth,
+  num: string,
+  op: string,
+  expected?: string,
+  phone = false,
+) {
   return apiRequest<Match>("/v1/counter", {
     method: "POST",
     ...auth,
-    body: { num, op, expected },
+    body: { num, op, expected, phone },
   });
 }
 export function Advance({
@@ -84,11 +91,16 @@ export function Advance({
   );
 }
 export function CustomerTools({
+  mid,
   token,
   tenantId,
   pay,
   empty,
-}: Auth & { empty: boolean; pay: (id: string) => Promise<void> }) {
+}: Auth & {
+  mid?: string;
+  empty: boolean;
+  pay: (id: string) => Promise<void>;
+}) {
   const paused = useSettlement()?.paused;
   const call = usePoints(token, tenantId);
   const ref = useRef<HTMLDialogElement>(null);
@@ -129,7 +141,12 @@ export function CustomerTools({
           Tutup
         </button>
         {mode === "points" ? (
-          <PointTools call={call} />
+          <PointTools
+            call={call}
+            scanner={(read) => (
+              <ScreenScan auth={{ ...auth, mid }} kind="reward" read={read} />
+            )}
+          />
         ) : paused ? (
           <form
             style={{
@@ -151,6 +168,7 @@ export function CustomerTools({
                     order.number,
                     "match",
                     order.id,
+                    new FormData(e.currentTarget).has("phone"),
                   );
                   await pay(match.id);
                   ref.current?.close();
@@ -166,6 +184,21 @@ export function CustomerTools({
               }
             }}
           >
+            {!order && (
+              <ScreenScan
+                auth={{ ...auth, mid }}
+                kind="order"
+                read={(value) => {
+                  const n = value.slice(10);
+                  type(n);
+                  wait(true);
+                  void counter(auth, n, "lookup")
+                    .then(show)
+                    .catch(() => say("Periksa nomor dan cabang."))
+                    .finally(() => wait(false));
+                }}
+              />
+            )}
             <strong>Pesanan online · QRIS di kasir</strong>
             <input
               className="input"
@@ -196,6 +229,12 @@ export function CustomerTools({
                   </div>
                 ))}
                 <strong>Total Rp{order.total.toLocaleString("id-ID")}</strong>
+                {!order.paid && (
+                  <label>
+                    <input type="checkbox" name="phone" /> Tampilkan juga QRIS
+                    di HP pelanggan
+                  </label>
+                )}
                 {order.paid ? (
                   <>
                     <b>Lunas</b>

@@ -20,11 +20,11 @@ export type PointCall = (input: PointRequest) => Promise<PointResult>;
 export function PointTools({
   call,
   oid,
-  base = "",
+  scanner,base = "",
 }: {
   call: PointCall;
   oid?: string;
-  base?: string;
+  scanner?:(read:(pass:string)=>void)=>React.ReactNode; base?: string;
 }) {
   const [data, set] = useState<PointResult>(),
     [qr, image] = useState(""),
@@ -94,7 +94,7 @@ export function PointTools({
               <small>
                 Pindai dengan kamera HP
                 <br />
-                Sekali pakai · 7 hari sejak lunas
+                Sekali pakai · 7 hari sejak lunas<br/><span style={{overflowWrap:"anywhere"}}>Kode klaim {data?.claim}</span>
               </small>
             </>
           )}
@@ -143,6 +143,7 @@ export function PointTools({
             }
           }}
         >
+          {scanner?.(value=>{code(value);say("");if(!oid)set(undefined)})}
           <input
             aria-label="Kode poin"
             placeholder={
@@ -154,11 +155,11 @@ export function PointTools({
             pattern={(oid ? "P" : "R") + "[A-F0-9]{11}"}
             maxLength={12}
             style={{
-              border: "1px solid #abbcb6",
+              border: "1px solid #bcc6d9",
               borderRadius: 8,
               padding: 10,
               minWidth: 0,
-              color: "#18312b",
+              color: "#10234b",
               background: "white",
             }}
             value={pass}
@@ -177,7 +178,7 @@ export function PointTools({
           <button
             disabled={busy}
             style={{
-              background: "#125b49",
+              background: "#10234b",
               color: "white",
               padding: 10,
               borderRadius: 8,

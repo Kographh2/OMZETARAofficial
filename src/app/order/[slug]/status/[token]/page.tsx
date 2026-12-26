@@ -71,8 +71,9 @@ export default async function PublicOrderStatusPage({
   const cancelled = order.status === "cancelled";
   const paid = order.paid_at !== null || payment?.status === "paid";
   const counterOnly=data.counter||payment?.metadata?.counter_only===true;
-  const qris = payment&&!counterOnly ? qrisDetailsFromMetadata(payment.metadata) : null;
-  const showQris = !paid && payment?.status === "awaiting_customer" && Boolean(qris?.content);
+  const qris = payment&&(!counterOnly||(data.phone&&payment.metadata?.environment==="production"&&payment.metadata?.desktop_qris===true)) ? qrisDetailsFromMetadata(payment.metadata) : null;
+  const matchImage=counterOnly&&!paid&&!cancelled&&!payment?.metadata?.qris?await QRCode.toDataURL("OMZ:ORDER:"+order.order_number,{width:280,margin:4}):null;
+  const showQris = (!counterOnly||!!qris?.expiresAt&&Date.parse(qris.expiresAt)>Date.now())&&!paid && payment?.status === "awaiting_customer" && Boolean(qris?.content);
   const showCashQr =
     !paid &&
     payment?.payment_method === "cash" &&
@@ -102,7 +103,7 @@ export default async function PublicOrderStatusPage({
 
       <HolidayNotice initial={Date.now()}/>
       <main className="mx-auto max-w-2xl px-4 py-6">
-        <AutoRefresh key={order.id} slug={slug} token={token} orderId={order.id} status={order.status} paid={paid} paidAt={order.paid_at} initial={data.queue}/>
+        <AutoRefresh payment={counterOnly&&!paid?(payment?payment.id+":"+payment.status:""):undefined} key={order.id} slug={slug} token={token} orderId={order.id} status={order.status} paid={paid} paidAt={order.paid_at} initial={data.queue}/>
         <div className="rounded border border-line bg-white p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
@@ -264,10 +265,11 @@ export default async function PublicOrderStatusPage({
 
         {!paid && !cancelled && !showQris && !showCashQr ? (
           <div className="mt-4 rounded border border-line bg-white p-4 text-xs leading-5 text-muted">
+            {matchImage&&<div className="text-center"><b>QR pesanan · Tunjukkan ke kasir</b><img className="mx-auto w-56" alt="QR nomor pesanan" src={matchImage}/><p>QR ini hanya untuk mencocokkan pesanan.</p></div>}
             <p className="font-medium text-ink">Pembayaran</p>
             <p className="mt-1">
               {counterOnly
-                ? "Tunjukkan nomor pesanan kepada kasir. Pindai QRIS di layar kasir dan tunggu status Lunas. Jika Anda sudah membayar, minta kasir memeriksa transaksi sebelum membayar lagi."
+                ? "Setelah kasir mengonfirmasi, gunakan QRIS di HP atau layar kasir dan tunggu status Lunas. Jika Anda sudah membayar, minta kasir memeriksa transaksi sebelum membayar lagi."
                 : payment
                 ? "Pembayaran belum selesai. Tunjukkan halaman ini ke kasir untuk bantuan."
                 : "Data pembayaran belum tersedia. Tunjukkan halaman ini ke kasir."}

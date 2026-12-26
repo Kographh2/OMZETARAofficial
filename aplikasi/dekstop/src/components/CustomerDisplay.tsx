@@ -1,4 +1,4 @@
-import {QueueBoard,type Board} from "../../../../src/components/queue-live";
+import {BrandMotion,QueueBoard,type Board} from "../../../../src/components/queue-live";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Monitor, MonitorCheck, CircleCheck } from "lucide-react";
@@ -165,13 +165,13 @@ export function CustomerDisplay({ channel }: { channel: string }) {
   return (
     <main className="customer-display">
       <header>
-        <img width="190" src={logo} alt="OMZETARA" />
+        <style>{".display-mark{animation:omzEnter .8s ease-out}@keyframes omzEnter{from{opacity:0;transform:translateY(8px)}}"}</style><img className="display-mark" width="190" src={logo} alt="OMZETARA" />
         <strong>{sale?.store}</strong>
       </header>
       {sale?.board ? <QueueBoard board={sale.board}/> : !sale || (!sale.lines.length && sale.state === "cart") ? (
         <section className="display-center">
           <h1>Selamat datang</h1>
-          <p>Menunggu kasir.</p>
+          <p>Menunggu kasir.</p><BrandMotion promo/>
         </section>
       ) : sale.state === "paid" ? (
         <section className="display-center">

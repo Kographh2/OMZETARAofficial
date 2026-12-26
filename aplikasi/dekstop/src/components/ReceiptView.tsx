@@ -1,3 +1,4 @@
+import {ScreenScan} from "./ScreenScan"
 declare const __MENU_BASE__:string
 import {Advance,usePoints} from "./CustomerTools"
 import {PointTools} from "../../../../src/components/point-tools"
@@ -7,13 +8,13 @@ import { formatDateTime } from "../lib/format";
 import { Button, Card, Rupiah } from "./ui";
 
 export function ReceiptView({
-  token,order,
+  mid,token,order,
   ticket,
   cashier,
   onNew,
   onHistory,
 }: {
-  token:string;order: Order;
+  mid?:string;token:string;order: Order;
   ticket?: string;
   cashier: CashierMe;
   onNew: () => void;
@@ -140,7 +141,7 @@ export function ReceiptView({
         </p>
         {payment?.paid_at ? <p>Dibayar pada: {formatDateTime(payment.paid_at)}</p> : null}
 
-        {paid&&<PointTools call={call} base={__MENU_BASE__} oid={order.id}/>}
+        {paid&&<PointTools scanner={read=><ScreenScan auth={{mid,token,tenantId:cashier.tenant.id}} kind="member" read={read}/>} call={call} base={__MENU_BASE__} oid={order.id}/>}
         {paid&&order.source==="self_order"&&payment?.metadata?.counter_only===true&&<Advance auth={{token,tenantId:cashier.tenant.id}} num={order.order_number} id={order.id} initial={order.status}/>}
         <p className="fineprint">Terima kasih sudah berbelanja. Sampai jumpa lagi!</p>
       </Card>

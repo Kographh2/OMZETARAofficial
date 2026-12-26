@@ -19,7 +19,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com https://*.supabase.co",
   "img-src 'self' data: blob: https://*.supabase.co",
-  "media-src 'self' blob:",
+  "media-src 'self' blob: https://*.supabase.co",
   "worker-src 'self' blob:",
   `connect-src ${connectSources.join(" ")}`,
   "frame-ancestors 'none'",

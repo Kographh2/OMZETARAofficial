@@ -617,7 +617,7 @@ export default function App() {
     setScreen("login");
   };
 
-  const monitor=<>{cashier&&tokens&&<CustomerTools token={tokens.accessToken} tenantId={cashier.tenant.id} empty={!cart.length} pay={id=>handlePayUnpaid({id},"qris")}/>}<QueuePanel queue={queue}/>{queue.board&&queuePair.button}{pairing.button}</>;
+  const monitor=<>{cashier&&tokens&&<CustomerTools mid={pairing.mid} token={tokens.accessToken} tenantId={cashier.tenant.id} empty={!cart.length} pay={id=>handlePayUnpaid({id},"qris")}/>}<QueuePanel queue={queue}/>{queue.board&&queuePair.button}{pairing.button}</>;
   return (
     <div className="app-shell">
       {pairing.popup}{queuePair.popup}
@@ -695,7 +695,7 @@ export default function App() {
       ) : null}
 
       {screen === "receipt" && receipt && cashier ? (
-        <ReceiptView key={receipt.id} token={tokens?.accessToken??""}
+        <ReceiptView mid={pairing.mid} key={receipt.id} token={tokens?.accessToken??""}
           order={receipt}
           ticket={queue.board?.tickets.find(t=>t.id===receipt.id)?.number}
           cashier={cashier}

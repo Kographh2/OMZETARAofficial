@@ -256,6 +256,7 @@ export interface PublicOrderStatus {
     | "notes"
   >;
   items: OrderItem[];
+  phone:boolean;
   counter: boolean;
   payment: Pick<
     Payment,
@@ -302,7 +303,7 @@ export async function getPublicOrderStatus(
       admin.from("tenant_settings").select("*").eq("tenant_id",tenant.id).maybeSingle(),
       admin.from("store_customizations").select("*").eq("tenant_id",tenant.id).maybeSingle(),
       admin.from("licenses").select("plan_id").eq("tenant_id",tenant.id).order("created_at",{ascending:false}).limit(1).maybeSingle(),
-      admin.from("counter_orders").select("order_id").eq("tenant_id",tenant.id).eq("order_id",order.id).maybeSingle(),
+      admin.from("counter_orders").select("order_id,phone").eq("tenant_id",tenant.id).eq("order_id",order.id).maybeSingle(),
     ]);
     const settings = (settingsData as TenantSettings | null) ?? null;
     const customization = (customizationData as StoreCustomization | null) ?? null;
@@ -356,6 +357,7 @@ export async function getPublicOrderStatus(
     const queue=order.source==="self_order"&&order.status!=="cancelled"&&order.status!=="completed"
       ? (await admin.rpc("queue_progress",{p_tenant:tenant.id,p_order:order.id})).data:null;
     return {
+      phone:counter?.phone===true,
       counter:Boolean(counter),
       queue,
       order,

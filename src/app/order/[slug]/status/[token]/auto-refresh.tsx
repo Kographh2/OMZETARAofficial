@@ -13,7 +13,7 @@ export function AutoRefresh({
   initial,
   paid,
   orderId,
-  paidAt,
+  paidAt,payment,
 }: {
   slug: string;
   token: string;
@@ -21,7 +21,7 @@ export function AutoRefresh({
   initial: PublicOrderStatus["queue"];
   paid: boolean;
   orderId: string;
-  paidAt: string | null;
+  payment?:string;paidAt: string | null;
 }) {
   const router = useRouter();
   const [queue, setQueue] = useState(initial);
@@ -64,7 +64,7 @@ export function AutoRefresh({
         if (!live) return;
         fail(false);
         setQueue(data.queue);
-        if (status !== data.status || (!paid && data.paid)) router.refresh();
+        if ((payment!==undefined&&data.payment!==payment)||status !== data.status || (!paid && data.paid)) router.refresh();
       } catch {
         if (live) fail(true);
       } finally {
@@ -86,7 +86,7 @@ export function AutoRefresh({
       clearInterval(timer);
       window.removeEventListener("focus", tick);
     };
-  }, [router, done, status, paid, slug, token, queue?.channel]);
+  }, [router,payment, done, status, paid, slug, token, queue?.channel]);
   useEffect(() => {
     if (event && previous.current !== event) {
       void chime().then((ok) => {

@@ -202,5 +202,5 @@ export function useMonitorPairing(
       {wired && <div className="pair-wired">{wired}</div>}
     </dialog>
   );
-  return { button, popup, stop };
+  return { button, popup, stop, mid:paired?id:undefined };
 }

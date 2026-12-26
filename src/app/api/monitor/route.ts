@@ -38,7 +38,15 @@ export async function POST(req: NextRequest) {
     !rateLimit(requestKeyFromHeaders(req.headers, "qris-claim"), 20, 60000).ok
   )
     return json({}, 429);
-  const body = claim.safeParse(await req.json().catch(() => null));
+  const input=await req.json().catch(()=>null);
+  if(input?.ticket){
+    const viewer=secret.safeParse(req.cookies.get(name)?.value)
+    const scan=z.object({ticket:z.string().uuid(),value:z.string().max(110)}).strict().safeParse(input)
+    if(!viewer.success||!scan.success)return json({},400)
+    const {data,error}=await createAdminClient().rpc("display_viewer",{v:hash(viewer.data),k:scan.data.ticket,val:scan.data.value})
+    return error||!data?json({},409):json(data)
+  }
+  const body = claim.safeParse(input);
   if (!body.success) return json({}, 400);
   const { code } = body.data;
   const challenge =
@@ -75,6 +83,10 @@ export async function GET(req: NextRequest) {
   });
   if (error) return json({}, 503);
   if (!data) return json({}, 401);
+  if((data.state==="idle"||data.state==="paid")&&data.purpose==="qris"){
+    const {data:scan}=await createAdminClient().rpc("display_viewer",{v:hash(key.data),k:null,val:null})
+    if(scan)return json({...data,scan})
+  }
   if (data.state === "idle" && data.purpose !== "qris") {
     const { data: board } = await createAdminClient().rpc("queue_monitor", {
       p_viewer: hash(key.data),

@@ -28,13 +28,13 @@ export async function QueueSettings() {
         Aktifkan mode demo antrean
       </label>
       <label>
-        Promosi toko
+        Promosi toko · Teks atau URL publik Supabase Storage (JPG, PNG, WebP, MP4 atau WebM)
         <input
           name="promo"
           className="mt-1 block w-full rounded border border-line p-2"
           defaultValue={data?.promo}
           placeholder="Contoh: Gratis es teh untuk setiap paket makan siang"
-          maxLength={140}
+          maxLength={1024} title="Gunakan teks atau URL publik Supabase Storage"
         />
       </label>
       <p>

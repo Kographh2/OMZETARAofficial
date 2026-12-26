@@ -32,8 +32,9 @@ export async function POST(request: Request) {
     o.source === "self_order" && !["cancelled", "completed"].includes(o.status)
       ? (await db.rpc("queue_progress", { p_tenant: t.id, p_order: o.id })).data
       : null;
+  const current=o.source==="self_order"&&!o.paid_at?(await db.from("payments").select("id,status").eq("tenant_id",t.id).eq("order_id",o.id).order("created_at",{ascending:false}).limit(1).maybeSingle()).data:null;
   return Response.json(
-    { queue, status: o.status, paid: !!o.paid_at },
+    { queue,payment:current?current.id+":"+current.status:"", status: o.status, paid: !!o.paid_at },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

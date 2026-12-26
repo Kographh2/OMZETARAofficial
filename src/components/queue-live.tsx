@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import mark from "../../public/brand/omzetara-wordmark.svg";
 import QRCode from "qrcode";
 
 type Ticket = {
@@ -95,6 +96,109 @@ export function useQueue(
   return { board, error, busy, update };
 }
 
+export function BrandMotion({ promo = false }: { promo?: boolean }) {
+  const [qr, image] = useState("");
+  useEffect(() => {
+    if (promo)
+      void QRCode.toDataURL("https://omzetara.biz.id/", {
+        width: 240,
+        margin: 3,
+      }).then(image);
+  }, [promo]);
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 12,
+        color: "#10234b",
+        background: "white",
+        padding: 8,
+        borderRadius: 10,
+      }}
+    >
+      <style>
+        {
+          "@keyframes omzRise{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}@media(prefers-reduced-motion:no-preference){.omz-word{animation:omzRise .75s ease-out both}}"
+        }
+      </style>
+      <div className="omz-word">
+        <img
+          style={{ width: 146, maxWidth: "40vw" }}
+          src={typeof mark === "string" ? mark : (mark as { src: string }).src}
+          alt="OMZETARA"
+        />
+        {promo && <small style={{ display: "block" }}>omzetara.biz.id</small>}
+      </div>
+      {promo && qr && (
+        <img
+          src={qr}
+          alt="QR situs resmi OMZETARA"
+          style={{ width: 94, height: 94 }}
+        />
+      )}
+    </div>
+  );
+}
+function MediaPromo({ url, call }: { url: string; call?: string | null }) {
+  const [active, set] = useState(false),
+    [failed, fail] = useState(false);
+  useEffect(() => {
+    set(false);
+    fail(false);
+    if (
+      !/^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/[^?#]+\.(png|jpe?g|webp|mp4|webm)$/i.test(
+        url,
+      )
+    )
+      return;
+    let timer: ReturnType<typeof setTimeout>;
+    function rotate(show: boolean) {
+      set(show);
+      timer = setTimeout(() => rotate(!show), show ? 20000 : 15000);
+    }
+    timer = setTimeout(() => rotate(true), call ? 15000 : 5000);
+    return () => clearTimeout(timer);
+  }, [url, call]);
+  if (!active || failed) return null;
+  const style = {
+    height: "80vh",
+    width: "100%",
+    objectFit: "contain" as const,
+  };
+  return (
+    <div
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 10,
+        background: "white",
+        padding: 8,
+      }}
+    >
+      {/\.(mp4|webm)$/i.test(url) ? (
+        <video
+          src={url}
+          autoPlay
+          muted
+          playsInline
+          loop
+          style={style}
+          onError={() => fail(true)}
+        />
+      ) : (
+        <img
+          src={url}
+          alt="Promosi toko"
+          style={style}
+          onError={() => fail(true)}
+        />
+      )}
+      <BrandMotion promo />
+    </div>
+  );
+}
 export function QueueBoard({ board }: { board: Board }) {
   const [qr, set] = useState("");
   useEffect(() => {
@@ -119,8 +223,8 @@ export function QueueBoard({ board }: { board: Board }) {
   return (
     <div
       style={{
-        background: "#f4f6f2",
-        color: "#15362e",
+        background: "#f5f7fb",
+        color: "#10234b",
         fontFamily: "system-ui",
         padding: "3vw",
         width: "100%",
@@ -130,6 +234,7 @@ export function QueueBoard({ board }: { board: Board }) {
         fontSize: "clamp(15px,2vw,36px)",
       }}
     >
+      <MediaPromo url={board.promo} call={called[0]?.called} />
       <strong>{board.store}</strong>
       <div
         style={{
@@ -144,7 +249,7 @@ export function QueueBoard({ board }: { board: Board }) {
         >
           <div
             style={{
-              background: "#124b40",
+              background: "#10234b",
               color: "white",
               padding: "2vw",
               borderRadius: 16,
@@ -203,21 +308,22 @@ export function QueueBoard({ board }: { board: Board }) {
             </>
           )}
           <p style={{ marginTop: "2vw", fontWeight: 600 }}>
-            {board.promo || "Selamat datang di " + board.store}
+            {(!board.promo?.startsWith("https://") && board.promo) ||
+              "Selamat datang di " + board.store}
           </p>
         </div>
       </div>
-      <small>OMZETARA · Urusan jualan, beres. · omzetara.biz.id</small>
+      <BrandMotion promo />
     </div>
   );
 }
 
 const button = {
-  border: "1px solid #cad6cf",
+  border: "1px solid #d6ddea",
   background: "white",
   padding: "8px 12px",
   borderRadius: 8,
-  color: "#164737",
+  color: "#10234b",
   fontWeight: 600,
   cursor: "pointer",
 };
@@ -249,8 +355,8 @@ export function QueuePanel({
           padding: 22,
           borderRadius: 16,
           background: "white",
-          color: "#142e27",
-          border: "1px solid #cad6cf",
+          color: "#10234b",
+          border: "1px solid #d6ddea",
         }}
       >
         <div
@@ -275,7 +381,9 @@ export function QueuePanel({
             Buka layar pelanggan
           </a>
         ) : (
-          <p>Pilih Monitor 2 · Antrean untuk menghubungkan TV atau monitor kabel.</p>
+          <p>
+            Pilih Monitor 2 · Antrean untuk menghubungkan TV atau monitor kabel.
+          </p>
         )}
         <p style={{ margin: "12px 0", fontSize: 14 }}>
           Panggilan memakai suara perangkat. Selesai antrean hanya menghapus

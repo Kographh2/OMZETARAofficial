@@ -10,7 +10,8 @@ import { revalidatePath } from "next/cache";
 export async function configureQueue(form: FormData) {
   const ctx = await requireTenantAdmin();
   const enabled = form.has("enabled");
-  const promo = z.string().trim().max(140).parse(form.get("promo"));
+  const promo=z.string().trim().max(1024).parse(form.get("promo"))
+  if(/^https?:/i.test(promo)&&!/^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/[^?#]+\.(png|jpe?g|webp|mp4|webm)$/i.test(promo))throw Error("Gunakan tautan media publik Supabase Storage.")
   if (
     (enabled && !ctx.access.canWrite) ||
     !rateLimit("queue-config:" + ctx.user.id, 20, 60000).ok

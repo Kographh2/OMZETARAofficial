@@ -54,11 +54,23 @@ describe("Monitor 2 viewer", () => {
     expect(rpc).toHaveBeenLastCalledWith("qris_monitor_claim",expect.objectContaining({p_challenge:digest(key),p_code:digest(key+":"+code)}));
   });
   it("keeps a dedicated QRIS viewer idle without reading queue data",async()=>{
-    rpc.mockResolvedValueOnce({data:{state:"idle",purpose:"qris"},error:null});
+    rpc.mockClear();
+    rpc.mockResolvedValueOnce({data:{state:"idle",purpose:"qris"},error:null}).mockResolvedValueOnce({data:null,error:null});
     const res=await GET(new NextRequest(url,{headers:{cookie:"omz_qris_view="+challenge}}));
     expect(await res.json()).toEqual({state:"idle",purpose:"qris"});
-    expect(rpc).toHaveBeenLastCalledWith("qris_monitor_read",{p_viewer:digest(challenge)});
+    expect(rpc.mock.calls.map(c=>c[0])).toEqual(["qris_monitor_read","display_viewer"])
+    expect(rpc).toHaveBeenLastCalledWith("display_viewer",{v:digest(challenge),k:null,val:null});
   });
+  it("offers a points scanner after verified payment and keeps active QRIS exclusive",async()=>{
+    rpc.mockClear()
+    const scan={kind:"member",ticket:"ticket"}
+    rpc.mockResolvedValueOnce({data:{state:"paid",purpose:"qris"}}).mockResolvedValueOnce({data:scan})
+    const request=()=>new NextRequest(url,{headers:{cookie:"omz_qris_view="+challenge}})
+    expect(await (await GET(request())).json()).toMatchObject({scan})
+    rpc.mockResolvedValueOnce({data:{state:"qris",purpose:"qris"}})
+    expect(await (await GET(request())).json()).toEqual({state:"qris",purpose:"qris"})
+    expect(rpc.mock.calls.map(c=>c[0])).toEqual(["qris_monitor_read","display_viewer","qris_monitor_read"])
+  })
   it.each([
     ["desktop", "dekstop"],
     ["tablet", "tablet"],

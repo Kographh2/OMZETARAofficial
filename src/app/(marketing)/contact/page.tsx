@@ -10,6 +10,18 @@ export const metadata: Metadata = {
     "Hubungi OMZETARA untuk pertanyaan paket, bantuan operasional, privasi, atau keamanan.",
 };
 
+async function SourcePrice(){
+let usd=""
+try{
+ const res=await fetch("https://open.er-api.com/v6/latest/USD",{next:{revalidate:21600},signal:AbortSignal.timeout(3000)})
+ if(res.ok){
+ const data=await res.json(),rate=data.rates?.IDR
+ if(data.result==="success"&&Number.isFinite(rate)&&rate>0&&Math.abs(Date.now()-data.time_last_update_unix*1000)<259200000)
+ usd=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(5600000/rate)
+ }
+}catch{/* Keep the rupiah offer visible when the exchange service is offline. */}
+return <section className="card-base p-4 text-sm"><h2 className="font-semibold">Lisensi kode sumber OMZETARA</h2><p className="my-2 text-xl font-semibold">Rp5.600.000 {usd&&<span className="text-sm text-muted">≈ {usd} USD</span>}</p><p>Hubungi Admin OMZETARA untuk cakupan lisensi dan penawaran. Harga acuan dalam rupiah.</p><small>{usd?"Estimasi kurs":"Kurs sementara tidak tersedia"} · <a className="underline" href="https://www.exchangerate-api.com">ExchangeRate-API</a></small></section>
+}
 export default async function ContactPage() {
   const settings = await getMarketingSettings();
   const whatsapp = buildWhatsAppHref(
@@ -32,7 +44,7 @@ export default async function ContactPage() {
             verifikasi.
           </p>
 
-          <div className="mt-8 space-y-3">
+          <div className="mt-8 space-y-3"><SourcePrice/>
             <div className="card-base flex items-start gap-3 p-4">
               <MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
               <div className="min-w-0 flex-1">

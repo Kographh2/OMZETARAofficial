@@ -44,6 +44,7 @@ supabase/.branches/
 !/supabase/migrations/
 /supabase/migrations/*
 !/supabase/migrations/0023_points_counter.sql
+!/supabase/migrations/0024_display_scan.sql
 
 # Ekspor data, bukti transaksi, berkas diagnostik dan hasil build lokal
 backups/
@@ -67,3 +68,5 @@ aplikasi/dekstop/SS/
 *.aab
 *.zip
 !public/downloads/OMZETARA-Kasir-Setup-x64.exe
+
+/.omz-local-keys/

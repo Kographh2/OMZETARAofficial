@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef } from "react";
 import { QrCode, UserRound, Utensils, Gift, X } from "lucide-react";
 import QRCode from "qrcode";
+import { Camera } from "./qr-camera";
 import { OrderLayer } from "../app/order/[slug]/order-layer";
 type Profile = {
   enabled: boolean;
@@ -16,7 +17,7 @@ type Profile = {
   expires?: string;
 };
 const primary =
-  "rounded-xl bg-emerald-800 text-white font-semibold px-4 py-3 disabled:opacity-40";
+  "rounded-xl bg-slate-800 text-white font-semibold px-4 py-3 disabled:opacity-40";
 export function CustomerPoints({
   slug,
   name,
@@ -35,6 +36,7 @@ export function CustomerPoints({
     [busy, wait] = useState(false),
     [installed, install] = useState(false),
     [known, remember] = useState(false);
+  const [scan, scanning] = useState(false);
   const working = useRef(false);
   async function run(op: string, extra: Record<string, string> = {}) {
     if (working.current) return;
@@ -76,6 +78,7 @@ export function CustomerPoints({
     }
   }
   function open(mode: string) {
+    scanning(false);
     show(mode);
     void run("read");
   }
@@ -118,7 +121,7 @@ export function CustomerPoints({
       {enabled && !known && (
         <button
           onClick={() => open("Profil")}
-          className="mb-4 flex w-full items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-left text-xs text-emerald-950"
+          className="mb-4 flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-left text-xs text-slate-950"
         >
           <Gift size={22} />
           <span>
@@ -143,7 +146,7 @@ export function CustomerPoints({
         <button
           aria-label="QR klaim poin"
           onClick={() => open("QR")}
-          className="-mt-5 grid h-[72px] w-[72px] place-items-center rounded-full border-4 border-white bg-emerald-800 text-white shadow"
+          className="-mt-5 grid h-[72px] w-[72px] place-items-center rounded-full border-4 border-white bg-slate-800 text-white shadow"
         >
           <QrCode size={34} />
         </button>
@@ -182,7 +185,7 @@ export function CustomerPoints({
               <p>Program poin {name} sedang tidak aktif.</p>
             ) : (
               <>
-                <div className="rounded-2xl bg-emerald-950 p-5 text-white">
+                <div className="rounded-2xl bg-slate-950 p-5 text-white">
                   <div className="flex justify-between gap-2">
                     <b>{name}</b>
                     <Gift />
@@ -259,16 +262,70 @@ export function CustomerPoints({
                     ) : (
                       <>
                         {page === "QR" && (
-                          <p>
-                            Tunjukkan QR anggota kepada kasir setelah membayar
-                            atau pindai QR di struk dengan kamera HP.
-                          </p>
+                          <div className="grid gap-3">
+                            <button
+                              className="rounded-xl border border-slate-300 p-3 font-semibold"
+                              onClick={() => scanning(!scan)}
+                            >
+                              {scan ? "Tutup kamera" : "Pindai QR struk"}
+                            </button>
+                            {scan && (
+                              <Camera
+                                read={async (raw) => {
+                                  let url: URL;
+                                  try {
+                                    url = new URL(raw);
+                                  } catch {
+                                    return false;
+                                  }
+                                  const key = new URLSearchParams(
+                                    url.hash.slice(1),
+                                  ).get("claim");
+                                  if (
+                                    (url.protocol !== "https:" &&
+                                      url.origin !== location.origin) ||
+                                    url.pathname !== "/order/" + slug ||
+                                    !key ||
+                                    !/^([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i.test(
+                                      key,
+                                    )
+                                  )
+                                    return false;
+                                  scanning(false);
+                                  await run("claim", { claim: key });
+                                  return true;
+                                }}
+                              />
+                            )}
+                            <details>
+                              <summary>Masukkan kode struk</summary>
+                              <form
+                                className="mt-2 grid gap-2"
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  void run("claim", {
+                                    claim: String(
+                                      new FormData(e.currentTarget).get("key"),
+                                    ).trim(),
+                                  });
+                                }}
+                              >
+                                <input
+                                  className="rounded border p-2"
+                                  name="key"
+                                  placeholder="Kode klaim struk"
+                                  required
+                                />
+                                <button className={primary}>Klaim</button>
+                              </form>
+                            </details>
+                          </div>
                         )}
                         <button
                           className={primary}
                           onClick={() => pass("Klaim poin pembelian langsung")}
                         >
-                          Buat QR anggota
+                          Tunjukkan QR anggota ke kasir
                         </button>
                         <h3 className="font-semibold">Tukar di kasir</h3>
                         {!data.rewards.length && <p>Belum ada hadiah.</p>}
@@ -281,7 +338,7 @@ export function CustomerPoints({
                               <b>{r.title}</b>
                               <button
                                 disabled={data.balance < r.cost}
-                                className="text-emerald-800 disabled:text-muted"
+                                className="text-slate-800 disabled:text-muted"
                                 onClick={() =>
                                   pass(
                                     "Tukar " + r.cost + " poin · " + r.title,
@@ -296,7 +353,7 @@ export function CustomerPoints({
                               </button>
                             </div>
                             <progress
-                              className="mt-2 h-1 w-full accent-emerald-700"
+                              className="mt-2 h-1 w-full accent-slate-700"
                               max={r.cost}
                               value={Math.max(0, data.balance)}
                             />

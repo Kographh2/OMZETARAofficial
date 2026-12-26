@@ -18,7 +18,7 @@ export default async function Points() {
       .eq("active", true)
       .order("cost"),
   ]);
-  const btn = "rounded-lg bg-emerald-800 px-4 py-2 text-white",
+  const btn = "rounded-lg bg-slate-800 px-4 py-2 text-white",
     field = "w-full rounded-lg border p-2 mt-1";
   return (
     <main className="mx-auto max-w-2xl space-y-5 p-5 text-sm">

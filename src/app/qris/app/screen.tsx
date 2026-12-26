@@ -1,5 +1,6 @@
 "use client";
-import { QueueBoard,type Board } from "@/components/queue-live";
+import {Camera} from "@/components/qr-camera"
+import {BrandMotion, QueueBoard,type Board } from "@/components/queue-live";
 import {chime} from "@/components/payment-sound";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
@@ -7,6 +8,7 @@ import { CircleCheck, MonitorSmartphone } from "lucide-react";
 import { BrandWordmark } from "@/components/brand";
 
 type View = {
+  scan?:{ticket:string;kind:"member"|"order"|"reward"};
   purpose?:"queue"|"qris";
   board?: Board;
   store: string;
@@ -106,7 +108,7 @@ export default function Screen({ platform }: { platform: View["platform"] }) {
   return (
     <main className="flex min-h-dvh flex-col bg-white text-ink">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4">
-        <BrandWordmark />
+        <div className="omz-word"><BrandWordmark /></div><style>{`@media(prefers-reduced-motion:no-preference){.omz-word{animation:omzEnter .8s ease-out}}@keyframes omzEnter{from{opacity:0;transform:translateY(8px)}}`}</style>
         <strong>{view?.store}</strong>
       </header>
       <section
@@ -117,9 +119,14 @@ export default function Screen({ platform }: { platform: View["platform"] }) {
           <h1>Koneksi terputus. Menghubungkan kembali...</h1>
         ) : !view ? (
           <p>Menghubungkan layar...</p>
-        ) : view.state === "paid" ? (
+        ) : view.scan?<><h1 className="text-xl font-bold">Pindai QR {view.scan.kind==="member"?"anggota":view.scan.kind==="order"?"pesanan":"hadiah"}</h1>
+<Camera key={view.scan.ticket} front read={async value=>{
+const kind=view.scan!.kind
+if(!(kind==="order"?/^OMZ:ORDER:[A-Za-z0-9/_-]{1,100}$/:kind==="member"?/^P[A-F0-9]{11}$/:/^R[A-F0-9]{11}$/).test(value))return false
+return (await fetch("/api/monitor",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ticket:view.scan!.ticket,value})})).ok
+}}/></>: view.state === "paid" ? (
           <>
-            <CircleCheck size={80} className="text-emerald-600" />
+            <CircleCheck size={80} className="text-ink" />
             <h1 className="text-3xl font-semibold">Pembayaran diterima</h1>
             <p>Terima kasih sudah berbelanja.</p>
           </>
@@ -161,7 +168,7 @@ export default function Screen({ platform }: { platform: View["platform"] }) {
           <h1>Periksa status dengan kasir. Jangan bayar ulang.</h1>
         )}
       </section>
-      <footer className="p-3 text-center text-sm text-muted">
+      {view?.state==="idle"&&!view.scan&&!view.board&&<BrandMotion promo/>}<footer className="p-3 text-center text-sm text-muted">
         {error && <p role="alert">{error}</p>}
         <button
           className="p-2 underline"

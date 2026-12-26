@@ -4,6 +4,7 @@ import { ServiceWorkerRegistrar } from "@/components/service-worker-registrar";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  authors:[{name:"OMZETARRA",url:"https://omzetara.biz.id/contact"}],publisher:"OMZETARA",
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
   title: {
     default: "OMZETARA — Urusan jualan, beres.",

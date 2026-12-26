@@ -1,7 +1,9 @@
 [package]
 name = "omzetara-desktop"
-version = "0.5.0"
+version = "0.6.0"
 description = "OMZETARA kasir desktop"
+authors = ["OMZETARRA"]
+homepage = "https://omzetara.biz.id/contact"
 edition = "2021"
 rust-version = "1.77"
 

@@ -1,3 +1,5 @@
+import {settlementCalendar} from "@/lib/holiday-settlement";
+import {HolidayNotice} from "@/components/holiday-notice";
 import type { Metadata } from "next";
 import Link from "next/link";
 import QRCode from "qrcode";
@@ -69,7 +71,10 @@ export default async function PublicOrderStatusPage({
   const currentIndex = STEPS.indexOf(order.status);
   const cancelled = order.status === "cancelled";
   const paid = order.paid_at !== null || payment?.status === "paid";
-  const qris = payment ? qrisDetailsFromMetadata(payment.metadata) : null;
+  const counterOnly=payment?.metadata?.counter_only===true ||
+    (order.source==="self_order"&&payment?.payment_method!=="cash"&&
+     (settlementCalendar().paused||settlementCalendar(new Date(order.created_at)).paused));
+  const qris = payment&&!counterOnly ? qrisDetailsFromMetadata(payment.metadata) : null;
   const showQris = !paid && payment?.status === "awaiting_customer" && Boolean(qris?.content);
   const showCashQr =
     !paid &&
@@ -98,6 +103,7 @@ export default async function PublicOrderStatusPage({
         </div>
       </header>
 
+      <HolidayNotice initial={Date.now()}/>
       <main className="mx-auto max-w-2xl px-4 py-6">
         <AutoRefresh key={order.id} slug={slug} token={token} orderId={order.id} status={order.status} paid={paid} paidAt={order.paid_at} initial={data.queue}/>
         <div className="rounded border border-line bg-white p-5">
@@ -177,7 +183,7 @@ export default async function PublicOrderStatusPage({
             <div className="mt-1 flex justify-between border-t border-line pt-2 text-sm font-semibold text-ink"><dt>Total</dt><dd className="tabular-nums">{formatIDR(order.total_idr)}</dd></div>
           </dl>
           <div className="flex items-center justify-between border-t border-line px-4 py-3 text-xs">
-            <span className="text-muted">Pembayaran · {paymentMethodLabel(payment?.payment_method)}</span>
+            <span className="text-muted">Pembayaran · {counterOnly&&!paid?"QRIS di kasir":paymentMethodLabel(payment?.payment_method)}</span>
             {paid ? (
               <Badge tone="positive">Lunas</Badge>
             ) : payment ? (
@@ -259,11 +265,13 @@ export default async function PublicOrderStatusPage({
           </div>
         ) : null}
 
-        {!paid && !showQris && !showCashQr ? (
+        {!paid && !cancelled && !showQris && !showCashQr ? (
           <div className="mt-4 rounded border border-line bg-white p-4 text-xs leading-5 text-muted">
             <p className="font-medium text-ink">Pembayaran</p>
             <p className="mt-1">
-              {payment
+              {counterOnly
+                ? "Tunjukkan nomor pesanan kepada kasir. Pindai QRIS di layar kasir dan tunggu status Lunas. Jika Anda sudah membayar, minta kasir memeriksa transaksi sebelum membayar lagi."
+                : payment
                 ? "Pembayaran belum selesai. Tunjukkan halaman ini ke kasir untuk bantuan."
                 : "Data pembayaran belum tersedia. Tunjukkan halaman ini ke kasir."}
             </p>

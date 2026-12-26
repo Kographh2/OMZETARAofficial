@@ -1,4 +1,5 @@
 "use client";
+import {useSettlement} from "@/components/holiday-notice";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -72,6 +73,7 @@ function modifiersKey(productId: string, valueIds: string[]): string {
 }
 
 interface CartPanelProps {
+  paused:boolean;
   store: PublicStore;
   cart: PublicLine[];
   itemCount: number;
@@ -103,6 +105,7 @@ interface CartPanelProps {
 // parent gets a new identity each render, which remounts the form and drops
 // focus/keyboard state on every keystroke.
 function CartPanel({
+  paused,
   store,
   cart,
   itemCount,
@@ -201,7 +204,7 @@ function CartPanel({
               <button
                 type="button"
                 onClick={() => onChoosePayment("qris")}
-                disabled={!store.qrisAvailable || !online}
+                disabled={paused || !store.qrisAvailable || !online}
                 className={cn(
                   "flex items-center justify-center gap-1.5 rounded border px-2 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50",
                   paymentMethod === "qris"
@@ -209,7 +212,7 @@ function CartPanel({
                     : "border-line bg-white text-ink",
                 )}
               >
-                <QrCode className="h-3.5 w-3.5" /> QRIS
+                <QrCode className="h-3.5 w-3.5" /> {paused?<span className="line-through decoration-red-600 decoration-2">QRIS online</span>:"QRIS"}
               </button>
               <button
                 type="button"
@@ -222,18 +225,22 @@ function CartPanel({
                     : "border-line bg-white text-ink",
                 )}
               >
-                <Banknote className="h-3.5 w-3.5" /> Tunai
+                <Banknote className="h-3.5 w-3.5" /> {paused?"Tunai di kasir":"Tunai"}
               </button>
             </div>
+            {paused&&<>
+              {store.qrisAvailable&&<button type="button" disabled={!online} aria-pressed={paymentMethod==="counter_qris"} onClick={()=>onChoosePayment("counter_qris")} className={cn("mt-2 flex w-full items-center justify-center gap-2 rounded border px-2 py-2 text-xs font-medium disabled:opacity-50",paymentMethod==="counter_qris"?"store-chip-active border-transparent":"border-line bg-white text-ink")}><QrCode className="h-4 w-4"/>QRIS di kasir</button>}
+              <p role="status" className="mt-2 rounded border-l-2 border-red-600 bg-red-50 px-3 py-2 text-xs leading-5 text-red-900">QRIS online dijeda karena perubahan jadwal pencairan selama libur Natal dan Tahun Baru. {store.qrisAvailable?"Tunjukkan nomor pesanan di kasir untuk memindai QRIS.":store.settings.cash_orders_enabled?"Pilih pembayaran tunai di kasir.":"Silakan pesan langsung di kasir."}</p>
+            </>}
             {!online ? (
               <p className="mt-1.5 flex items-start gap-1 rounded border border-warning/25 bg-warningSoft px-2 py-1.5 text-2xs leading-4 text-warning">
                 <WifiOff className="mt-0.5 h-3 w-3 shrink-0" />
                 QRIS tidak tersedia saat offline. Pesanan tunai disimpan di perangkat dan dikirim setelah koneksi kembali.
               </p>
-            ) : !store.qrisAvailable && store.settings.cash_orders_enabled ? (
+            ) : !paused && !store.qrisAvailable && store.settings.cash_orders_enabled ? (
               <p className="mt-1.5 text-2xs leading-4 text-muted">QRIS belum tersedia. Pembayaran tunai dapat dipilih bila lokasi terverifikasi.</p>
             ) : null}
-            {online && paymentMethod === "qris" && store.qrisAvailable ? (
+            {!paused && online && paymentMethod === "qris" && store.qrisAvailable ? (
               <p className="mt-1.5 text-2xs leading-4 text-muted">QRIS dapat dipindai dari mana saja. Status lunas mengikuti konfirmasi BinderPay.</p>
             ) : null}
             {paymentMethod === "cash" ? (
@@ -306,6 +313,7 @@ function CartPanel({
             ? "Pesanan offline memakai pembayaran tunai. Pembayaran tetap dikonfirmasi kasir setelah pesanan diterima."
             : paymentMethod === "qris"
               ? "Pesanan baru dianggap lunas setelah pembayaran QRIS terverifikasi."
+              : paymentMethod==="counter_qris"?"Pesanan dikirim tanpa pembayaran online. Pindai QRIS di kasir."
               : "Tunai dibayar dan dikonfirmasi di kasir. Tunjukkan kode pesanan setelah dikirim."}
         </p>
       </div>
@@ -313,7 +321,9 @@ function CartPanel({
   );
 }
 
-export function PublicOrderClient({ store }: { store: PublicStore }) {
+export function PublicOrderClient({ store,initialTime }: { store: PublicStore;initialTime:number }) {
+  const paused=!!useSettlement(initialTime)?.paused;
+  const defaultPayment:PublicPaymentMethod=store.qrisAvailable?(paused?"counter_qris":"qris"):"cash";
   const { settings } = store;
   const enabledTypes = [
     settings.allow_dine_in ? { value: "dine_in" as const, label: "Makan di tempat" } : null,
@@ -338,14 +348,14 @@ export function PublicOrderClient({ store }: { store: PublicStore }) {
     settings.store_latitude !== null && settings.store_longitude !== null;
   const cashConfigured = settings.cash_orders_enabled && storeHasLocation;
   const [paymentMethod, setPaymentMethod] = useState<PublicPaymentMethod>(
-    store.qrisAvailable ? "qris" : "cash",
+    defaultPayment,
   );
   const [location, setLocation] = useState<CashLocationInput | null>(null);
   const [locationStatus, setLocationStatus] = useState<
     "idle" | "requesting" | "ready" | "denied" | "error" | "unsupported"
   >("idle");
   const [locationMessage, setLocationMessage] = useState<string | null>(null);
-  const [locationPromptOpen, setLocationPromptOpen] = useState(cashConfigured);
+  const [locationPromptOpen, setLocationPromptOpen] = useState(cashConfigured && !paused);
   const online = useOnlineStatus();
   const [queuedOrders, setQueuedOrders] = useState<QueuedPublicOrder[]>([]);
   const [savedOrder, setSavedOrder] = useState<QueuedPublicOrder | null>(null);
@@ -442,11 +452,14 @@ export function PublicOrderClient({ store }: { store: PublicStore }) {
                   ? `Anda berada ${locationDistance} m dari toko. Tunai hanya tersedia dalam radius ${settings.cash_geofence_radius_m} m.`
                   : null;
   const selectedPaymentAvailable = online
-    ? paymentMethod === "qris"
-      ? store.qrisAvailable
+    ? paymentMethod !== "cash"
+      ? store.qrisAvailable && (paused?paymentMethod==="counter_qris":paymentMethod==="qris")
       : cashEligible
     : paymentMethod === "cash" && cashEligible;
   const storeSlug = store.tenant.slug;
+  useEffect(()=>{
+    if(online&&paymentMethod!=="cash"&&paymentMethod!==defaultPayment)setPaymentMethod(defaultPayment);
+  },[defaultPayment,online,paymentMethod]);
 
   useEffect(() => {
     function refresh() {
@@ -632,7 +645,7 @@ export function PublicOrderClient({ store }: { store: PublicStore }) {
       setLocationStatus("ready");
       setLocationMessage(
         nextAccuracy > 200
-          ? `Akurasi lokasi masih rendah (±${nextAccuracy} m). Coba di area terbuka atau gunakan QRIS.`
+          ? `Akurasi lokasi masih rendah (±${nextAccuracy} m). Coba lagi di area terbuka.`
           : null,
       );
       setLocationPromptOpen(false);
@@ -731,11 +744,12 @@ export function PublicOrderClient({ store }: { store: PublicStore }) {
     setCartOpen(false);
     setShowErrors(false);
     setSyncMessage(null);
-    setPaymentMethod(online && store.qrisAvailable ? "qris" : "cash");
+    setPaymentMethod(online ? defaultPayment : "cash");
     idempotencyKey.current = crypto.randomUUID();
   }
 
   const cartPanelProps: CartPanelProps = {
+    paused,
     store,
     cart,
     itemCount,
@@ -1119,7 +1133,7 @@ export function PublicOrderClient({ store }: { store: PublicStore }) {
               Toko memeriksa jarak perangkat dari lokasi toko. Pembayaran tunai hanya tersedia dalam radius{" "}
               {settings.cash_geofence_radius_m} m.{" "}
               {online
-                ? "QRIS tetap dapat digunakan tanpa lokasi."
+                ? paused?"QRIS online sedang dijeda. Pilih QRIS di kasir jika tersedia.":"QRIS online dapat dipilih tanpa lokasi bila tersedia."
                 : "Saat offline, pesanan tunai memerlukan lokasi perangkat agar dapat disimpan dan diverifikasi ketika terkirim."}
             </p>
             {locationMessage ? (

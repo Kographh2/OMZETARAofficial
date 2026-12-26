@@ -1,3 +1,4 @@
+import {HolidayNotice} from "../../../../src/components/holiday-notice";
 import logo from "../../../../public/brand/omzetara-wordmark.svg";
 import { QrCode, Banknote, Clock3, Coffee, Grid2X2, List, LogOut, Package, Plus, Search, ShoppingBasket, Store, Trash2, UserRound, Utensils } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -212,6 +213,7 @@ export function CashierScreen({
 
   return (
     <div className="cashier-layout">
+      <div style={{maxHeight:"48vh",overflowY:"auto"}}>
       <header className="pos-header">
         <img className="pos-logo" src={logo} alt="OMZETARA"/>
         <div className="pos-store">
@@ -227,6 +229,8 @@ export function CashierScreen({
           <Button disabled={busy} variant="ghost" onClick={onLogout}><LogOut size={17}/>Keluar</Button>
         </div>
       </header>
+      <HolidayNotice staff/>
+      </div>
 
       <div className="pos-workspace">
         <section className="pos-products">

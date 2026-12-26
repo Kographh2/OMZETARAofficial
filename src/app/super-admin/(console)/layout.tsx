@@ -1,3 +1,4 @@
+import {HolidayNotice} from "@/components/holiday-notice";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -82,6 +83,7 @@ export default async function PlatformLayout({ children }: { children: ReactNode
           </div>
         </nav>
       </header>
+      <HolidayNotice staff/>
       <main className="mx-auto w-full max-w-6xl px-4 py-6">{children}</main>
     </div>
   );

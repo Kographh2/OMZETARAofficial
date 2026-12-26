@@ -1,3 +1,5 @@
+import {getPaymentAvailability} from "@/lib/payments";
+import {settlementCalendar} from "@/lib/holiday-settlement";
 import {runQueue} from "@/lib/queue-actions";
 import {PaymentSound} from "@/components/payment-sound";
 import type { Metadata } from "next";
@@ -92,11 +94,13 @@ export default async function OrderDetailPage({
     Boolean(latestQris) &&
     Number.isFinite(latestQrisExpiry) &&
     latestQrisExpiry > Date.now() + 30_000;
+  const counterQris=order.source==="self_order"&&payments.length===0&&
+    settlementCalendar(new Date(order.created_at)).paused&&getPaymentAvailability().enabled;
   const canRetryQris =
     !isPaid &&
     context.access.canWrite &&
     order.status !== "cancelled" &&
-    latestPayment?.payment_method === "qris" &&
+    (counterQris||latestPayment?.payment_method === "qris") &&
     !latestQrisActive;
 
   if (query.display === "1") {
@@ -342,11 +346,11 @@ export default async function OrderDetailPage({
                 <form action={prepareOrderQrisAction}>
                   <input type="hidden" name="orderId" value={order.id} />
                   <SubmitButton size="sm" pendingLabel="Menyiapkan QRIS…">
-                    Buat ulang QRIS
+                    {counterQris?"Tampilkan QRIS di kasir":"Buat ulang QRIS"}
                   </SubmitButton>
                 </form>
                 <p className="mt-1.5 text-2xs leading-4 text-muted">
-                  Gunakan jika QRIS gagal disiapkan atau sudah kedaluwarsa. Nominal mengikuti total pesanan di server.
+                  {counterQris?"Pelanggan membayar di tempat. Cocokkan nomor pesanan, lalu tunjukkan QRIS dari layar kasir.":"Gunakan jika QRIS gagal disiapkan atau sudah kedaluwarsa. Nominal mengikuti total pesanan di server."}
                 </p>
               </div>
             ) : null}

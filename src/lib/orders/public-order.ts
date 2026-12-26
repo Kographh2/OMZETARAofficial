@@ -1,4 +1,5 @@
 import "server-only";
+import {publicPaymentRestriction} from "@/lib/holiday-settlement";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getPublicStore } from "@/lib/storefront";
 import { getPaymentAvailability } from "@/lib/payments";
@@ -24,6 +25,7 @@ export type PublicOrderResult =
       paymentWarning: string | null;
       offline: boolean;
       cashToken: string | null;
+      counterQris?: boolean;
     }
   | { ok: false; error: string; code?: OfflineQueueRejection };
 
@@ -109,7 +111,9 @@ export async function submitPublicOrder(input: {
     return { ok: false, error: store.closedReason ?? "Toko sedang tutup." };
   }
 
-  if (parsed.data.paymentMethod === "qris" && !getPaymentAvailability().enabled) {
+  const restriction=publicPaymentRestriction(parsed.data.paymentMethod);
+  if(restriction)return {ok:false,code:"invalid",error:restriction};
+  if (parsed.data.paymentMethod !== "cash" && !getPaymentAvailability().enabled) {
     return { ok: false, error: "QRIS belum aktif. Pilih pembayaran tunai." };
   }
   if (parsed.data.paymentMethod === "cash") {
@@ -155,6 +159,10 @@ export async function submitPublicOrder(input: {
   }
 
   const order = data as RpcOrderResult;
+  // Hanya kasir yang boleh menyiapkan QRIS untuk pesanan bayar di tempat.
+  if(parsed.data.paymentMethod==="counter_qris"){
+    return {ok:true,order,paymentWarning:null,offline:false,cashToken:null,counterQris:true};
+  }
   let paymentWarning: string | null = null;
   let cashToken: string | null = null;
   try {

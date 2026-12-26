@@ -1,3 +1,4 @@
+import {HolidayNotice} from "@/components/holiday-notice";
 import Link from "next/link";
 import { ArrowRight, Menu } from "lucide-react";
 import { BrandWordmark } from "@/components/brand";
@@ -68,6 +69,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
+      <HolidayNotice/>
       <main className="flex-1">{children}</main>
 
       <footer className="border-t border-line bg-white">

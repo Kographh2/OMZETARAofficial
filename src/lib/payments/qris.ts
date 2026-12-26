@@ -1,4 +1,5 @@
 import "server-only";
+import {onlineQrisNotice} from "@/lib/holiday-settlement";
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/server";
 import {
@@ -119,7 +120,11 @@ export async function prepareQrisPayment(input: {
   orderId: string;
   amountIdr: number;
   source: "self_order" | "pos";
+  counterOnly?: boolean;
 }): Promise<PreparedQrisPayment> {
+  if(input.source==="self_order"&&!input.counterOnly&&onlineQrisNotice()){
+    throw new BinderPayError("HOLIDAY_PAUSE","QRIS online dijeda. Bayar di kasir.");
+  }
   const correlationId = randomUUID();
   let stage = "precheck";
   let existing: QrisPaymentRow | null = null;
@@ -256,7 +261,7 @@ export async function prepareQrisPayment(input: {
       .update({
         provider_reference: providerReference,
         status: "awaiting_customer",
-        metadata: qrisMetadata(qris, input.source),
+        metadata: qrisMetadata(qris, input.source, input.counterOnly?{counter_only:true}:{}),
         updated_at: new Date().toISOString(),
       })
       .eq("id", existing.id)

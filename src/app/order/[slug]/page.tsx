@@ -1,3 +1,4 @@
+import {HolidayNotice} from "@/components/holiday-notice";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Clock, MapPin, Store } from "lucide-react";
@@ -132,8 +133,9 @@ export default async function PublicStorePage({ params }: { params: Promise<{ sl
         </div>
       </div>
 
+      <HolidayNotice initial={Date.now()}/>
       <main className="mx-auto max-w-[1000px] px-4 py-4 sm:py-5">
-        <PublicOrderClient store={store} />
+        <PublicOrderClient store={store} initialTime={Date.now()} />
       </main>
 
       <footer className="border-t border-line bg-white py-5">

@@ -1,4 +1,5 @@
 ﻿"use server";
+import { settlementCalendar } from "@/lib/holiday-settlement";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -109,7 +110,7 @@ export async function prepareOrderQrisAction(formData: FormData): Promise<void> 
   const admin = createAdminClient();
   const { data: order } = await admin
     .from("orders")
-    .select("id, source, status, total_idr, paid_at")
+    .select("id, source, status, total_idr, paid_at, created_at")
     .eq("id", parsed.data.orderId)
     .eq("tenant_id", context.tenant.id)
     .maybeSingle();
@@ -134,6 +135,8 @@ export async function prepareOrderQrisAction(formData: FormData): Promise<void> 
       orderId: order.id,
       amountIdr: Number(order.total_idr),
       source: order.source === "self_order" ? "self_order" : "pos",
+      counterOnly: order.source === "self_order" &&
+        (settlementCalendar().paused || settlementCalendar(new Date(order.created_at)).paused),
     });
   } catch (error) {
       logBinderPayFailure("[order] QRIS ulang", error);

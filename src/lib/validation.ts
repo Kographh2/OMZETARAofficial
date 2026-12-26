@@ -219,7 +219,7 @@ export const publicOrderSchema = z
     customerName: z.string().trim().min(1, "Nama wajib diisi.").max(80),
     customerContact: z.string().trim().max(80).optional(),
     notes: z.string().trim().max(300).optional(),
-    paymentMethod: z.enum(["qris", "cash"]),
+    paymentMethod: z.enum(["qris", "cash", "counter_qris"]),
     location: z
       .object({
         latitude: z.number().finite().min(-90).max(90),

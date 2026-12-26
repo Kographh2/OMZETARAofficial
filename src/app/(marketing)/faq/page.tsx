@@ -10,6 +10,14 @@ export const metadata: Metadata = {
 
 const faqs = [
   {
+    question: "Apakah saya tetap bisa membayar selama libur Natal dan Tahun Baru?",
+    answer: "Ya. Setiap 23–27 Desember dan 31 Desember–3 Januari (WIB), QRIS online dijeda karena penyesuaian jadwal pencairan. Anda dapat membayar tunai atau memindai QRIS langsung di kasir sesuai layanan toko. QRIS online kembali pada 28 Desember dan 4 Januari pukul 00.00 WIB. Jika sudah membayar, cek status bersama kasir sebelum melakukan pembayaran lain.",
+  },
+  {
+    question: "Apa perbedaan pembayaran berhasil dan settlement?",
+    answer: "Pembayaran berhasil berarti transaksi pelanggan sudah terverifikasi. Settlement adalah pencairan dana ke merchant yang jadwalnya dapat berubah saat libur. Lihat pengumuman di dashboard untuk merencanakan pencairan.",
+  },
+  {
     question: "Bagaimana menyalakan antrean beta?",
     answer: "Admin Toko membuka Desktop & tablet, mengisi promosi, lalu menyimpan mode demo antrean. Tombol Antrean muncul otomatis di kasir untuk pesanan baru. Mematikan mode ini menyembunyikan antrean dan QR menu. Transaksi tetap nyata selama demo.",
   },

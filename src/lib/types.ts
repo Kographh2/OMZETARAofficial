@@ -23,7 +23,7 @@ export type PaymentStatus =
 export type OrderType = "dine_in" | "takeaway" | "pickup";
 export type OrderSource = "pos" | "self_order";
 export type DeviceType = "phone_camera" | "hid_scanner" | "customer_display";
-export type PublicPaymentMethod = "qris" | "cash";
+export type PublicPaymentMethod = "qris" | "cash" | "counter_qris";
 
 export interface Profile {
   id: string;

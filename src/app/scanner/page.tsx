@@ -1,3 +1,4 @@
+import { HolidayNotice } from "@/components/holiday-notice";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, LogOut, ShieldCheck, Smartphone } from "lucide-react";
@@ -77,6 +78,7 @@ export default async function ScannerPage({
         </Link>
       </div>
 
+      <HolidayNotice staff initial={Date.now()} />
       <ScannerClient
         deviceName={session.deviceName}
         branchName={session.branchName}

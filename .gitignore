@@ -40,7 +40,7 @@ service-account*.json
 .vercel/
 .supabase/
 supabase/.branches/
-/supabase/migrations/*.sql
+/supabase
 
 # Ekspor data, bukti transaksi, berkas diagnostik dan hasil build lokal
 backups/

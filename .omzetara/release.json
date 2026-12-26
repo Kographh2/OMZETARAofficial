@@ -107,7 +107,7 @@
       "public/sw.js": "0f215f3d02d68bdd77f7433c754b0ce59be01afb375493744f770fc61f1c994b",
       "scripts/_env.mjs": "fcc6806c057fcf1b93d20047494236f708a049472e01776297d0d64a73e827ae",
       "scripts/bootstrap-super-admin.mjs": "91c3a2089fb32e59a7c878cf160230b1a55308d208b377caee3bb6be45a01fac",
-      "scripts/check-repository.mjs": "6ef3662425ba99c0af3cc0a86ae8a8590b01e0dba6d01f3b8980bd63e74938ff",
+      "scripts/check-repository.mjs": "56789d4641e4092f2d24944ed610efcbb8b65b7ad59bb1eee9405a9138e6d818",
       "scripts/generate-brand-assets.mjs": "088f71f28d8b638e1848062a37b76a3721c66d08c305570ec37185cb725fb5f6",
       "scripts/provenance.mjs": "617802bbb93001d1f15ad38954e03f714fb5bf468d4a80ba0c2bd048b967ed92",
       "scripts/seed-demo.mjs": "6e0ae4b6441765835fc5b21c39b2a00d1242c6ddc4d1457d00ad215077505789",
@@ -378,8 +378,8 @@
       "tests/unit/windows-download.test.ts": "7a4a5f56b0080bb96d2d79a02561256ef3aefe04f8fa95a55eea98ac52702cc2",
       "vitest.config.ts": "be925137e63d5509c9c98da5dd2ad765c69db37fd855cf05e285340ad332ab71"
     },
-    "archiveSha256": "45edae854aaee58e42e46d34de6c174880076979517fff811d5776d74e1123b3"
+    "archiveSha256": "6e48481afd8a032ddeb6a96d13de4815c0ce3a4095ba437008bec2c0021c6599"
   },
   "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGI8LM9vFRnrDOdBCdjPW7a79XRF4tB5XYm9+5rIWgv0=\n-----END PUBLIC KEY-----\n",
-  "signature": "cNEbzLQj1E7rQU7jsiz36J+6s35lbvo5CW1oSVGYDIzm6aI9Ze+YDTALnh7+kuX1FmFMRwZ7VxwySVGAxGM/Ag=="
+  "signature": "IZ8Wjlq0CcutoXOpxx22R65V/CNoAVH6gj2BUTJPd6up+ZRgYZ+0ZhfRfxLhh7UsvZaTKqGJ2PAThROayLOGCQ=="
 }

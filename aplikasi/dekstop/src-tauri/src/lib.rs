@@ -27,6 +27,9 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                if let Some(queue) = window.get_webview_window("queue-display") {
+                    let _ = queue.destroy();
+                }
                 if let Some(other) = window.get_webview_window("customer") {
                     let _ = other.destroy();
                 }

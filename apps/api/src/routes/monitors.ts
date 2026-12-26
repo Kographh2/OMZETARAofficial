@@ -18,7 +18,12 @@ export function monitorCode() {
 }
 
 const input = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("start") }).strict(),
+  z
+    .object({
+      action: z.literal("start"),
+      purpose: z.enum(["queue", "qris"]).optional(),
+    })
+    .strict(),
   z.object({ action: z.literal("stop"), id: z.string().uuid() }).strict(),
   z
     .object({
@@ -32,18 +37,40 @@ const input = z.discriminatedUnion("action", [
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 
 export async function monitorRoutes(app: FastifyInstance) {
-  app.post("/v1/queue",{
-    preHandler:auth({tenant:true,branch:true,permission:"orders:write",write:true}),
-    config:{rateLimit:{max:90,timeWindow:60000}}
-  },async(req,reply)=>{
-    const actor=requireUserPrincipal(req);
-    const ctx=req.tenantContext!;
-    const {action,id}=z.object({action:z.enum(["read","call","finish"]),id:z.string().uuid().nullable()}).strict().parse(req.body);
-    const {data,error}=await app.supabase.rpc("queue_control",{p_actor:actor.userId,p_tenant:ctx.tenant.id,p_branch:ctx.branch!.id,p_id:id,p_action:action});
-    reply.header("Cache-Control","no-store");
-    if(error)throw new AppError("DATABASE_ERROR","Periksa layanan antrean.",503);
-    return sendData(reply,req,{board:data});
-  });
+  app.post(
+    "/v1/queue",
+    {
+      preHandler: auth({
+        tenant: true,
+        branch: true,
+        permission: "orders:write",
+        write: true,
+      }),
+      config: { rateLimit: { max: 90, timeWindow: 60000 } },
+    },
+    async (req, reply) => {
+      const actor = requireUserPrincipal(req);
+      const ctx = req.tenantContext!;
+      const { action, id } = z
+        .object({
+          action: z.enum(["read", "call", "finish"]),
+          id: z.string().uuid().nullable(),
+        })
+        .strict()
+        .parse(req.body);
+      const { data, error } = await app.supabase.rpc("queue_control", {
+        p_actor: actor.userId,
+        p_tenant: ctx.tenant.id,
+        p_branch: ctx.branch!.id,
+        p_id: id,
+        p_action: action,
+      });
+      reply.header("Cache-Control", "no-store");
+      if (error)
+        throw new AppError("DATABASE_ERROR", "Periksa layanan antrean.", 503);
+      return sendData(reply, req, { board: data });
+    },
+  );
   app.post(
     "/v1/monitors",
     {
@@ -66,16 +93,24 @@ export async function monitorRoutes(app: FastifyInstance) {
           403,
         );
       const body = input.parse(req.body);
+      const tv = randomBytes(6).toString("hex");
       const ticket =
         body.action === "start"
-          ? { challenge: randomBytes(32).toString("hex"), code: monitorCode() }
+          ? {
+              tv: tv.toUpperCase(),
+              challenge: hash("tv:" + tv),
+              code: monitorCode(),
+            }
           : null;
       const { data, error } = await app.supabase.rpc("qris_monitor_control", {
         p_actor: actor.userId,
         p_tenant: ctx.tenant.id,
         p_branch: ctx.branch!.id,
         p_device: hash(device),
-        p_action: body.action,
+        p_action:
+          body.action === "start" && body.purpose === "queue"
+            ? "start_queue"
+            : body.action,
         p_id: body.action === "start" ? null : body.id,
         p_challenge: ticket ? hash(ticket.challenge) : null,
         p_code: ticket ? hash(ticket.challenge + ":" + ticket.code) : null,

@@ -184,7 +184,7 @@ Admin Toko membuka **Desktop & tablet → Antrean & layar pelanggan**, mengisi p
 
 Kasir dapat memilih **Panggil**, **Ulangi** dan **Selesai antrean**. Suara memakai sintesis bahasa Indonesia yang tersedia di perangkat. Penutupan nomor tidak melunasi atau menyelesaikan pesanan. Lakukan perubahan status melalui alur pesanan yang benar.
 
-Layar pelanggan menampilkan nomor, promosi toko, identitas OMZETARA dan QR menu saat pemesanan online aktif. Layar pasangan memprioritaskan QRIS ketika ada pembayaran. Pelanggan dapat mengaktifkan suara dan menyimpan pintasan status pesanan. Browser dapat menjeda pembaruan ketika halaman berada di latar belakang atau ditutup.
+Layar pelanggan menampilkan nomor, promosi toko, identitas OMZETARA dan QR menu saat pemesanan online aktif. Monitor 2 · Antrean tetap menampilkan nomor selama pembayaran. Pasangkan Layar QRIS pada perangkat terpisah melalui browser atau kabel. Pelanggan dapat mengaktifkan suara dan menyimpan pintasan status pesanan. Browser dapat menjeda pembaruan ketika halaman berada di latar belakang atau ditutup.
 
 ### Pemeriksaan sebelum rilis
 

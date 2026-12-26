@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {useDisplay,type QrView} from "./components/CustomerDisplay";
 import {QrisPanel} from "./components/QrisPanel";
 import {useMonitorPairing} from "./components/MonitorPairing";
-import {cartSubtotal} from "./lib/pos/cart";
 import { api } from "./lib/api/api";
 import { ApiError, installation } from "./lib/api/client";
 import { chooseCashierAccess } from "./lib/auth/permissions";
@@ -92,19 +91,20 @@ export default function App() {
     const result=await queueRequest<{board:Board|null}>("/v1/queue",{token:tokens!.accessToken,tenantId:cashier!.tenant.id,method:"POST",body:{action,id},timeoutMs:7000});
     return result.board?{...result.board,menuBase:__MENU_BASE__}:null;
   });
-  const wired=useDisplay(cashier ? {
-    board:queue.board,
-    store:cashier.branch?.name || cashier.tenant.name,
-    total:thanks?.total_idr ?? visibleOrder?.total_idr ?? cartSubtotal(cart),
-    lines:visibleOrder ? (visibleOrder.items??[]).map(i=>({name:i.product_name||"Produk",count:i.quantity,amount:i.total_idr})) :
-      screen==="cashier"?cart.map(l=>({name:l.product.name,count:l.quantity,amount:l.quantity*l.product.price_idr})):[],
-    state:thanks?"paid":visibleOrder?method:"cart",
-    qr:visibleOrder && method==="qris"?qr:null,
-  }:null);
+  const displayStore=cashier?.branch?.name || cashier?.tenant.name || "";
+  const queueWire=useDisplay(cashier&&queue.board?{
+    board:queue.board,store:displayStore,total:0,lines:[],state:"cart",
+  }:null,"queue");
+  const wired=useDisplay(cashier?{
+    store:displayStore,lines:[],total:visibleOrder?.total_idr??thanks?.total_idr??0,
+    state:thanks?.payments?.some(p=>p.payment_method==="qris"&&p.status==="paid")?"paid":visibleOrder&&method==="qris"?"qris":"cart",
+    qr:visibleOrder&&method==="qris"?qr:null,
+  }:null,"qris");
   const remotePayment=thanks?.payments?.find(p=>p.payment_method==="qris"&&p.status==="paid")?.id ??
     (visibleOrder && method==="qris" ? qr?.paymentId : null);
-  const pairing=useMonitorPairing(tokens?.accessToken??"",cashier?.tenant.id??"",remotePayment??null,wired);
-  const monitor=<><QueuePanel queue={queue}/>{pairing.button}</>;
+  const pairing=useMonitorPairing(tokens?.accessToken??"",cashier?.tenant.id??"",remotePayment??null,wired,"qris");
+  const queuePair=useMonitorPairing(tokens?.accessToken??"",queue.board?cashier?.tenant.id??"":"",null,queueWire,"queue");
+  const monitor=<><QueuePanel queue={queue}/>{queue.board&&queuePair.button}{pairing.button}</>;
   const [paying, setPaying] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
@@ -596,7 +596,7 @@ export default function App() {
   };
 
   const handleLogout = async () => {
-    void pairing.stop();
+    void pairing.stop();void queuePair.stop();
     resetKeys();
     await tokenStore.clear().catch(() => undefined);
     clearMeta();
@@ -618,7 +618,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {pairing.popup}
+      {pairing.popup}{queuePair.popup}
       {notice && screen !== "login" ? <div className="toast" role="status">{notice}</div> : null}
 
       {screen === "login" ? (
@@ -642,9 +642,9 @@ export default function App() {
       {screen === "cashier" && cashier ? (
         pendingOrder ? (
           method==="qris" ? <QrisPanel order={pendingOrder} token={tokens?.accessToken??""}
-            tenantId={cashier.tenant.id} monitor={monitor} onPaid={finishOrder}
+            tenantId={cashier.tenant.id} monitor={pairing.button} onPaid={finishOrder}
             onLeave={handleCancelPayment} onQr={setQr}/> :
-          <CashPaymentPanel monitor={monitor}
+          <CashPaymentPanel monitor={pairing.button}
             order={pendingOrder}
             busy={paying}
             error={checkoutError}

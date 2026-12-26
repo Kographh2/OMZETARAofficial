@@ -15,15 +15,17 @@
 
 ## Penggunaan di Windows
 
-Unduh installer dari `/download`, jalankan pemasang, lalu buka OMZETARA Kasir dari Start Menu. Untuk monitor kabel, tekan Windows + P dan pilih Extend (Perluas). Klik Monitor 2 lalu pilih Gunakan monitor kabel.
+Unduh installer dari `/download`, jalankan pemasang, lalu buka OMZETARA Kasir dari Start Menu. Untuk monitor kabel, tekan Windows + P dan pilih Extend (Perluas). Pilih **Monitor 2 · Antrean** atau **Layar QRIS**, kemudian pilih **Gunakan monitor kabel**. Windows memakai monitor eksternal kosong. Dua tampilan kabel bersamaan membutuhkan dua monitor eksternal dalam mode Extend. Jika hanya ada satu, gunakan browser perangkat lain untuk layar kedua. Sambungan kabel lokal tidak perlu memasukkan kode.
 
-## Monitor 2 lewat HP atau tablet
+## Pairing lewat TV Android, HP dan tablet
 
-1. Terapkan [migrasi 0018](../supabase/migrations/0018_qris_monitors.sql) setelah 0017. Deploy web Next.js pada HTTPS product.omzetara.biz.id dan API yang melayani POST /v1/monitors dengan proyek Supabase yang sama. Versi kasir tablet menggunakan [build web tablet](../aplikasi/tablet/README.md).
-2. Di Pengaturan toko, centang Aktifkan layar pelanggan. Gunakan aplikasi kasir yang sudah diaktivasi untuk cabang tersebut. Buka Monitor 2 di atas keranjang.
-3. Pindai QR pada popup dengan kamera perangkat layar pelanggan. Buka https://product.omzetara.biz.id/pairing/logincredential beserta fragmen dari QR, lalu masukkan enam karakter di bawah QR. Jangan membagikan tautan atau kode. Kode sekali pakai kedaluwarsa setelah tiga menit atau lima kesalahan.
-4. Browser mendapat cookie khusus layar tanpa akun. Kasir desktop mengarahkan ke /qris/app/dekstop dan kasir tablet ke /qris/app/tablet. Biarkan halaman terbuka. Coba transaksi sandbox dan pastikan nominal cocok. Hindari transaksi nyata saat pengujian.
-5. Putuskan layar dari aplikasi atau HP setelah selesai. Sesi berlaku maksimal delapan jam, satu layar per instalasi. QR baru mengganti sesi lama. Jika kasir berhenti mengirim pembaruan, QR disembunyikan setelah 15 detik dan sesi berakhir setelah 45 detik. Jika jaringan layar gagal, halaman menyembunyikan QR dan mencoba kembali.
+1. Terapkan migrasi Supabase berurutan sampai [0022](../supabase/migrations/0022_display_roles.sql). Deploy API dan web HTTPS dari versi yang sama. Pasang Windows 0.4.0 atau gunakan [build web tablet](../aplikasi/tablet/README.md) terbaru.
+2. Aktifkan layar pelanggan di pengaturan toko. Untuk antrean, aktifkan juga mode beta di **Desktop & tablet**. Gunakan kasir yang teraktivasi di cabang yang benar.
+3. Pilih **Monitor 2 · Antrean** untuk nomor, promosi dan QR menu. Pilih **Layar QRIS** untuk kode pembayaran. Klik **Hubungkan via browser** pada masing-masing pilihan.
+4. HP atau tablet dapat memindai QR sesi. Jika TV tidak memiliki kamera, buka [halaman pairing](https://product.omzetara.biz.id/pairing/logincredential) di browser TV dan ketik ID layar 12 karakter dari kasir. Gunakan browser modern yang mengizinkan cookie dan JavaScript.
+5. Masukkan enam karakter verifikasi dari dialog yang sama. Kode berlaku sekali selama tiga menit dengan maksimal lima percobaan. Jangan membagikan foto atau tautan pairing. Layar tidak perlu akun kasir.
+6. Gunakan perangkat atau profil browser berbeda untuk kedua layar. Satu profil menyimpan satu cookie layar. Sesi maksimal delapan jam. QR baru mengganti sesi untuk fungsi tersebut saja. Tutup sesi lewat **Putuskan layar**. Jika kasir berhenti memperbarui sesi, layar menyembunyikan QR setelah 15 detik dan sesi berakhir setelah 45 detik.
+7. Untuk pengujian terisolasi pada PostgreSQL kosong, jalankan berurutan `tests/queue-fixture.sql`, `tests/display-fixture.sql`, migrasi 0018, 0021, 0022 dan `tests/display-roles.sql`. Jangan menjalankan fixture pada database operasional.
 
 Masukkan produk lalu pilih QRIS. Periksa nominal akhir di layar sebelum pelanggan memindai. Tunggu konfirmasi lunas dari server. Jika layar ditutup, buka kembali pesanan melalui riwayat.
 

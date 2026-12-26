@@ -206,6 +206,9 @@
   }
 }
 
+.pos-side nav {display:grid;gap:7px;grid-template-columns:1fr 1fr}
+.pos-side nav button:first-child {grid-column:1/-1}
+.pos-side nav .monitor-toggle {padding:8px 6px;font-size:13px;white-space:normal;line-height:1.35}
 .pos-side nav .monitor-toggle {
   width: 100%;
 }

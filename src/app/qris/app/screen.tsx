@@ -7,6 +7,7 @@ import { CircleCheck, MonitorSmartphone } from "lucide-react";
 import { BrandWordmark } from "@/components/brand";
 
 type View = {
+  purpose?:"queue"|"qris";
   board?: Board;
   store: string;
   platform: "desktop" | "tablet";
@@ -41,7 +42,7 @@ export default function Screen({ platform }: { platform: View["platform"] }) {
       try {
         const r = await fetch("/api/monitor", {
           cache: "no-store",
-          signal: AbortSignal.timeout(6500),
+          signal: AbortSignal.timeout?.(6500),
         });
         if (stopped) return;
         if (r.status === 401) {
@@ -124,6 +125,8 @@ export default function Screen({ platform }: { platform: View["platform"] }) {
           </>
         ) : view.state==="idle" && view.board ? (
           <QueueBoard board={view.board}/>
+        ) : view.state==="idle"&&view.purpose==="queue" ? (
+          <p>Menunggu antrean aktif dari kasir.</p>
         ) : view.state === "idle" ? (
           <>
             <MonitorSmartphone size={56} className="text-accent" />

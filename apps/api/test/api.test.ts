@@ -110,13 +110,19 @@ describe("OMZETARA API foundation", () => {
     expect(rpc).not.toHaveBeenCalled();
     const result=await post({action:"start"});
     expect(result.statusCode).toBe(200);
-    const {challenge,code}=result.json().data;
+    const {challenge,code,tv}=result.json().data;
+    expect(tv).toMatch(/^[0-9A-F]{12}$/);
+    expect(challenge).toBe(digest("tv:"+tv.toLowerCase()));
     expect(code).toMatch(/^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{6}$/);
     expect(challenge).toMatch(/^[a-f0-9]{64}$/);
     expect(rpc).toHaveBeenCalledWith("qris_monitor_control",expect.objectContaining({
       p_actor:"u1",p_branch:"b1",p_tenant:"t1",p_device:digest("pos_test"),
       p_challenge:digest(challenge),p_code:digest(challenge+":"+code)
     }));
+    expect((await post({action:"start",purpose:"queue"})).statusCode).toBe(200);
+    expect(rpc).toHaveBeenLastCalledWith("qris_monitor_control",expect.objectContaining({p_action:"start_queue",p_payment:null}));
+    expect((await post({action:"start",purpose:"qris"})).statusCode).toBe(200);
+    expect(rpc).toHaveBeenLastCalledWith("qris_monitor_control",expect.objectContaining({p_action:"start"}));
   });
 
   it("only issues QRIS for the assigned branch and reuses an active reference", async () => {

@@ -5,12 +5,14 @@ import { ScanLine } from "lucide-react";
 
 export default function Pairing() {
   const [challenge, setChallenge] = useState<string | null>(null);
+  const [tv, setTv] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     const sync = () => {
       const key = location.hash.slice(1);
+      setTv("");
       setChallenge(/^[a-f0-9]{64}$/.test(key) ? key : "");
       setError("");
       setCode("");
@@ -24,18 +26,13 @@ export default function Pairing() {
       <div className="w-full max-w-md rounded-lg border border-line bg-white p-6 sm:p-9">
         <BrandWordmark />
         <div className="mb-4 mt-8 flex items-center gap-2 text-sm font-semibold text-accent">
-          <ScanLine size={20} /> Monitor 2
+          <ScanLine size={20} /> Layar pelanggan
         </div>
         <h1 className="text-2xl font-semibold text-ink">
-          Hubungkan layar QRIS
+          Hubungkan layar antrean atau QRIS
         </h1>
         {challenge === null ? (
           <p>Memuat...</p>
-        ) : !challenge ? (
-          <p className="mt-3 text-muted">
-            Di kasir, buka Monitor 2. Pindai QR dengan kamera HP atau tablet
-            ini, lalu buka tautannya.
-          </p>
         ) : (
           <form
             className="mt-4 space-y-5"
@@ -48,8 +45,8 @@ export default function Pairing() {
                 const res = await fetch("/api/monitor", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ challenge, code }),
-                  signal: AbortSignal.timeout(12000),
+                  body: JSON.stringify({ challenge: challenge || tv, code }),
+                  signal: AbortSignal.timeout?.(12000),
                 });
                 if (res.ok) {
                   const data = await res.json();
@@ -70,6 +67,32 @@ export default function Pairing() {
               }
             }}
           >
+            {!challenge && (
+              <div>
+                <p className="mb-4 text-sm leading-6 text-muted">
+                  Di kasir, pilih Monitor 2 · Antrean atau Layar QRIS, lalu
+                  Hubungkan via browser. Pindai QR atau gunakan ID layar untuk
+                  TV tanpa kamera.
+                </p>
+                <label htmlFor="tv" className="text-sm">
+                  ID layar (12 karakter)
+                </label>
+                <input
+                  id="tv"
+                  type="text"
+                  autoComplete="off"
+                  required
+                  maxLength={12}
+                  value={tv}
+                  onChange={(e) =>
+                    setTv(
+                      e.target.value.toUpperCase().replace(/[^0-9A-F]/g, ""),
+                    )
+                  }
+                  className="mt-2 w-full rounded-md border border-line p-3 text-center font-mono text-xl tracking-wider"
+                />
+              </div>
+            )}
             <label
               className="block text-sm leading-6 text-muted"
               htmlFor="code"
@@ -99,7 +122,9 @@ export default function Pairing() {
             )}
             <button
               className="w-full rounded-md bg-ink py-3 font-semibold text-white disabled:opacity-50"
-              disabled={busy || code.length !== 6}
+              disabled={
+                busy || code.length !== 6 || (!challenge && tv.length !== 12)
+              }
             >
               {busy ? "Menghubungkan..." : "Hubungkan layar"}
             </button>

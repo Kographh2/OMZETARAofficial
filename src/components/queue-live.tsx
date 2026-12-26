@@ -275,7 +275,7 @@ export function QueuePanel({
             Buka layar pelanggan
           </a>
         ) : (
-          <p>Monitor 2 kabel menampilkan antrean saat keranjang kosong.</p>
+          <p>Pilih Monitor 2 · Antrean untuk menghubungkan TV atau monitor kabel.</p>
         )}
         <p style={{ margin: "12px 0", fontSize: 14 }}>
           Panggilan memakai suara perangkat. Selesai antrean hanya menghapus

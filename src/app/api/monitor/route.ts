@@ -1,4 +1,4 @@
-import {getAppUrl} from "@/lib/config";
+import { getAppUrl } from "@/lib/config";
 import { createHash, randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -9,7 +9,10 @@ const name = "omz_qris_view";
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const secret = z.string().regex(/^[a-f0-9]{64}$/);
 const claim = z
-  .object({ challenge: secret, code: z.string().regex(/^[A-Z0-9]{6}$/) })
+  .object({
+    challenge: z.union([secret, z.string().regex(/^[a-fA-F0-9]{12}$/)]),
+    code: z.string().regex(/^[A-Z0-9]{6}$/),
+  })
   .strict();
 const json = (body: unknown, status = 200) =>
   NextResponse.json(body, {
@@ -37,7 +40,11 @@ export async function POST(req: NextRequest) {
     return json({}, 429);
   const body = claim.safeParse(await req.json().catch(() => null));
   if (!body.success) return json({}, 400);
-  const { challenge, code } = body.data;
+  const { code } = body.data;
+  const challenge =
+    body.data.challenge.length === 12
+      ? hash("tv:" + body.data.challenge.toLowerCase())
+      : body.data.challenge;
   const viewer = randomBytes(32).toString("hex");
   const { data, error } = await createAdminClient().rpc("qris_monitor_claim", {
     p_challenge: hash(challenge),
@@ -68,9 +75,12 @@ export async function GET(req: NextRequest) {
   });
   if (error) return json({}, 503);
   if (!data) return json({}, 401);
-  if(data.state==="idle"){
-    const {data:board}=await createAdminClient().rpc("queue_monitor",{p_viewer:hash(key.data)});
-    if(board)return json({...data,board:{...board,menuBase:getAppUrl()}});
+  if (data.state === "idle" && data.purpose !== "qris") {
+    const { data: board } = await createAdminClient().rpc("queue_monitor", {
+      p_viewer: hash(key.data),
+    });
+    if (board)
+      return json({ ...data, board: { ...board, menuBase: getAppUrl() } });
   }
   return json(data);
 }

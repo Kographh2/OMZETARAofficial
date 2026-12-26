@@ -5,8 +5,14 @@ pub async fn customer_window(
     window: WebviewWindow,
     channel: String,
     action: String,
+    purpose: String,
 ) -> Result<bool, String> {
-    let display = window.get_webview_window("customer");
+    let (label, other) = match purpose.as_str() {
+        "queue" => ("queue-display", "customer"),
+        "qris" => ("customer", "queue-display"),
+        _ => return Err("Jenis layar tidak valid.".into()),
+    };
+    let display = window.get_webview_window(label);
     if action == "close" {
         if let Some(display) = display {
             display.destroy().map_err(|_| "Layar gagal ditutup.")?;
@@ -27,16 +33,21 @@ pub async fn customer_window(
         .ok()
         .flatten()
         .ok_or("Monitor kasir tidak ditemukan.")?;
+    let occupied = window.get_webview_window(other)
+        .and_then(|w| w.current_monitor().ok().flatten());
+    let selected = display.as_ref().and_then(|w| w.current_monitor().ok().flatten());
     let target = window
         .available_monitors()
         .map_err(|_| "Daftar monitor tidak dapat dibaca.")?
         .into_iter()
-        .find(|m| m.position() != current.position());
+        .find(|m| m.position() != current.position()
+            && occupied.as_ref().map_or(true, |used| used.position()!=m.position())
+            && (action!="check" || selected.as_ref().is_some_and(|s| s.position()==m.position())));
     let Some(monitor) = target else {
         if let Some(display) = display {
             let _ = display.destroy();
         }
-        return Err("Monitor kedua tidak ditemukan. Sambungkan layar, lalu pilih Extend dengan Windows + P.".into());
+        return Err("Tidak ada monitor kosong. Pilih Extend lewat Windows + P, tutup layar kabel lain atau gunakan browser.".into());
     };
     if action == "check" {
         return Ok(true);
@@ -45,7 +56,7 @@ pub async fn customer_window(
         display.destroy().map_err(|_| "Tutup layar sebelumnya.")?;
     }
     let display =
-        WebviewWindowBuilder::new(&window, "customer", WebviewUrl::App("index.html".into()))
+        WebviewWindowBuilder::new(&window, label, WebviewUrl::App("index.html".into()))
             .initialization_script(format!("window.__OMZ_DISPLAY__='{channel}';"))
             .title("OMZETARA Pelanggan")
             .decorations(false)

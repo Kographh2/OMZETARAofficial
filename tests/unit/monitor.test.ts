@@ -42,6 +42,23 @@ describe("Monitor 2 viewer", () => {
     expect(await (await GET(request())).json()).toEqual({state:"qris"});
     expect(rpc).toHaveBeenLastCalledWith("qris_monitor_read",{p_viewer:digest(challenge)});
   });
+  it("verifies the TV identifier with the same one-time challenge and code",async()=>{
+    const tv="AB1234CD5678";
+    const key=digest("tv:"+tv.toLowerCase());
+    rpc.mockResolvedValueOnce({data:"desktop",error:null});
+    const response=await POST(new NextRequest(url,{
+      method:"POST",headers:{host,origin:"https://"+host,"Content-Type":"application/json"},
+      body:JSON.stringify({challenge:tv,code})
+    }));
+    expect(response.status).toBe(200);
+    expect(rpc).toHaveBeenLastCalledWith("qris_monitor_claim",expect.objectContaining({p_challenge:digest(key),p_code:digest(key+":"+code)}));
+  });
+  it("keeps a dedicated QRIS viewer idle without reading queue data",async()=>{
+    rpc.mockResolvedValueOnce({data:{state:"idle",purpose:"qris"},error:null});
+    const res=await GET(new NextRequest(url,{headers:{cookie:"omz_qris_view="+challenge}}));
+    expect(await res.json()).toEqual({state:"idle",purpose:"qris"});
+    expect(rpc).toHaveBeenLastCalledWith("qris_monitor_read",{p_viewer:digest(challenge)});
+  });
   it.each([
     ["desktop", "dekstop"],
     ["tablet", "tablet"],

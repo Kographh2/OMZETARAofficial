@@ -1,4 +1,13 @@
 "use client";
+import {OrderLayer} from "./order-layer";
+
+// Browser lama dapat menyediakan getRandomValues tanpa randomUUID.
+function orderKey(){
+ if(typeof crypto.randomUUID==="function")return crypto.randomUUID();
+ const bytes=crypto.getRandomValues(new Uint8Array(16));
+ bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+ return Array.from(bytes,(v,i)=>([4,6,8,10].includes(i)?"-":"")+v.toString(16).padStart(2,"0")).join("");
+}
 import {useSettlement} from "@/components/holiday-notice";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -139,11 +148,11 @@ function CartPanel({
   ].filter(Boolean) as { value: OrderType; label: string }[];
 
   return (
-    <form action={submitPublicOrderAction} onSubmit={onSubmit} className="flex h-full flex-col">
+    <form action={submitPublicOrderAction} onSubmit={onSubmit} className="flex h-full min-h-0 flex-col overflow-hidden">
       <input type="hidden" name="slug" value={store.tenant.slug} />
       <input type="hidden" name="payload" value={JSON.stringify(payload)} />
       <OrderSubmitOverlay />
-      <div className="flex-1 overflow-y-auto">
+      <div data-order-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain" style={{WebkitOverflowScrolling:"touch"}}>
         <div className="border-b border-line px-4 py-3">
           <h2 className="text-sm font-semibold text-ink">Pesanan Anda</h2>
           <p className="mt-0.5 text-2xs text-muted">{itemCount} item · {store.tenant.name}</p>
@@ -297,7 +306,7 @@ function CartPanel({
         </div>
       </div>
 
-      <div className="border-t border-line bg-white p-3">
+      <div className="shrink-0 border-t border-line bg-white p-3" style={{paddingBottom:"max(12px, env(safe-area-inset-bottom))"}}>
         <SubmitButton
           className="w-full store-button border-transparent"
           size="lg"
@@ -343,7 +352,8 @@ export function PublicOrderClient({ store,initialTime }: { store: PublicStore;in
   const [selectedValues, setSelectedValues] = useState<string[]>([]);
   const [optionError, setOptionError] = useState<string | null>(null);
   const [showErrors, setShowErrors] = useState(false);
-  const idempotencyKey = useRef(crypto.randomUUID());
+  const idempotencyKey = useRef("");
+  if(!idempotencyKey.current)idempotencyKey.current=orderKey();
   const storeHasLocation =
     settings.store_latitude !== null && settings.store_longitude !== null;
   const cashConfigured = settings.cash_orders_enabled && storeHasLocation;
@@ -692,6 +702,8 @@ export function PublicOrderClient({ store,initialTime }: { store: PublicStore;in
     setShowErrors(true);
     if (!ready || !store.orderingOpen) {
       event.preventDefault();
+      if(!nameMissing&&!phoneMissing&&paymentMethod==="cash"&&!cashEligible&&cashConfigured)setLocationPromptOpen(true);
+      else if(nameMissing||phoneMissing)event.currentTarget.querySelector<HTMLInputElement>(nameMissing?"#customerName":"#customerContact")?.focus();
       return;
     }
     if (online) return;
@@ -745,7 +757,7 @@ export function PublicOrderClient({ store,initialTime }: { store: PublicStore;in
     setShowErrors(false);
     setSyncMessage(null);
     setPaymentMethod(online ? defaultPayment : "cash");
-    idempotencyKey.current = crypto.randomUUID();
+    idempotencyKey.current = orderKey();
   }
 
   const cartPanelProps: CartPanelProps = {
@@ -995,8 +1007,8 @@ export function PublicOrderClient({ store,initialTime }: { store: PublicStore;in
         </div>
 
         <aside className="hidden lg:block">
-          <div className="sticky top-4 max-h-[calc(100vh-2rem)] overflow-hidden rounded border border-line bg-white shadow-panel">
-            <CartPanel {...cartPanelProps} />
+          <div className="sticky top-4 h-[calc(100vh-2rem)] supports-[height:100dvh]:h-[calc(100dvh-2rem)] overflow-hidden rounded border border-line bg-white shadow-panel">
+            {!cartOpen&&<CartPanel {...cartPanelProps} />}
           </div>
         </aside>
       </div>
@@ -1011,9 +1023,9 @@ export function PublicOrderClient({ store,initialTime }: { store: PublicStore;in
       ) : null}
 
       {cartOpen ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center lg:hidden">
+        <OrderLayer label="Lihat pesanan" mobile sheet onClose={()=>setCartOpen(false)}>
           <button type="button" className="absolute inset-0 bg-ink/40" aria-label="Tutup keranjang" onClick={() => setCartOpen(false)} />
-          <div className="relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-lg bg-white">
+          <div className="relative flex h-[95%] min-h-0 w-full flex-col overflow-hidden rounded-t-lg bg-white">
             <div className="flex justify-end border-b border-line p-2">
               <button type="button" onClick={() => setCartOpen(false)} className="rounded p-1.5 text-muted hover:bg-paper" aria-label="Tutup">
                 <X className="h-4 w-4" />
@@ -1021,7 +1033,7 @@ export function PublicOrderClient({ store,initialTime }: { store: PublicStore;in
             </div>
             <div className="min-h-0 flex-1 overflow-hidden"><CartPanel {...cartPanelProps} /></div>
           </div>
-        </div>
+        </OrderLayer>
       ) : null}
 
       {!store.orderingOpen ? (
@@ -1032,9 +1044,9 @@ export function PublicOrderClient({ store,initialTime }: { store: PublicStore;in
       ) : null}
 
       {selectedProduct ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+        <OrderLayer label="Pilihan produk" sheet onClose={()=>setSelectedProduct(null)}>
           <button type="button" className="absolute inset-0 bg-ink/40" aria-label="Tutup pilihan" onClick={() => setSelectedProduct(null)} />
-          <div className="relative max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-lg border border-line bg-white sm:rounded-lg">
+          <div className="relative max-h-[95%] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-lg border border-line bg-white sm:rounded-lg">
             <div className="flex items-start justify-between border-b border-line px-4 py-3">
               <div>
                 <h2 className="text-sm font-semibold text-ink">{selectedProduct.name}</h2>
@@ -1075,12 +1087,12 @@ export function PublicOrderClient({ store,initialTime }: { store: PublicStore;in
               </button>
             </div>
           </div>
-        </div>
+        </OrderLayer>
       ) : null}
       {savedOrder ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+        <OrderLayer label="Pesanan tersimpan" onClose={()=>setSavedOrder(null)}>
           <div className="absolute inset-0 bg-ink/40" aria-hidden />
-          <div className="relative w-full max-w-sm rounded border border-line bg-white p-4 shadow-panel">
+          <div className="relative max-h-[95%] w-full max-w-sm overflow-y-auto overscroll-contain rounded border border-line bg-white p-4 shadow-panel">
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-warningSoft text-warning">
               <CloudOff className="h-5 w-5" />
             </span>
@@ -1108,18 +1120,18 @@ export function PublicOrderClient({ store,initialTime }: { store: PublicStore;in
               Pembayaran belum lunas. Bayar tunai di kasir setelah pesanan diterima.
             </p>
           </div>
-        </div>
+        </OrderLayer>
       ) : null}
 
       {locationPromptOpen && cashConfigured ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+        <OrderLayer label="Periksa lokasi" onClose={()=>setLocationPromptOpen(false)}>
           <button
             type="button"
             className="absolute inset-0 bg-ink/40"
             aria-label="Tutup pemeriksaan lokasi"
             onClick={() => setLocationPromptOpen(false)}
           />
-          <div className="relative w-full max-w-sm rounded border border-line bg-white p-4 shadow-panel">
+          <div className="relative max-h-[95%] w-full max-w-sm overflow-y-auto overscroll-contain rounded border border-line bg-white p-4 shadow-panel">
             <div className="flex items-start justify-between gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-paper text-accent">
                 <MapPin className="h-4 w-4" />
@@ -1159,7 +1171,7 @@ export function PublicOrderClient({ store,initialTime }: { store: PublicStore;in
               </button>
             </div>
           </div>
-        </div>
+        </OrderLayer>
       ) : null}
     </div>
   );

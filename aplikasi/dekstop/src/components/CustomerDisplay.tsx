@@ -21,7 +21,7 @@ export type Sale = {
   qr?: QrView | null;
 };
 
-export function useDisplay(sale: Sale | null) {
+export function useDisplay(sale: Sale | null, purpose:"queue"|"qris") {
   const [active, setActive] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,7 +36,7 @@ export function useDisplay(sale: Sale | null) {
     if (!sale && active) {
       setActive(false);
       void invoke("customer_window", {
-        channel: channel.current,
+        channel: channel.current, purpose,
         action: "close",
       }).catch(() => undefined);
     }
@@ -54,7 +54,7 @@ export function useDisplay(sale: Sale | null) {
       sync();
       try {
         const present = await invoke<boolean>("customer_window", {
-          channel: name,
+          channel: name, purpose,
           action: "check",
         });
         if (!stopped && !present) setActive(false);
@@ -81,7 +81,7 @@ export function useDisplay(sale: Sale | null) {
       setActive(
         await invoke<boolean>("customer_window", {
           action: active ? "close" : "open",
-          channel: channel.current,
+          channel: channel.current, purpose,
         }),
       );
     } catch (error) {
@@ -168,10 +168,10 @@ export function CustomerDisplay({ channel }: { channel: string }) {
         <img width="190" src={logo} alt="OMZETARA" />
         <strong>{sale?.store}</strong>
       </header>
-      {sale?.board && !sale.lines.length && sale.state==="cart" ? <QueueBoard board={sale.board}/> : !sale || (!sale.lines.length && sale.state === "cart") ? (
+      {sale?.board ? <QueueBoard board={sale.board}/> : !sale || (!sale.lines.length && sale.state === "cart") ? (
         <section className="display-center">
           <h1>Selamat datang</h1>
-          <p>Belanja Anda akan tampil di sini.</p>
+          <p>Menunggu kasir.</p>
         </section>
       ) : sale.state === "paid" ? (
         <section className="display-center">

@@ -27,7 +27,7 @@ const faqs = [
   },
   {
     question: "Apa yang muncul di layar pelanggan?",
-    answer: "Di web pilih Buka layar pelanggan dan pindahkan jendelanya ke monitor kedua. Di Windows, gunakan Monitor 2 kabel saat keranjang kosong. Layar memuat nomor, promosi toko dan pesan OMZETARA. QR menu muncul jika toko menerima pesanan online. QR menu berbeda dari QRIS pembayaran.",
+    answer: "Di web pilih Buka layar pelanggan dan pindahkan jendelanya ke monitor kedua. Di aplikasi, pilih Monitor 2 · Antrean untuk layar antrean dan Layar QRIS untuk pembayaran. Keduanya bisa aktif bersamaan melalui browser terpisah atau monitor kabel Windows. Untuk TV tanpa kamera, masukkan ID layar dan kode verifikasi pada halaman pairing. Layar memuat nomor, promosi toko dan pesan OMZETARA. QR menu muncul jika toko menerima pesanan online. QR menu berbeda dari QRIS pembayaran.",
   },
   {
     question: "Bagaimana saya tahu pesanan sudah siap?",

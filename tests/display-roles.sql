@@ -1,0 +1,32 @@
+do $$
+declare t uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid();
+ i uuid:=gen_random_uuid(); q uuid; p uuid; x jsonb;
+begin
+ insert into tenants values(t,'Store','store','active',true);
+ insert into profiles values(a);
+ insert into branches values(b,t,true,'Branch');
+ insert into tenant_memberships values(t,a,'cashier',true);
+ insert into tenant_settings values(t,true,true);
+ insert into pos_installations values(i,t,b,'desktop','device');
+ insert into pos_live_tokens values('device');
+ x:=qris_monitor_control(a,t,b,'device','start_queue',null,'abc','def',null,0);
+ assert x->>'state'='disabled';
+ insert into queue_demo values(t,true,'Promo');
+ q:=(qris_monitor_control(a,t,b,'device','start_queue',null,'q','qc',null,0)->>'id')::uuid;
+ p:=(qris_monitor_control(a,t,b,'device','start',null,'p','pc',null,0)->>'id')::uuid;
+ assert q<>p and (select count(*) from qris_monitors where installation_id=i)=2;
+ assert qris_monitor_claim('q','bad','wrong') is null;
+ assert qris_monitor_claim('q','qc','queue-view')='desktop';
+ assert qris_monitor_claim('q','qc','other') is null;
+ assert qris_monitor_claim('p','pc','payment-view')='desktop';
+ assert qris_monitor_read('queue-view')->>'purpose'='queue';
+ assert qris_monitor_read('payment-view')->>'purpose'='qris';
+ assert queue_monitor('queue-view')->>'promo'='Promo';
+ assert qris_monitor_control(a,t,b,'device','sync',q,null,null,gen_random_uuid(),1) is null;
+ assert qris_monitor_control(a,t,b,'device','sync',p,null,null,null,1)->>'state'='paired';
+ update queue_demo set enabled=false where tenant_id=t;
+ assert qris_monitor_read('queue-view') is null;
+ assert qris_monitor_read('payment-view')->>'state'='idle';
+ perform qris_monitor_control(a,t,b,'device','stop',q,null,null,null,0);
+ assert qris_monitor_read('payment-view')->>'state'='idle';
+end $$;

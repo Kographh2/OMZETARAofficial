@@ -4,7 +4,7 @@ import QRCode from "qrcode";
 import { apiRequest, ApiError } from "../lib/api/client";
 
 type Session = { id: string; state: "waiting" | "paired"; expires: string };
-type Ticket = Session & { challenge: string; code: string };
+type Ticket = Session & { tv: string; challenge: string; code: string };
 const login = "https://product.omzetara.biz.id/pairing/logincredential";
 
 export function useMonitorPairing(
@@ -12,12 +12,16 @@ export function useMonitorPairing(
   tenantId: string,
   payment: string | null,
   wired: ReactNode,
+  purpose: "qris" | "queue",
 ) {
+  const title = purpose === "queue" ? "Monitor 2 · Antrean" : "Layar QRIS";
   const dialog = useRef<HTMLDialogElement>(null);
   const [session, setSession] = useState<Session | null>(null);
-  const [ticket, setTicket] = useState<{ image: string; code: string } | null>(
-    null,
-  );
+  const [ticket, setTicket] = useState<{
+    image: string;
+    code: string;
+    tv: string;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [time, setTime] = useState(Date.now);
@@ -40,7 +44,7 @@ export function useMonitorPairing(
     setTicket(null);
     setSession(null);
     try {
-      const result = await request<Ticket>({ action: "start" });
+      const result = await request<Ticket>({ action: "start", purpose });
       const image = await QRCode.toDataURL(login + "#" + result.challenge, {
         width: 480,
         margin: 3,
@@ -51,7 +55,7 @@ export function useMonitorPairing(
         state: result.state,
         expires: result.expires,
       });
-      setTicket({ image, code: result.code });
+      setTicket({ image, code: result.code, tv: result.tv });
     } catch (e) {
       setError(e instanceof Error ? e.message : "QR belum tersedia.");
     } finally {
@@ -125,19 +129,15 @@ export function useMonitorPairing(
       aria-pressed={paired && !error}
       onClick={() => {
         dialog.current?.showModal();
-        if (!session && !busy) void start();
       }}
     >
       <MonitorSmartphone size={18} />
-      Monitor 2{error ? " · Periksa" : paired ? " · Terhubung" : ""}
+      {title}
+      {error ? " · Periksa" : paired ? " · Terhubung" : ""}
     </button>
   );
   const popup = (
-    <dialog
-      ref={dialog}
-      aria-labelledby="monitor-title"
-      className="pair-dialog"
-    >
+    <dialog ref={dialog} aria-label={title} className="pair-dialog">
       <button
         className="pair-close"
         aria-label="Tutup"
@@ -145,7 +145,7 @@ export function useMonitorPairing(
       >
         <X size={20} />
       </button>
-      <h2 id="monitor-title">Monitor 2</h2>
+      <h2>{title}</h2>
       {error && <p role="alert">{error}</p>}
       {busy ? (
         <p role="status">Menyiapkan QR...</p>
@@ -153,7 +153,11 @@ export function useMonitorPairing(
         <div role="status">
           <CheckCircle2 size={52} color="#138263" />
           <h3>Layar terhubung</h3>
-          <p>QRIS akan muncul di HP atau tablet saat pembayaran.</p>
+          <p>
+            {purpose === "queue"
+              ? "Nomor antrean, promosi dan QR menu tampil di perangkat ini."
+              : "QRIS tampil saat pembayaran dimulai."}
+          </p>
         </div>
       ) : ticket && remaining > 0 ? (
         <>
@@ -167,6 +171,12 @@ export function useMonitorPairing(
             height="224"
             alt="QR pairing layar pelanggan"
           />
+          <p>
+            TV tanpa kamera · Buka{" "}
+            <strong style={{ overflowWrap: "anywhere" }}>{login}</strong> lalu
+            masukkan ID layar <b>{ticket.tv}</b>.
+          </p>
+          <p>Kode verifikasi</p>
           <strong className="pair-code">{ticket.code}</strong>
           <p>
             Kode sekali pakai · {Math.floor(remaining / 60)}:
@@ -174,11 +184,14 @@ export function useMonitorPairing(
           </p>
         </>
       ) : (
-        <p>Gunakan QR baru untuk menghubungkan layar.</p>
+        <p>
+          Pilih pairing untuk browser TV Android, HP atau tablet. Gunakan kabel
+          untuk layar yang tersambung ke Windows.
+        </p>
       )}
       {!busy && !paired && (
         <button className="btn btn-secondary" onClick={start}>
-          Buat QR baru
+          {ticket ? "Buat QR baru" : "Hubungkan via browser"}
         </button>
       )}
       {session && (

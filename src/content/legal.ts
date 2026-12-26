@@ -16,7 +16,7 @@ export const legalDocuments: Record<string, LegalDocument> = {
   terms: {
     slug: "/terms",
     title: "Ketentuan Layanan",
-    version: "1.0",
+    version: "1.1",
     summary:
       "Syarat penggunaan OMZETARA untuk toko, staf, dan pelanggan, termasuk akun, lisensi, pembayaran, data, batas tanggung jawab, dan penghentian.",
     sections: [
@@ -105,12 +105,18 @@ export const legalDocuments: Record<string, LegalDocument> = {
           "Hukum yang berlaku adalah hukum Indonesia. Sengketa diselesaikan melalui negosiasi atau mediasi jika kedua pihak setuju, lalu pengadilan berwenang di Indonesia.",
         ],
       },
+      {
+        title: "Antrean beta dan layar publik",
+        paragraphs: [
+          "Admin toko dapat mengaktifkan atau menghentikan demo antrean. Transaksi tetap nyata dan tunduk pada ketentuan pembayaran biasa. Layar menampilkan nomor, materi promosi toko, QR menu jika tersedia, dan identitas promosi OMZETARA. Toko perlu menyediakan cara pemanggilan manual ketika suara atau jaringan terganggu.",
+        ],
+      },
     ],
   },
   privacy: {
     slug: "/privacy",
     title: "Kebijakan Privasi",
-    version: "1.0",
+    version: "1.1",
     summary:
       "Jenis data yang dikumpulkan, tujuan pemrosesan, retensi, keamanan, hak, dan pihak yang terlibat dalam layanan OMZETARA.",
     sections: [
@@ -189,12 +195,18 @@ export const legalDocuments: Record<string, LegalDocument> = {
           "Penyedia infrastruktur dapat memproses data di luar Indonesia. Perubahan material pada kebijakan ini akan diberitahukan, dengan versi dan tanggal efektif yang diperbarui.",
         ],
       },
+      {
+        title: "Nomor antrean dan pemberitahuan",
+        paragraphs: [
+          "Sistem menghubungkan nomor dengan pesanan, toko, kasir dan waktu panggilan untuk mengatur pelayanan. Layar publik hanya memerlukan nomor dan informasi toko. Sintesis suara perangkat dapat memakai layanan penyedia sistem operasi untuk membacakan nomor. Izin pemberitahuan dapat dicabut melalui pengaturan situs. Jangan membagikan tautan status atau menyimpan pintasan pada perangkat umum.",
+        ],
+      },
     ],
   },
   "subscription-policy": {
     slug: "/subscription-policy",
     title: "Kebijakan Lisensi dan Langganan",
-    version: "1.0",
+    version: "1.1",
     summary:
       "Ketentuan paket, uji coba, bonus, aktivasi manual, masa tenggang, dan pembaruan lisensi OMZETARA.",
     sections: [
@@ -249,12 +261,18 @@ export const legalDocuments: Record<string, LegalDocument> = {
           "Lisensi tidak dapat dialihkan tanpa persetujuan tertulis. Pembatalan tidak menghapus kewajiban pembayaran yang telah timbul sebelum pembatalan. Ketentuan pengembalian dana mengikuti Kebijakan Refund dan Pembatalan.",
         ],
       },
+      {
+        title: "Akses fitur percobaan",
+        paragraphs: [
+          "Mode demo antrean merupakan fitur beta yang dapat berubah. Mengaktifkannya tidak memperpanjang lisensi atau mengubah paket. Menonaktifkannya menghentikan tampilan antrean tanpa membatalkan transaksi yang sudah dibuat.",
+        ],
+      },
     ],
   },
   "refund-policy": {
     slug: "/refund-policy",
     title: "Kebijakan Refund dan Pembatalan",
-    version: "1.0",
+    version: "1.1",
     summary:
       "Ketentuan permintaan pengembalian dana, pembayaran ganda, kegagalan aktivasi, dan proses penanganan sengketa.",
     sections: [
@@ -300,12 +318,18 @@ export const legalDocuments: Record<string, LegalDocument> = {
           "Jika permintaan ditolak, pengguna dapat mengajukan banding dengan informasi tambahan. Jalur penyelesaian sengketa lebih lanjut mengikuti hukum yang berlaku dan ketentuan layanan.",
         ],
       },
+      {
+        title: "Panggilan terlewat dan status pembayaran",
+        paragraphs: [
+          "Panggilan suara yang terlewat atau penutupan nomor antrean tidak memproses pengembalian dana. Jika status tidak jelas, tunjukkan nomor pesanan kepada toko dan tunggu pemeriksaan transaksi sebelum membayar kembali. Hubungi toko untuk pengaduan terkait pesanan.",
+        ],
+      },
     ],
   },
   "acceptable-use": {
     slug: "/acceptable-use",
     title: "Kebijakan Penggunaan yang Dapat Diterima",
-    version: "1.0",
+    version: "1.1",
     summary:
       "Batasan penggunaan platform, penanganan penyalahgunaan, dan proses banding.",
     sections: [
@@ -341,12 +365,18 @@ export const legalDocuments: Record<string, LegalDocument> = {
           "Laporkan dugaan penyalahgunaan atau kerentanan melalui halaman Kontak. Jangan menguji layanan produksi tanpa izin tertulis.",
         ],
       },
+      {
+        title: "Promosi dan panggilan",
+        paragraphs: [
+          "Tampilkan hanya promosi yang akurat, masih berlaku dan berhak Anda gunakan. Jangan mencantumkan nama pelanggan, nomor telepon, kredensial atau instruksi transfer pada promosi. Dilarang mengganggu pengunjung dengan panggilan berulang atau mengarahkan QR menu ke pembayaran palsu.",
+        ],
+      },
     ],
   },
   "scanner-policy": {
     slug: "/scanner-policy",
     title: "Kebijakan Perangkat Pemindai",
-    version: "1.0",
+    version: "1.1",
     summary:
       "Cara kerja pairing perangkat, data perangkat, batasan wake lock, dan hubungan pemindaian dengan pembayaran.",
     sections: [
@@ -386,12 +416,18 @@ export const legalDocuments: Record<string, LegalDocument> = {
           "Payload hasil pemindaian diteruskan ke server melalui sesi perangkat yang terautentikasi. Pemindaian hanya berarti kode terbaca. Pemindaian tidak pernah menetapkan status lunas. Status pembayaran hanya berasal dari respons penyedia atau webhook yang terverifikasi, atau pencatatan tunai yang sah.",
         ],
       },
+      {
+        title: "QR menu, perangkat dan audio",
+        paragraphs: [
+          "Bedakan QR menu untuk membuat pesanan, QR pemasangan layar dan QRIS untuk pembayaran. Periksa alamat toko sebelum melanjutkan. Jangan menampilkan kode pemasangan atau tautan status pribadi pada layar publik. Gunakan volume yang wajar dan pertahankan petunjuk visual.",
+        ],
+      },
     ],
   },
   "data-processing": {
     slug: "/data-processing",
     title: "Pemberitahuan Pemrosesan Data",
-    version: "1.0",
+    version: "1.1",
     summary:
       "Pembagian peran antara OMZETARA dan toko, instruksi pemrosesan, keamanan, subprosesor, insiden, dan hak data.",
     sections: [
@@ -435,6 +471,12 @@ export const legalDocuments: Record<string, LegalDocument> = {
         title: "7. Transfer lintas negara",
         paragraphs: [
           "Infrastruktur pihak ketiga dapat memproses data di luar Indonesia. Mekanisme transfer mengikuti ketentuan yang berlaku dan informasi yang tersedia kepada para pihak.",
+        ],
+      },
+      {
+        title: "Pemrosesan antrean",
+        paragraphs: [
+          "Tujuan pemrosesan adalah penerbitan nomor, pemanggilan dan pembaruan status pesanan. Catatan antrean terkait dengan pesanan sumber. Mematikan demo menyembunyikan antrean tanpa menghapus catatan. Penghapusan pesanan sumber turut menghapus tiket terkait. Admin toko bertanggung jawab meninjau materi promosi dan akses kasir.",
         ],
       },
     ],

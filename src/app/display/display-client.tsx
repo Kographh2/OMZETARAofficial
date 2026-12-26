@@ -1,4 +1,5 @@
 "use client";
+import {PaymentSound} from "@/components/payment-sound";
 
 import { useEffect, useState } from "react";
 import { Banknote, CheckCircle2, MonitorSmartphone, QrCode, RefreshCw, WifiOff } from "lucide-react";
@@ -106,6 +107,7 @@ export function DisplayClient({
 
   return (
     <main className="flex min-h-dvh flex-col">
+      <PaymentSound id={state.orderNumber??"display"} paid={paid}/>
       <header className="border-b border-line bg-white px-4 py-3 sm:px-6">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">

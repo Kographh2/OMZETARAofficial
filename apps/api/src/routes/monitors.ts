@@ -32,6 +32,18 @@ const input = z.discriminatedUnion("action", [
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 
 export async function monitorRoutes(app: FastifyInstance) {
+  app.post("/v1/queue",{
+    preHandler:auth({tenant:true,branch:true,permission:"orders:write",write:true}),
+    config:{rateLimit:{max:90,timeWindow:60000}}
+  },async(req,reply)=>{
+    const actor=requireUserPrincipal(req);
+    const ctx=req.tenantContext!;
+    const {action,id}=z.object({action:z.enum(["read","call","finish"]),id:z.string().uuid().nullable()}).strict().parse(req.body);
+    const {data,error}=await app.supabase.rpc("queue_control",{p_actor:actor.userId,p_tenant:ctx.tenant.id,p_branch:ctx.branch!.id,p_id:id,p_action:action});
+    reply.header("Cache-Control","no-store");
+    if(error)throw new AppError("DATABASE_ERROR","Periksa layanan antrean.",503);
+    return sendData(reply,req,{board:data});
+  });
   app.post(
     "/v1/monitors",
     {

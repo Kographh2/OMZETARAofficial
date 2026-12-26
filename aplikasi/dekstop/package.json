@@ -1,7 +1,7 @@
 {
   "name": "omzetara-desktop",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "release:windows": "tauri build --bundles nsis --ci && node scripts/stage-installer.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

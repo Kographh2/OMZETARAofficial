@@ -1,3 +1,7 @@
+declare const __MENU_BASE__:string;
+import {QueuePanel,useQueue,type Board} from "../../../src/components/queue-live";
+import {apiRequest as queueRequest} from "./lib/api/client";
+import chime from "../../../public/wastra.wav";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {useDisplay,type QrView} from "./components/CustomerDisplay";
 import {QrisPanel} from "./components/QrisPanel";
@@ -84,7 +88,12 @@ export default function App() {
   },[confirmed]);
   const visibleOrder=screen==="cashier"?pendingOrder:null;
   const thanks=screen==="receipt" && confirmed?.id===receipt?.id?confirmed:null;
+  const queue=useQueue(cashier&&tokens?cashier.tenant.id+cashier.branch?.id:"",async(action,id)=>{
+    const result=await queueRequest<{board:Board|null}>("/v1/queue",{token:tokens!.accessToken,tenantId:cashier!.tenant.id,method:"POST",body:{action,id},timeoutMs:7000});
+    return result.board?{...result.board,menuBase:__MENU_BASE__}:null;
+  });
   const wired=useDisplay(cashier ? {
+    board:queue.board,
     store:cashier.branch?.name || cashier.tenant.name,
     total:thanks?.total_idr ?? visibleOrder?.total_idr ?? cartSubtotal(cart),
     lines:visibleOrder ? (visibleOrder.items??[]).map(i=>({name:i.product_name||"Produk",count:i.quantity,amount:i.total_idr})) :
@@ -95,7 +104,7 @@ export default function App() {
   const remotePayment=thanks?.payments?.find(p=>p.payment_method==="qris"&&p.status==="paid")?.id ??
     (visibleOrder && method==="qris" ? qr?.paymentId : null);
   const pairing=useMonitorPairing(tokens?.accessToken??"",cashier?.tenant.id??"",remotePayment??null,wired);
-  const monitor=pairing.button;
+  const monitor=<><QueuePanel queue={queue}/>{pairing.button}</>;
   const [paying, setPaying] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
@@ -374,6 +383,11 @@ export default function App() {
 
   const finishOrder = (order: Order) => {
     if(!order.paid_at)return;
+    if(queue.board)void queue.update();
+    if(sessionStorage.getItem("last-paid")!==order.id){
+      sessionStorage.setItem("last-paid",order.id);
+      void new Audio(chime).play().catch(()=>{});
+    }
     setConfirmed(order);
     setQr(null);
     setReceipt(order);
@@ -681,6 +695,7 @@ export default function App() {
       {screen === "receipt" && receipt && cashier ? (
         <ReceiptView
           order={receipt}
+          ticket={queue.board?.tickets.find(t=>t.id===receipt.id)?.number}
           cashier={cashier}
           onNew={handleNewTransaction}
           onHistory={() => setScreen("history")}

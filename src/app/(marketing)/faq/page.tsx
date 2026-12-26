@@ -10,6 +10,30 @@ export const metadata: Metadata = {
 
 const faqs = [
   {
+    question: "Bagaimana menyalakan antrean beta?",
+    answer: "Admin Toko membuka Desktop & tablet, mengisi promosi, lalu menyimpan mode demo antrean. Tombol Antrean muncul otomatis di kasir untuk pesanan baru. Mematikan mode ini menyembunyikan antrean dan QR menu. Transaksi tetap nyata selama demo.",
+  },
+  {
+    question: "Bagaimana cara memanggil pelanggan?",
+    answer: "Pilih Antrean lalu Panggil atau Ulangi. K menandai pesanan langsung milik kasir tersebut di cabang aktif. O menandai pesanan online seluruh toko. Pastikan suara bahasa Indonesia tersedia di perangkat. Selesai antrean hanya menutup nomor. Perbarui status pesanan di menu Pesanan.",
+  },
+  {
+    question: "Apa yang muncul di layar pelanggan?",
+    answer: "Di web pilih Buka layar pelanggan dan pindahkan jendelanya ke monitor kedua. Di Windows, gunakan Monitor 2 kabel saat keranjang kosong. Layar memuat nomor, promosi toko dan pesan OMZETARA. QR menu muncul jika toko menerima pesanan online. QR menu berbeda dari QRIS pembayaran.",
+  },
+  {
+    question: "Bagaimana saya tahu pesanan sudah siap?",
+    answer: "Buka tautan status dan ketuk Aktifkan suara & notifikasi. Simpan pintasan melalui menu browser atau Bagikan di Safari. Pantau halaman sampai pesanan siap. Menutup halaman atau pembatasan latar belakang bisa menghentikan pemberitahuan.",
+  },
+  {
+    question: "Apakah bunyi gamelan berarti transaksi sudah lunas?",
+    answer: "Selalu cocokkan nomor, jumlah dan status Lunas di sistem kasir. Nada juga digunakan untuk panggilan dan pembaruan pesanan online. Pemindaian QR saja tidak mengonfirmasi pembayaran.",
+  },
+  {
+    question: "Bagaimana memasang kasir Windows?",
+    answer: "Buka menu Unduh, jalankan installer untuk Windows 64-bit lalu ikuti panduan aktivasi. WebView2Loader.dll ikut dipasang. Sambungkan komputer ke internet untuk mengunduh WebView2 Runtime jika diperlukan.",
+  },
+  {
     question: "Apakah OMZETARA bisa dipakai lebih dari satu toko?",
     answer:
       "Setiap akun toko memiliki ruang data sendiri. Angka pada paket menentukan berapa outlet, akun kasir, dan produk yang dapat dibuat. Data antar-tenant dipisahkan dengan RLS di database dan pemeriksaan peran di server.",
@@ -33,11 +57,6 @@ const faqs = [
     question: "Apakah QR pesanan bisa dipakai untuk pembayaran?",
     answer:
       "Tidak. QR pada OMZETARA adalah tautan ke menu toko. Pemindaian kode pembayaran tidak pernah dianggap sebagai pembayaran berhasil. Status lunas hanya berasal dari respons penyedia yang terverifikasi atau pencatatan tunai yang sah.",
-  },
-  {
-    question: "Kapan pembayaran QRIS tersedia?",
-    answer:
-      "Pembayaran digital hanya diaktifkan setelah merchant disetujui penyedia dan integrasi produksi tersedia. Mode sandbox dapat dipakai untuk pengujian dan selalu diberi label sandbox. QRIS CPM yang memindai QR pelanggan memerlukan kontrak CPM Acquirer tersendiri dan tetap nonaktif sampai disetujui.",
   },
   {
     question: "Apa yang terjadi jika masa aktif habis?",

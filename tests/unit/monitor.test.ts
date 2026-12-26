@@ -33,6 +33,15 @@ describe("Monitor 2 viewer", () => {
     expect(res.status).toBe(401);
     expect(res.headers.has("set-cookie")).toBe(false);
   });
+  it("shows queue only on authenticated idle displays and prioritizes active QRIS", async () => {
+    const request=()=>new NextRequest(url,{headers:{cookie:"omz_qris_view="+challenge}});
+    const board={store:"Kopi",slug:"kopi",promo:"Promo",tickets:[{number:"O1",called:null}]};
+    rpc.mockResolvedValueOnce({data:{state:"idle"}}).mockResolvedValueOnce({data:board});
+    expect(await (await GET(request())).json()).toMatchObject({state:"idle",board});
+    rpc.mockResolvedValueOnce({data:{state:"qris"}});
+    expect(await (await GET(request())).json()).toEqual({state:"qris"});
+    expect(rpc).toHaveBeenLastCalledWith("qris_monitor_read",{p_viewer:digest(challenge)});
+  });
   it.each([
     ["desktop", "dekstop"],
     ["tablet", "tablet"],
@@ -54,6 +63,7 @@ describe("Monitor 2 viewer", () => {
         p_viewer: digest(cookie.value),
       });
       rpc.mockResolvedValueOnce({ data: { state: "idle" }, error: null });
+      rpc.mockResolvedValueOnce({ data: null, error: null });
       const view = await GET(
         new NextRequest(url, {
           headers: { cookie: "omz_qris_view=" + cookie.value },
@@ -61,7 +71,10 @@ describe("Monitor 2 viewer", () => {
       );
       expect(await view.json()).toEqual({ state: "idle" });
       expect(view.headers.get("cache-control")).toContain("no-store");
-      expect(rpc).toHaveBeenLastCalledWith("qris_monitor_read", {
+      expect(rpc).toHaveBeenCalledWith("qris_monitor_read", {
+        p_viewer: digest(cookie.value),
+      });
+      expect(rpc).toHaveBeenLastCalledWith("queue_monitor", {
         p_viewer: digest(cookie.value),
       });
     },

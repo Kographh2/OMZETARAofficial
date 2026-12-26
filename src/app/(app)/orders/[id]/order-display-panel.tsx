@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, Banknote, CheckCircle2, QrCode } from "lucide-react";
 import { BrandMark } from "@/components/brand";
-import { AutoRefresh } from "@/app/order/[slug]/status/[token]/auto-refresh";
 import { cn, formatDateTime, formatIDR } from "@/lib/utils";
 
 export interface OrderDisplayItem {
@@ -15,6 +14,7 @@ export interface OrderDisplayItem {
 export function OrderDisplayPanel({
   orderId,
   orderNumber,
+  queueNumber,
   tenantName,
   branchName,
   items,
@@ -28,6 +28,7 @@ export function OrderDisplayPanel({
 }: {
   orderId: string;
   orderNumber: string;
+  queueNumber?:string;
   tenantName: string;
   branchName: string | null;
   items: OrderDisplayItem[];
@@ -48,7 +49,6 @@ export function OrderDisplayPanel({
 }) {
   return (
     <main className="flex min-h-dvh flex-col bg-paper">
-      {!isPaid ? <AutoRefresh seconds={20} /> : null}
       <header className="border-b border-line bg-white px-4 py-3 sm:px-6">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -75,6 +75,7 @@ export function OrderDisplayPanel({
           <div className="border-b border-line px-4 py-3 sm:px-5">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">Pesanan</p>
             <p className="mt-0.5 text-xl font-bold text-ink">{orderNumber}</p>
+            {queueNumber&&<p className="font-semibold text-accent">Antrean {queueNumber}</p>}
           </div>
           <ol className="divide-y divide-line">
             {items.map((item, index) => (

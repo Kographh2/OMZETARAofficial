@@ -1,4 +1,5 @@
 "use client";
+import {chime} from "@/components/payment-sound";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import jsQR from "jsqr";
@@ -523,7 +524,7 @@ export function ScannerClient({
         message: data.message ?? "Pembayaran tunai dicatat.",
       });
       setConfirmingOrder(null);
-      beep(true);
+      void chime();
       vibrate([60, 40, 60]);
     } catch {
       setSettleError("Koneksi gagal. Periksa jaringan lalu coba lagi.");
@@ -566,7 +567,7 @@ export function ScannerClient({
       });
       setCashToken(null);
       stopCamera();
-      beep(true);
+      void chime();
       vibrate([60, 40, 60]);
     } catch {
       setCashError("Koneksi gagal. Periksa jaringan lalu coba lagi.");

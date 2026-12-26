@@ -1,3 +1,4 @@
+import {getAppUrl} from "@/lib/config";
 import { createHash, randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -67,6 +68,10 @@ export async function GET(req: NextRequest) {
   });
   if (error) return json({}, 503);
   if (!data) return json({}, 401);
+  if(data.state==="idle"){
+    const {data:board}=await createAdminClient().rpc("queue_monitor",{p_viewer:hash(key.data)});
+    if(board)return json({...data,board:{...board,menuBase:getAppUrl()}});
+  }
   return json(data);
 }
 export async function DELETE(req: NextRequest) {

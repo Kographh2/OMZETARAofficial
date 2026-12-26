@@ -13,8 +13,8 @@ Tagline: **Urusan jualan, beres.**
 | Frontend typecheck, unit test, production build | PASS |
 | API: login/refresh, cashier context, produk, order, pay-cash | PASS (16 test API) |
 | Alur kasir tunai dua tahap (order unpaid -> settle cash) | PASS pada unit/integration API |
-| Tauri native build/installer Windows | **NOT VERIFIED** — toolchain linker tidak lengkap di mesin ini |
-| QRIS/BinderPay | **NOT IMPLEMENTED** — adapter API masih `501`; tidak ada QR palsu |
+| Installer Windows x64 | NSIS dengan WebView2Loader.dll dan pintasan Start Menu |
+| QRIS aplikasi | Aktifkan per cabang sesuai [panduan](../../docs/QRIS_DESKTOP.md) |
 | Modifier/varian, kamera, printer thermal ESC/POS, shift | **NOT IMPLEMENTED / NOT VERIFIED** |
 
 Lihat `FEATURE_STATUS.md` untuk rinci.
@@ -59,24 +59,13 @@ npm run build
 
 `npm run build` menghasilkan `dist/` untuk Tauri. Build frontend PASS di mesin ini.
 
-## Build Tauri / installer
+## Instalasi Windows x64
 
-```bat
-npm run tauri dev
-npm run tauri build
-```
+Buka `/download` atau menu **Desktop & tablet** di dashboard. Tutup kasir yang sedang berjalan, jalankan `OMZETARA-Kasir-Setup-x64.exe` dan ikuti petunjuk. Instalasi berlaku untuk akun Windows saat ini. WebView2Loader.dll ikut dipasang. Jika WebView2 Runtime belum ada, pemasang memerlukan internet untuk mengunduhnya. Buka aplikasi melalui Start Menu atau pilih pintasan Desktop saat pemasangan.
 
-Perintah ini hanya akan berjalan bila Rust/linker siap. `cargo check` saat ini menghasilkan:
+## Rilis installer
 
-```text
-error: error calling dlltool 'dlltool.exe': program not found
-```
-
-Itu masalah toolchain, bukan kode. Pasang toolchain sesuai target (MSVC Build Tools + Rust
-`x86_64-pc-windows-msvc`, atau MinGW-w64 lengkap dengan `dlltool`/`gcc`), lalu coba lagi.
-
-Instaler NSIS dibuat oleh Tauri pada `src-tauri\target\bundle\nsis` saat `npm run tauri build`
-berhasil. Build installer **tidak** diklaim berhasil karena belum dijalankan dengan linker lengkap.
+Dari folder `aplikasi/dekstop` pada Windows x64 dengan toolchain Tauri, jalankan `npm ci`, lalu `npm run release:windows`. Skrip mengambil hasil NSIS dari target Cargo dan memperbarui installer di `public/downloads` serta metadata di `src/lib/windows-release.json`. Sertakan keduanya dalam deployment web yang sama. Jalankan tes dari root sebelum publikasi.
 
 ## Alur kasir tunai
 

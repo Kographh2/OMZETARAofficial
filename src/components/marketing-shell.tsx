@@ -6,6 +6,7 @@ import { ButtonLink } from "@/components/ui/button";
 const navItems = [
   { href: "/features", label: "Fitur" },
   { href: "/pricing", label: "Harga" },
+  { href: "/download", label: "Unduh" },
   { href: "/panduan", label: "Panduan" },
   { href: "/faq", label: "FAQ" },
   { href: "/contact", label: "Kontak" },
@@ -17,7 +18,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 border-b border-line/80 bg-paper/95 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-content items-center justify-between gap-4 px-4 sm:px-6">
           <BrandWordmark />
-          <nav className="hidden items-center gap-6 md:flex" aria-label="Navigasi utama">
+          <nav className="hidden items-center gap-5 lg:flex" aria-label="Navigasi utama">
             {navItems.map((item) => (
               <Link
                 key={item.href}
@@ -28,7 +29,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
               </Link>
             ))}
           </nav>
-          <div className="hidden items-center gap-2 md:flex">
+          <div className="hidden items-center gap-2 lg:flex">
             <ButtonLink href="/login" variant="ghost" size="sm">
               Masuk
             </ButtonLink>
@@ -37,7 +38,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
               <ArrowRight className="h-3.5 w-3.5" aria-hidden />
             </ButtonLink>
           </div>
-          <details className="relative md:hidden">
+          <details className="relative lg:hidden">
             <summary className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded border border-line bg-white text-ink [&::-webkit-details-marker]:hidden">
               <Menu className="h-4 w-4" aria-hidden />
               <span className="sr-only">Buka menu</span>
@@ -83,6 +84,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
             <ul className="mt-3 space-y-2 text-sm">
               <li><Link className="text-ink hover:text-accent" href="/features">Fitur</Link></li>
               <li><Link className="text-ink hover:text-accent" href="/pricing">Harga</Link></li>
+              <li><Link className="text-ink hover:text-accent" href="/download">Unduh aplikasi</Link></li>
               <li><Link className="text-ink hover:text-accent" href="/panduan">Panduan</Link></li>
               <li><Link className="text-ink hover:text-accent" href="/faq">FAQ</Link></li>
               <li><Link className="text-ink hover:text-accent" href="/contact">Kontak</Link></li>

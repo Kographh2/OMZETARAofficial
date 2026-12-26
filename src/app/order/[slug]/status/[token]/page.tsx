@@ -88,7 +88,7 @@ export default async function PublicOrderStatusPage({
   return (
     <div className="min-h-screen bg-paper">
       <NoticeFromQuery />
-      <AutoRefresh />
+
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex h-14 max-w-2xl items-center justify-between px-4">
           <StorefrontBrandMark brand={brand} />
@@ -99,6 +99,7 @@ export default async function PublicOrderStatusPage({
       </header>
 
       <main className="mx-auto max-w-2xl px-4 py-6">
+        <AutoRefresh key={order.id} slug={slug} token={token} orderId={order.id} status={order.status} paid={paid} paidAt={order.paid_at} initial={data.queue}/>
         <div className="rounded border border-line bg-white p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>

@@ -1,4 +1,7 @@
 "use client";
+import {chime} from "@/components/payment-sound";
+import {runQueue} from "@/lib/queue-actions";
+import {QueuePanel,useQueue} from "@/components/queue-live";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -117,6 +120,7 @@ export function PosClient({
   const [cart, setCart] = useState<CartLine[]>([]);
   const [orderType, setOrderType] = useState<OrderType>(enabledTypes[0]?.value ?? "takeaway");
   const [branchId, setBranchId] = useState(branches[0]?.id ?? "");
+  const queue=useQueue(tenantId+cashierId+branchId,(action,id)=>runQueue({action,id,branch:branchId||null}));
   const [customerName, setCustomerName] = useState("");
   const [customerContact, setCustomerContact] = useState("");
   const [notes, setNotes] = useState("");
@@ -183,6 +187,7 @@ export function PosClient({
           continue;
         }
         removeQueuedPosOrder(tenantId, cashierId, queued.id);
+        if(result.order.paid&&!result.order.replayed)void chime();
         const synced = {
           ref: queued.summary.receiptRef,
           orderId: result.order.order_id,
@@ -465,6 +470,7 @@ export function PosClient({
 
   return (
     <div>
+      <QueuePanel queue={queue} screenUrl={"/display/antrean?branch="+encodeURIComponent(branchId)} />
       {!online || queuedOrders.length > 0 || syncedOrders.length > 0 || rejectedOrders.length > 0 || syncMessage ? (
         <div className="mb-3 rounded border border-line bg-white px-3 py-2.5">
           <div className="flex flex-wrap items-start justify-between gap-2">

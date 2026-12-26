@@ -1,10 +1,13 @@
 "use client";
+import { QueueBoard,type Board } from "@/components/queue-live";
+import {chime} from "@/components/payment-sound";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { CircleCheck, MonitorSmartphone } from "lucide-react";
 import { BrandWordmark } from "@/components/brand";
 
 type View = {
+  board?: Board;
   store: string;
   platform: "desktop" | "tablet";
   state: "idle" | "offline" | "review" | "paid" | "qris";
@@ -31,6 +34,7 @@ export default function Screen({ platform }: { platform: View["platform"] }) {
       if (document.hidden) setOffline(true);
     };
     document.addEventListener("visibilitychange", hide);
+    let priorState:View["state"]|undefined;
     let previous = "",
       image = "";
     async function poll() {
@@ -78,6 +82,8 @@ export default function Screen({ platform }: { platform: View["platform"] }) {
         last = Date.now();
         setNow(last);
         setOffline(document.hidden || data.state === "offline");
+        if(priorState==="qris"&&data.state==="paid")void chime();
+        priorState=data.state;
         setView(data);
       } catch {
         if (!stopped) setOffline(true);
@@ -116,6 +122,8 @@ export default function Screen({ platform }: { platform: View["platform"] }) {
             <h1 className="text-3xl font-semibold">Pembayaran diterima</h1>
             <p>Terima kasih sudah berbelanja.</p>
           </>
+        ) : view.state==="idle" && view.board ? (
+          <QueueBoard board={view.board}/>
         ) : view.state === "idle" ? (
           <>
             <MonitorSmartphone size={56} className="text-accent" />

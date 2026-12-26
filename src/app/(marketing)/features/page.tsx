@@ -162,21 +162,6 @@ export default function FeaturesPage() {
         </div>
       </section>
 
-      <section className="mt-10 grid gap-4 lg:grid-cols-2">
-        <Alert tone="warning" title="Pembayaran digital memerlukan persetujuan">
-          DANA Gapura checkout dan QRIS CPM adalah jalur integrasi yang berbeda. CPM tidak
-          diaktifkan hanya karena penyedia mendukung QRIS. Fitur CPM tetap tertutup sampai
-          ada kontrak acquirer, spesifikasi, kredensial, dan persetujuan produksi. Mode
-          sandbox diberi label jelas dan tidak memproses uang nyata.
-        </Alert>
-        <Alert tone="neutral" title="Batasan yang perlu diketahui">
-          Kamera membutuhkan HTTPS. Wake Lock tidak menjamin layar tetap menyala. Tidak
-          semua pemindai Bluetooth dapat dibaca langsung oleh browser. Fitur yang bergantung
-          pada penyedia atau perangkat akan menampilkan status yang sebenarnya, bukan
-          perangkat palsu.
-        </Alert>
-      </section>
-
       <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-md border border-ink bg-ink px-6 py-7 text-white">
         <div>
           <h2 className="text-xl font-semibold">Lihat apakah cocok untuk toko Anda.</h2>
@@ -190,13 +175,6 @@ export default function FeaturesPage() {
             Lihat harga
           </ButtonLink>
         </div>
-      </div>
-
-      <div className="mt-6 flex flex-wrap gap-2">
-        <Badge tone="neutral">Bahasa Indonesia</Badge>
-        <Badge tone="neutral">Rupiah</Badge>
-        <Badge tone="neutral">Asia/Jakarta</Badge>
-        <Badge tone="neutral">Mobile-first untuk pelanggan</Badge>
       </div>
     </div>
   );

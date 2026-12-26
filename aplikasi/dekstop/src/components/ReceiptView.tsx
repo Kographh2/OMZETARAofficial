@@ -5,11 +5,13 @@ import { Button, Card, Rupiah } from "./ui";
 
 export function ReceiptView({
   order,
+  ticket,
   cashier,
   onNew,
   onHistory,
 }: {
   order: Order;
+  ticket?: string;
   cashier: CashierMe;
   onNew: () => void;
   onHistory: () => void;
@@ -52,6 +54,7 @@ export function ReceiptView({
         </div>
 
         <h2>{order.order_number}</h2>
+        {ticket&&<h2>Antrean {ticket}</h2>}
         <p className="muted">
           {formatDateTime(order.created_at)} • {paid ? "Lunas" : order.status}
         </p>

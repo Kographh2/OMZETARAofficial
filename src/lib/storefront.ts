@@ -234,6 +234,7 @@ export interface PublicCashToken {
 }
 
 export interface PublicOrderStatus {
+  queue: {channel:string;number:string;called:string|null;finished:boolean;ahead:number}|null;
   order: Pick<
     Order,
     | "id"
@@ -363,7 +364,10 @@ export async function getPublicOrderStatus(
       }
     }
 
+    const queue=order.source==="self_order"&&order.status!=="cancelled"&&order.status!=="completed"
+      ? (await admin.rpc("queue_progress",{p_tenant:tenant.id,p_order:order.id})).data:null;
     return {
+      queue,
       order,
       items: (itemsData as OrderItem[] | null) ?? [],
       payment,

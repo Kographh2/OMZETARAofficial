@@ -15,7 +15,7 @@
 
 ## Penggunaan di Windows
 
-Ekstrak seluruh ZIP dan jalankan OMZETARA Kasir.exe bersama WebView2Loader.dll dalam folder yang sama. Untuk monitor kabel, tekan Windows + P dan pilih Extend (Perluas). Klik Monitor 2 lalu pilih Gunakan monitor kabel.
+Unduh installer dari `/download`, jalankan pemasang, lalu buka OMZETARA Kasir dari Start Menu. Untuk monitor kabel, tekan Windows + P dan pilih Extend (Perluas). Klik Monitor 2 lalu pilih Gunakan monitor kabel.
 
 ## Monitor 2 lewat HP atau tablet
 

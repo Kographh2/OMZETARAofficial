@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { LegalDocument } from "@/content/legal";
 
-const EFFECTIVE_DATE = "13 Desember 2026";
+const EFFECTIVE_DATE = "26 Desember 2026";
 
 export function LegalPage({ document }: { document: LegalDocument }) {
   return (
@@ -40,7 +40,7 @@ export function LegalPage({ document }: { document: LegalDocument }) {
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-7 text-muted">{document.summary}</p>
           <p className="mt-2 text-xs text-muted">
-            Versi {document.version} · Berlaku sejak {EFFECTIVE_DATE} · Terakhir diperbarui: {EFFECTIVE_DATE}
+            Draf · template — review required · Versi {document.version} · Diperbarui {EFFECTIVE_DATE}
           </p>
 
           <div className="prose-legal mt-8 max-w-prose">

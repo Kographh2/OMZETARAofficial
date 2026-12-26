@@ -1,3 +1,4 @@
+import {QueueBoard,type Board} from "../../../../src/components/queue-live";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Monitor, MonitorCheck, CircleCheck } from "lucide-react";
@@ -12,6 +13,7 @@ export type QrView = {
   sandbox: boolean;
 };
 export type Sale = {
+  board?:Board|null;
   store: string;
   lines: { name: string; count: number; amount: number }[];
   total: number;
@@ -166,7 +168,7 @@ export function CustomerDisplay({ channel }: { channel: string }) {
         <img width="190" src={logo} alt="OMZETARA" />
         <strong>{sale?.store}</strong>
       </header>
-      {!sale || (!sale.lines.length && sale.state === "cart") ? (
+      {sale?.board && !sale.lines.length && sale.state==="cart" ? <QueueBoard board={sale.board}/> : !sale || (!sale.lines.length && sale.state === "cart") ? (
         <section className="display-center">
           <h1>Selamat datang</h1>
           <p>Belanja Anda akan tampil di sini.</p>

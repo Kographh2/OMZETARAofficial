@@ -1,3 +1,5 @@
+import {runQueue} from "@/lib/queue-actions";
+import {PaymentSound} from "@/components/payment-sound";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -48,6 +50,12 @@ export default async function OrderDetailPage({
     .maybeSingle();
   if (!orderData) notFound();
   const order = orderData as Order & { branch?: Branch | null };
+
+  const queueNumber = order.source==="pos" && order.created_by===context.user.id && context.access.canWrite
+    ? await runQueue({branch:order.branch_id,action:"read",id:null})
+        .then(board=>board?.tickets.find(ticket=>ticket.id===order.id)?.number)
+        .catch(()=>undefined)
+    : undefined;
 
   const [itemsResult, paymentsResult, eventsResult] = await Promise.all([
     supabase.from("order_items").select("*").eq("order_id", order.id).eq("tenant_id", context.tenant.id).order("id"),
@@ -187,9 +195,11 @@ export default async function OrderDetailPage({
 
     return (
       <>
+        <PaymentSound id={order.id} paid={isPaid} paidAt={order.paid_at??paidPayment?.paid_at} watch={order.status!=="cancelled"}/>
         <OrderDisplayPanel
           orderId={order.id}
           orderNumber={order.order_number}
+          queueNumber={queueNumber}
           tenantName={context.tenant.name}
           branchName={order.branch?.name ?? null}
           items={displayItems}
@@ -215,8 +225,9 @@ export default async function OrderDetailPage({
 
   return (
     <>
+      <PaymentSound id={order.id} paid={isPaid} paidAt={order.paid_at??paidPayment?.paid_at} watch={order.status!=="cancelled"&&latestPayment?.payment_method==="qris"}/>
       <PageHeader
-        title={order.order_number}
+        title={queueNumber?order.order_number+" · Antrean "+queueNumber:order.order_number}
         breadcrumb={
           <Link href="/orders" className="inline-flex items-center gap-1 hover:text-ink">
             <ArrowLeft className="h-3 w-3" /> Pesanan

@@ -131,6 +131,10 @@ export async function orderRoutes(app: FastifyInstance) {
       if (existing.order.status === "cancelled") {
         throw new AppError("CONFLICT", "Pesanan dibatalkan; tidak dapat dibayar.", 409);
       }
+      if(existing.order.source==="self_order"){
+        const {data,error}=await app.supabase.from("counter_orders").select("order_id").eq("tenant_id",context.tenant.id).eq("order_id",orderId).maybeSingle();
+        if(error||data)throw new AppError("CONFLICT","Cocokkan pesanan QRIS di kasir.",409);
+      }
       if (existing.order.paid_at) {
         return sendData(reply, request, { ...existing, replayed: true });
       }

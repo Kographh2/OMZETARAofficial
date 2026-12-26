@@ -75,7 +75,7 @@ export const openapiDocument = {
     "/v1/customer-displays/reconnect": { post: { tags: ["devices"], summary: "Reconnect device display", security: [], responses: { 200: { description: "OK" } } } },
     "/v1/customer-displays/{id}/revoke": { delete: { tags: ["devices"], summary: "Cabut display", responses: { 200: { description: "OK" } } } },
     "/v1/webhooks/payments/{provider}": { post: { tags: ["webhooks"], summary: "Terima webhook pembayaran terverifikasi", security: [], responses: { 200: { description: "OK/duplicate" }, 401: { description: "Invalid signature" }, 422: { description: "Invalid payload" } } } },
-    "/v1/admin/api/overview": { get: { tags: ["admin"], summary: "Ringkasan metrics API (SUPER ADMIN)", security: [{ bearerAuth: [], apiKey: [] }], responses: { 200: { description: "OK" }, 403: { description: "Forbidden" } } } },
+    "/v1/admin/api/overview": { get: { tags: ["admin"], summary: "Ringkasan metrics API (Admin OMZETARA)", security: [{ bearerAuth: [], apiKey: [] }], responses: { 200: { description: "OK" }, 403: { description: "Forbidden" } } } },
     "/v1/admin/api/logs": { get: { tags: ["admin"], summary: "Log request API", responses: { 200: { description: "OK" } } } },
     "/v1/admin/api/applications": {
       get: { tags: ["admin"], summary: "Daftar aplikasi", responses: { 200: { description: "OK" } } },
@@ -92,7 +92,7 @@ export const openapiDocument = {
       get: { tags: ["admin"], summary: "Konfigurasi rate limit", responses: { 200: { description: "OK" } } },
       put: { tags: ["admin"], summary: "Ganti konfigurasi rate limit", responses: { 200: { description: "OK" } } },
     },
-    "/v1/admin/api/docs": { get: { tags: ["admin"], summary: "Spesifikasi OpenAPI (SUPER ADMIN)", responses: { 200: { description: "OpenAPI 3.1" } } } },
+    "/v1/admin/api/docs": { get: { tags: ["admin"], summary: "Spesifikasi OpenAPI (Admin OMZETARA)", responses: { 200: { description: "OpenAPI 3.1" } } } },
     "/v1/admin/api/integrations": { get: { tags: ["admin"], summary: "Status integrasi (tanpa rahasia)", responses: { 200: { description: "OK" } } } },
   },
   components: {

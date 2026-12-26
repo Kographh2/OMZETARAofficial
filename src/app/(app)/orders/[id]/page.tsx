@@ -11,7 +11,7 @@ import { Alert, Badge } from "@/components/ui/feedback";
 import { ButtonLink } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Card, CardHeader, DefinitionRow, PageHeader } from "@/components/ui/layout";
-import { createServerSupabase } from "@/lib/supabase/server";
+import { createServerSupabase,createAdminClient } from "@/lib/supabase/server";
 import { requireTenantContext } from "@/lib/tenant";
 import { formatDateTime, formatIDR } from "@/lib/utils";
 import { getAppUrl } from "@/lib/config";
@@ -94,9 +94,9 @@ export default async function OrderDetailPage({
     Boolean(latestQris) &&
     Number.isFinite(latestQrisExpiry) &&
     latestQrisExpiry > Date.now() + 30_000;
-  const counterQris=order.source==="self_order"&&payments.length===0&&
-    settlementCalendar(new Date(order.created_at)).paused&&getPaymentAvailability().enabled;
-  const canRetryQris =
+  const {data:counter}=order.source==="self_order"?await createAdminClient().from("counter_orders").select("order_id").eq("tenant_id",context.tenant.id).eq("order_id",order.id).maybeSingle():{data:null};
+  const counterQris=Boolean(counter)&&settlementCalendar().paused&&getPaymentAvailability().enabled;
+  const canRetryQris = (!counter||counterQris)&&
     !isPaid &&
     context.access.canWrite &&
     order.status !== "cancelled" &&
@@ -344,6 +344,7 @@ export default async function OrderDetailPage({
             {canRetryQris ? (
               <div className="border-t border-line px-4 py-3">
                 <form action={prepareOrderQrisAction}>
+                  {counterQris&&<label className="mb-3 block text-sm">Cocokkan nama, item dan total. Ketik nomor dari pelanggan<input name="matchNumber" required autoComplete="off" className="mt-1 w-full rounded border p-2"/></label>}
                   <input type="hidden" name="orderId" value={order.id} />
                   <SubmitButton size="sm" pendingLabel="Menyiapkan QRIS…">
                     {counterQris?"Tampilkan QRIS di kasir":"Buat ulang QRIS"}
@@ -396,7 +397,7 @@ export default async function OrderDetailPage({
             ) : null}
           </Card>
 
-          {context.access.canWrite && nextStatuses.length > 0 ? (
+          {(!counter||isPaid)&&context.access.canWrite && nextStatuses.length > 0 ? (
             <Card>
               <CardHeader title="Perbarui status" description="Perubahan dicatat pada audit log." />
               <div className="space-y-2 p-4">

@@ -112,7 +112,7 @@ export function Connections({ initial }: { initial: Rows }) {
         ) : (
           <form action={action} className="space-y-4 p-4">
             <label className="block">
-              Kredensial dari super admin
+              Kredensial dari Admin OMZETARA
               <input
                 name="key"
                 autoComplete="off"

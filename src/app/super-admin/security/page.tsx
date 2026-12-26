@@ -70,7 +70,7 @@ export default async function SuperAdminSecurityPage({
     <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
       <BrandWordmark compact className="mb-6" />
       <div className="rounded-xl border border-line bg-white p-6">
-        <p className="text-2xs uppercase tracking-[0.16em] text-muted">Keamanan super admin</p>
+        <p className="text-2xs uppercase tracking-[0.16em] text-muted">Keamanan Admin OMZETARA</p>
         <h1 className="mt-1 text-lg font-semibold text-ink">Aktifkan autentikator</h1>
         <p className="mt-1 text-xs leading-5 text-muted">
           MFA wajib sebelum mengakses data tenant. Setup hanya perlu sekali; setelah itu setiap login meminta kode.

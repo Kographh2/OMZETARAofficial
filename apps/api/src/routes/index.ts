@@ -1,3 +1,4 @@
+import {customerRoutes} from "./customer"
 import type { FastifyInstance } from "fastify";
 import { healthRoutes } from "./health";
 import { authRoutes } from "./auth";
@@ -24,6 +25,7 @@ export async function registerRoutes(app: FastifyInstance) {
   await transactionRoutes(app);
   await paymentRoutes(app);
   await monitorRoutes(app);
+  await customerRoutes(app);
   await deviceRoutes(app);
   await adminRoutes(app);
   await webhookRoutes(app);

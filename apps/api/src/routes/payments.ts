@@ -130,7 +130,7 @@ export async function paymentRoutes(app: FastifyInstance) {
       const tenantId = String(context.tenant.id);
       const { data: order, error } = await app.supabase
         .from("orders")
-        .select("id,total_idr,paid_at,status")
+        .select("id,total_idr,paid_at,status,source")
         .eq("id", orderId)
         .eq("tenant_id", tenantId)
         .eq("branch_id", context.branch!.id)
@@ -148,6 +148,14 @@ export async function paymentRoutes(app: FastifyInstance) {
           "Periksa status pesanan di riwayat.",
           409,
         );
+      if(order.source==="self_order"){
+        const {data:matched,error:matchError}=await app.supabase.from("counter_orders").select("verified_at")
+          .eq("tenant_id",tenantId).eq("order_id",orderId).eq("verified_by",request.principal.userId)
+          .gte("verified_at",new Date(Date.now()-300000).toISOString()).maybeSingle();
+        const day=Number(new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Jakarta",month:"2-digit",day:"2-digit"}).format(new Date()).replace("/",""));
+        if(matchError||!matched||!(day>=1223&&day<=1227||day===1231||day>=101&&day<=103))
+          throw new AppError("CONFLICT","Cocokkan pesanan melalui QRIS di kasir.",409);
+      }
       const amountIdr = Number(order.total_idr);
       if (!Number.isSafeInteger(amountIdr) || amountIdr < 100)
         throw new AppError("INVALID_AMOUNT", "Minimum QRIS Rp100.", 422);
@@ -214,6 +222,7 @@ export async function paymentRoutes(app: FastifyInstance) {
       const meta = {
         source: "desktop",
         desktop_qris: true,
+        counter_only: order.source==="self_order",
         environment,
         app_branch_id: context.branch!.id,
         app_tenant_id: tenantId,

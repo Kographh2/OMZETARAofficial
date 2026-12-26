@@ -1,3 +1,6 @@
+import {PointTools} from "@/components/point-tools"
+import {staffPoints} from "@/lib/point-actions"
+import {getAppUrl} from "@/lib/config"
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -91,7 +94,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
             {order.service_charge_idr > 0 ? <div className="flex justify-between"><span className="text-muted">Service</span><span className="tabular-nums">{formatIDR(order.service_charge_idr)}</span></div> : null}
             {order.tax_idr > 0 ? <div className="flex justify-between"><span className="text-muted">Pajak (1%)</span><span className="tabular-nums">{formatIDR(order.tax_idr)}</span></div> : null}
             {order.platform_fee_idr > 0 ? <div className="flex justify-between"><span className="text-muted">Biaya platform</span><span className="tabular-nums">{formatIDR(order.platform_fee_idr)}</span></div> : null}
-            <div className="flex justify-between border-t border-line pt-1.5 text-sm font-semibold"><span>Total</span><span className="tabular-nums">{formatIDR(order.total_idr)}</span></div>
+            <div className="flex justify-between border-y-2 border-current py-2 text-base font-bold"><span>TOTAL</span><span className="tabular-nums">{formatIDR(order.total_idr)}</span></div>
           </div>
 
           <div className="mt-2 border-t border-dashed border-line pt-2 text-2xs">
@@ -102,6 +105,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
             )}
           </div>
 
+          {paid&&order.paid_at&&<PointTools call={staffPoints} oid={order.id} base={getAppUrl()}/>}
           {order.notes ? <p className="mt-2 text-[10px] leading-4 text-muted">Catatan: {order.notes}</p> : null}
           <p className="mt-3 text-center text-[10px] leading-4 text-muted">
             {context.settings?.receipt_footer || "Terima kasih telah berbelanja."}

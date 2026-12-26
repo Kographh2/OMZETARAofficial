@@ -61,6 +61,7 @@ export interface PublicStore {
   orderingOpen: boolean;
   closedReason: string | null;
   estimatedNotice: string | null;
+  pointsEnabled?: boolean;
   qrisAvailable: boolean;
 }
 
@@ -96,7 +97,7 @@ export async function getPublicStore(slugInput: string): Promise<PublicStoreResu
     return { status: "unavailable", reason: "Toko sedang tidak tersedia." };
   }
 
-  const [{ data: licenseData }, { data: settingsData }, { data: customizationData }, { data: platformData }] =
+  const [{ data: licenseData }, { data: settingsData }, { data: customizationData }, { data: platformData }, {data: points}] =
     await Promise.all([
       admin
         .from("licenses")
@@ -108,6 +109,7 @@ export async function getPublicStore(slugInput: string): Promise<PublicStoreResu
       admin.from("tenant_settings").select("*").eq("tenant_id", tenant.id).maybeSingle(),
       admin.from("store_customizations").select("*").eq("tenant_id", tenant.id).maybeSingle(),
       admin.from("platform_settings").select("*").eq("id", 1).maybeSingle(),
+      admin.from("point_programs").select("enabled").eq("tenant_id", tenant.id).maybeSingle(),
     ]);
 
   const license = licenseData as License | null;
@@ -221,6 +223,7 @@ export async function getPublicStore(slugInput: string): Promise<PublicStoreResu
       orderingOpen,
       closedReason,
       estimatedNotice: null,
+      pointsEnabled: points?.enabled===true,
       qrisAvailable: isBinderPayConfigured(),
     },
   };
@@ -253,6 +256,7 @@ export interface PublicOrderStatus {
     | "notes"
   >;
   items: OrderItem[];
+  counter: boolean;
   payment: Pick<
     Payment,
     "id" | "status" | "payment_method" | "paid_at" | "metadata" | "amount_idr" | "provider_reference"
@@ -292,28 +296,13 @@ export async function getPublicOrderStatus(
     const order = orderData as Order | null;
     if (!order) return null;
 
-    const [{ data: itemsData }, { data: paymentData }, { data: settingsData }, { data: customizationData }, { data: licenseData }] = await Promise.all([
-      admin
-        .from("order_items")
-        .select("*")
-        .eq("order_id", order.id)
-        .order("id", { ascending: true }),
-      admin
-        .from("payments")
-        .select("id, status, payment_method, paid_at, metadata, amount_idr, provider_reference")
-        .eq("order_id", order.id)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      admin.from("tenant_settings").select("*").eq("tenant_id", tenant.id).maybeSingle(),
-      admin.from("store_customizations").select("*").eq("tenant_id", tenant.id).maybeSingle(),
-      admin
-        .from("licenses")
-        .select("plan_id")
-        .eq("tenant_id", tenant.id)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
+    const [{ data: itemsData }, { data: paymentData }, { data: settingsData }, { data: customizationData }, { data: licenseData }, {data: counter}] = await Promise.all([
+      admin.from("order_items").select("*").eq("order_id",order.id).eq("tenant_id",tenant.id).order("id",{ascending:true}),
+      admin.from("payments").select("id, status, payment_method, paid_at, metadata, amount_idr, provider_reference").eq("tenant_id",tenant.id).eq("order_id",order.id).order("created_at",{ascending:false}).limit(1).maybeSingle(),
+      admin.from("tenant_settings").select("*").eq("tenant_id",tenant.id).maybeSingle(),
+      admin.from("store_customizations").select("*").eq("tenant_id",tenant.id).maybeSingle(),
+      admin.from("licenses").select("plan_id").eq("tenant_id",tenant.id).order("created_at",{ascending:false}).limit(1).maybeSingle(),
+      admin.from("counter_orders").select("order_id").eq("tenant_id",tenant.id).eq("order_id",order.id).maybeSingle(),
     ]);
     const settings = (settingsData as TenantSettings | null) ?? null;
     const customization = (customizationData as StoreCustomization | null) ?? null;
@@ -367,6 +356,7 @@ export async function getPublicOrderStatus(
     const queue=order.source==="self_order"&&order.status!=="cancelled"&&order.status!=="completed"
       ? (await admin.rpc("queue_progress",{p_tenant:tenant.id,p_order:order.id})).data:null;
     return {
+      counter:Boolean(counter),
       queue,
       order,
       items: (itemsData as OrderItem[] | null) ?? [],

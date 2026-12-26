@@ -63,7 +63,7 @@ export async function authenticate(
 
   if (options.platform) {
     if (principal.kind !== "user" || !principal.isPlatformAdmin) {
-      throw new AppError("FORBIDDEN", "Hanya SUPER ADMIN platform yang dapat mengakses modul API management.", 403);
+      throw new AppError("FORBIDDEN", "Hanya Admin OMZETARA yang dapat mengakses modul API management.", 403);
     }
     if (options.permission && !ALL_PLATFORM_PERMISSIONS.includes(options.permission)) {
       throw new AppError("FORBIDDEN", "Permission platform tidak valid.", 403);

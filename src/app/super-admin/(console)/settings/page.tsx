@@ -73,7 +73,7 @@ export default async function PlatformSettingsPage({
             <CardHeader title="Keamanan akun" action={<ShieldCheck className="h-4 w-4 text-positive" />} />
             <div className="p-4 text-xs leading-5 text-muted">
               <p className="font-medium text-ink">MFA wajib aktif</p>
-              <p className="mt-1">Sesi ini telah melewati TOTP. Jangan menonaktifkan MFA pada akun super admin.</p>
+              <p className="mt-1">Sesi ini telah melewati TOTP. Jangan menonaktifkan MFA pada akun Admin OMZETARA.</p>
               <Link href="/super-admin/security" className="mt-2 inline-flex items-center gap-1 font-medium text-accent hover:underline"><KeyRound className="h-3.5 w-3.5" /> Kelola autentikator</Link>
               <p className="mt-3 break-all text-2xs">{session.user.email}</p>
             </div>

@@ -128,6 +128,17 @@ export async function prepareOrderQrisAction(formData: FormData): Promise<void> 
     redirect(`${orderPath}?notif=QRIS+belum+aktif.&kind=error`);
   }
 
+  let counterOnly=false;
+  if(order.source==="self_order"){
+    const {data:marker,error}=await admin.from("counter_orders").select("order_id").eq("tenant_id",context.tenant.id).eq("order_id",order.id).maybeSingle();
+    if(error)redirect(orderPath+"?kind=error&notif=Gagal+memeriksa+pesanan");
+    if(marker){
+      const {data:staff}=await admin.from("staff_profiles").select("branch_id").eq("tenant_id",context.tenant.id).eq("user_id",context.user.id).maybeSingle();
+      const match=await admin.rpc("match_counter_order",{t:context.tenant.id,actor:context.user.id,branch:staff?.branch_id??null,num:String(formData.get("matchNumber")??"").trim().toUpperCase(),op:"match",expected:order.id});
+      if(match.error||!match.data||!settlementCalendar().paused)redirect(orderPath+"?kind=error&notif=Periksa+nomor+pesanan+dan+periode+QRIS");
+      counterOnly=true;
+    }
+  }
   let result: Awaited<ReturnType<typeof prepareQrisPayment>>;
   try {
     result = await prepareQrisPayment({
@@ -135,8 +146,7 @@ export async function prepareOrderQrisAction(formData: FormData): Promise<void> 
       orderId: order.id,
       amountIdr: Number(order.total_idr),
       source: order.source === "self_order" ? "self_order" : "pos",
-      counterOnly: order.source === "self_order" &&
-        (settlementCalendar().paused || settlementCalendar(new Date(order.created_at)).paused),
+      counterOnly,
     });
   } catch (error) {
       logBinderPayFailure("[order] QRIS ulang", error);

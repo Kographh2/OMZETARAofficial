@@ -50,7 +50,7 @@ export function TotpSetupForm() {
             <p className="mt-1 text-xs leading-5 text-muted">Gunakan Google Authenticator, Aegis, 1Password, atau aplikasi TOTP lain. Jangan bagikan QR ini.</p>
             {enrollState.qrDataUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={enrollState.qrDataUrl} alt="QR TOTP super admin" className="mx-auto mt-3 h-48 w-48 rounded border border-line bg-white p-2" />
+              <img src={enrollState.qrDataUrl} alt="QR TOTP Admin OMZETARA" className="mx-auto mt-3 h-48 w-48 rounded border border-line bg-white p-2" />
             ) : null}
             <p className="mt-3 text-2xs text-muted">Tidak bisa memindai? Masukkan kunci ini secara manual:</p>
             <div className="mt-1 flex items-center gap-2">

@@ -617,7 +617,7 @@ export function ApiAdminClient({
       <Card>
         <CardHeader
           title="Aplikasi API"
-          description="Registry internal dan pihak ketiga. Jangan memberi kredensial super admin ke aplikasi client."
+          description="Registry internal dan pihak ketiga. Jangan memberi kredensial Admin OMZETARA ke aplikasi client."
           action={<Badge>{applications.length} aplikasi</Badge>}
         />
         <div className="grid gap-4 border-t border-line p-4 lg:grid-cols-[1.2fr_1fr]">
@@ -717,7 +717,7 @@ export function ApiAdminClient({
       />
 
       <Card>
-        <CardHeader title="Dokumentasi OpenAPI" description="Spesifikasi internal. Hanya dapat diakses SUPER ADMIN." />
+        <CardHeader title="Dokumentasi OpenAPI" description="Spesifikasi internal. Hanya dapat diakses Admin OMZETARA." />
         <pre className="max-h-[520px] overflow-auto border-t border-line p-4 text-2xs leading-5 text-ink">
           {docs ? JSON.stringify(docs, null, 2) : docsError ?? "Dokumentasi tidak tersedia."}
         </pre>

@@ -1,4 +1,5 @@
 import "server-only";
+import {deviceHash} from "@/lib/points";
 import {publicPaymentRestriction} from "@/lib/holiday-settlement";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getPublicStore } from "@/lib/storefront";
@@ -136,22 +137,11 @@ export async function submitPublicOrder(input: {
   }
 
   const admin = createAdminClient();
-  const { data, error } = await admin.rpc("create_order", {
-    p_tenant_id: store.tenant.id,
-    p_branch_id: null,
-    p_source: "self_order",
-    p_order_type: parsed.data.orderType,
-    p_customer_name: parsed.data.customerName,
-    p_customer_contact: parsed.data.customerContact ?? null,
-    p_notes: parsed.data.notes ?? null,
-    p_items: parsed.data.items,
-    p_discount: null,
-    p_actor_user_id: null,
-    p_actor_role: null,
-    p_idempotency_key: parsed.data.idempotencyKey,
-    p_payment_method: null,
-    p_payment_provider: null,
-    p_payment_reference: null,
+  const { data, error } = await admin.rpc("customer_checkout", {
+    p_tenant: store.tenant.id,
+    p_input: parsed.data,
+    p_device: await deviceHash(store.tenant.id),
+    p_counter: parsed.data.paymentMethod==="counter_qris",
   });
 
   if (error || !data) {

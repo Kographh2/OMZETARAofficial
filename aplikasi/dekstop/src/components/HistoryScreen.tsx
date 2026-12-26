@@ -77,7 +77,7 @@ export function HistoryScreen({
               ) : order.status === "cancelled" ? (
                 <span className="status-pill">Dibatalkan</span>
               ) : (
-                <div className="history-pay"><Button variant="secondary" onClick={()=>onPay(order,"cash")}>Tunai</Button><Button onClick={()=>onPay(order,"qris")}>QRIS</Button></div>
+                order.source==="self_order"?<span>Periksa di pesanan online</span>:<div className="history-pay"><Button variant="secondary" onClick={()=>onPay(order,"cash")}>Tunai</Button><Button onClick={()=>onPay(order,"qris")}>QRIS</Button></div>
               )}
             </div>
           ))}

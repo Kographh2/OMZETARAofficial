@@ -97,11 +97,11 @@ export default function Activation() {
             target="_blank"
             rel="noreferrer"
           >
-            WhatsApp super admin +{phone}
+            WhatsApp Admin OMZETARA +{phone}
           </a>
         ) : (
           <p>
-            Minta kontak super admin melalui menu Desktop &amp; tablet di
+            Minta kontak Admin OMZETARA melalui menu Desktop &amp; tablet di
             dashboard.
           </p>
         )}

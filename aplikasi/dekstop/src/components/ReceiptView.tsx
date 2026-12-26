@@ -1,21 +1,25 @@
+declare const __MENU_BASE__:string
+import {Advance,usePoints} from "./CustomerTools"
+import {PointTools} from "../../../../src/components/point-tools"
 import logo from "../../../../public/brand/omzetara-wordmark.svg";
 import type { CashierMe, Order } from "../types/api";
 import { formatDateTime } from "../lib/format";
 import { Button, Card, Rupiah } from "./ui";
 
 export function ReceiptView({
-  order,
+  token,order,
   ticket,
   cashier,
   onNew,
   onHistory,
 }: {
-  order: Order;
+  token:string;order: Order;
   ticket?: string;
   cashier: CashierMe;
   onNew: () => void;
   onHistory: () => void;
 }) {
+  const call=usePoints(token,cashier.tenant.id)
   const items = order.items ?? [];
   const payments = order.payments ?? [];
   const payment = payments.find((row) => row.status === "paid") ?? payments[0];
@@ -53,7 +57,8 @@ export function ReceiptView({
           </div>
         </div>
 
-        <h2>{order.order_number}</h2>
+        <h2 style={{borderBlock:"1px dashed currentColor",paddingBlock:10,letterSpacing:1}}>{order.order_number}</h2>
+        {paid&&<strong style={{display:"inline-block",padding:"4px 10px",border:"2px solid currentColor",letterSpacing:2}}>LUNAS · {method.toUpperCase()}</strong>}
         {ticket&&<h2>Antrean {ticket}</h2>}
         <p className="muted">
           {formatDateTime(order.created_at)} • {paid ? "Lunas" : order.status}
@@ -135,7 +140,9 @@ export function ReceiptView({
         </p>
         {payment?.paid_at ? <p>Dibayar pada: {formatDateTime(payment.paid_at)}</p> : null}
 
-        <p className="fineprint">Terima kasih sudah berbelanja.</p>
+        {paid&&<PointTools call={call} base={__MENU_BASE__} oid={order.id}/>}
+        {paid&&order.source==="self_order"&&payment?.metadata?.counter_only===true&&<Advance auth={{token,tenantId:cashier.tenant.id}} num={order.order_number} id={order.id} initial={order.status}/>}
+        <p className="fineprint">Terima kasih sudah berbelanja. Sampai jumpa lagi!</p>
       </Card>
     </main>
   );

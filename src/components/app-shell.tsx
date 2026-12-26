@@ -1,4 +1,5 @@
 "use client";
+import {Gift} from "lucide-react";
 import {HolidayNotice} from "@/components/holiday-notice";
 
 import Link from "next/link";
@@ -41,6 +42,7 @@ const NAV: NavGroup[] = [
     items: [
       { href: "/dashboard", label: "Ringkasan", icon: LayoutDashboard },
       { href: "/pos", label: "Kasir", icon: ShoppingCart, cashierHidden: false },
+      { href: "/points", label: "Poin pelanggan", icon: Gift },
       { href: "/orders", label: "Pesanan", icon: ClipboardList },
       { href: "/scanner", label: "Pemindai", icon: QrCode },
       { href: "/broadcasts", label: "Pesan", icon: Megaphone },

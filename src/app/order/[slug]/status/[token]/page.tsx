@@ -1,4 +1,3 @@
-import {settlementCalendar} from "@/lib/holiday-settlement";
 import {HolidayNotice} from "@/components/holiday-notice";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -71,9 +70,7 @@ export default async function PublicOrderStatusPage({
   const currentIndex = STEPS.indexOf(order.status);
   const cancelled = order.status === "cancelled";
   const paid = order.paid_at !== null || payment?.status === "paid";
-  const counterOnly=payment?.metadata?.counter_only===true ||
-    (order.source==="self_order"&&payment?.payment_method!=="cash"&&
-     (settlementCalendar().paused||settlementCalendar(new Date(order.created_at)).paused));
+  const counterOnly=data.counter||payment?.metadata?.counter_only===true;
   const qris = payment&&!counterOnly ? qrisDetailsFromMetadata(payment.metadata) : null;
   const showQris = !paid && payment?.status === "awaiting_customer" && Boolean(qris?.content);
   const showCashQr =

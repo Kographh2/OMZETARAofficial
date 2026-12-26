@@ -1,3 +1,4 @@
+import {CustomerTools} from "./components/CustomerTools"
 declare const __MENU_BASE__:string;
 import {QueuePanel,useQueue,type Board} from "../../../src/components/queue-live";
 import {apiRequest as queueRequest} from "./lib/api/client";
@@ -104,7 +105,7 @@ export default function App() {
     (visibleOrder && method==="qris" ? qr?.paymentId : null);
   const pairing=useMonitorPairing(tokens?.accessToken??"",cashier?.tenant.id??"",remotePayment??null,wired,"qris");
   const queuePair=useMonitorPairing(tokens?.accessToken??"",queue.board?cashier?.tenant.id??"":"",null,queueWire,"queue");
-  const monitor=<><QueuePanel queue={queue}/>{queue.board&&queuePair.button}{pairing.button}</>;
+
   const [paying, setPaying] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
@@ -515,7 +516,7 @@ export default function App() {
     setNotice("Pesanan tersimpan. Periksa status di Riwayat.");
   };
 
-  const handlePayUnpaid = async (order: Order, choice:"cash"|"qris") => {
+  const handlePayUnpaid = async (order: Pick<Order,"id">, choice:"cash"|"qris") => {
     const token=tokensRef.current?.accessToken;
     if(!cashier || !token)return;
     setHistoryLoading(true);
@@ -533,7 +534,7 @@ export default function App() {
       setPendingOrder(current);
       setCheckoutError(null);
       setScreen("cashier");
-    }catch(e){setHistoryError(errorMessage(e))}
+    }catch(e){if(screen==="cashier")throw e;setHistoryError(errorMessage(e))}
     finally{setHistoryLoading(false)}
   };
 
@@ -616,6 +617,7 @@ export default function App() {
     setScreen("login");
   };
 
+  const monitor=<>{cashier&&tokens&&<CustomerTools token={tokens.accessToken} tenantId={cashier.tenant.id} empty={!cart.length} pay={id=>handlePayUnpaid({id},"qris")}/>}<QueuePanel queue={queue}/>{queue.board&&queuePair.button}{pairing.button}</>;
   return (
     <div className="app-shell">
       {pairing.popup}{queuePair.popup}
@@ -693,7 +695,7 @@ export default function App() {
       ) : null}
 
       {screen === "receipt" && receipt && cashier ? (
-        <ReceiptView
+        <ReceiptView key={receipt.id} token={tokens?.accessToken??""}
           order={receipt}
           ticket={queue.board?.tickets.find(t=>t.id===receipt.id)?.number}
           cashier={cashier}

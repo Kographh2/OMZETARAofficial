@@ -1,4 +1,5 @@
 "use client";
+import {CustomerPoints} from "@/components/customer-points";
 import {OrderLayer} from "./order-layer";
 
 // Browser lama dapat menyediakan getRandomValues tanpa randomUUID.
@@ -790,7 +791,8 @@ export function PublicOrderClient({ store,initialTime }: { store: PublicStore;in
   };
 
   return (
-    <div className={cart.length > 0 ? "pb-20 lg:pb-0" : ""}>
+    <div style={{paddingBottom:"calc(190px + env(safe-area-inset-bottom))"}}>
+      <CustomerPoints slug={storeSlug} name={store.tenant.name} enabled={store.pointsEnabled}/>
       {!online || queuedOrders.length > 0 || syncedOrders.length > 0 || rejectedOrders.length > 0 || syncMessage ? (
         <div className="mb-4 rounded border border-line bg-white px-3 py-2.5">
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1014,7 +1016,7 @@ export function PublicOrderClient({ store,initialTime }: { store: PublicStore;in
       </div>
 
       {cart.length > 0 ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white p-3 lg:hidden">
+        <div className="fixed inset-x-0 bottom-[calc(96px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-white p-3 lg:hidden">
           <button type="button" onClick={() => { setShowErrors(true); setCartOpen(true); }} className="store-button flex w-full items-center justify-between rounded px-4 py-3 text-sm font-semibold">
             <span className="flex items-center gap-2"><ShoppingBag className="h-4 w-4" /> {itemCount} item</span>
             <span>{formatIDR(totals.totalIdr)} · Lihat pesanan</span>

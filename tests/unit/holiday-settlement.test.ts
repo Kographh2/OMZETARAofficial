@@ -1,3 +1,4 @@
+vi.mock("@/lib/points",()=>({deviceHash:async()=>null}));
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   settlementCalendar,
@@ -95,11 +96,7 @@ describe("Jadwal settlement WIB", () => {
       order: { paid: false },
     });
     expect(rpc).toHaveBeenCalledWith(
-      "create_order",
-      expect.objectContaining({
-        p_payment_method: null,
-        p_source: "self_order",
-      }),
+      "customer_checkout",expect.objectContaining({p_counter:true,p_device:null}),
     );
     expect(prepare).not.toHaveBeenCalled();
   });

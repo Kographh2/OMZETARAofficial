@@ -40,7 +40,10 @@ service-account*.json
 .vercel/
 .supabase/
 supabase/.branches/
-/supabase
+/supabase/*
+!/supabase/migrations/
+/supabase/migrations/*
+!/supabase/migrations/0023_points_counter.sql
 
 # Ekspor data, bukti transaksi, berkas diagnostik dan hasil build lokal
 backups/

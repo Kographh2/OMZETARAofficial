@@ -32,7 +32,7 @@ export async function startTotpEnrollmentAction(
 
   const { data, error } = await supabase.auth.mfa.enroll({
     factorType: "totp",
-    friendlyName: "OMZETARA Super Admin",
+    friendlyName: "Admin OMZETARA",
   });
   if (error || !data) {
     console.error("[mfa] enroll gagal:", error?.message ?? "unknown");

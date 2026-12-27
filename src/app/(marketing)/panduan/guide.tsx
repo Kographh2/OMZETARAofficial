@@ -1,6 +1,7 @@
+import {MarketingTrail} from "@/components/marketing-trail";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, BookOpen, Expand } from "lucide-react";
+import { ArrowUpRight, Expand } from "lucide-react";
 
 type Chapter = {id:string; title:string; image:string; alt:string; steps:string[]; width?:number; height?:number};
 
@@ -8,9 +9,7 @@ export function Guide({title, description, chapters}: {title:string; description
   return (
     <div id="awal" className="mx-auto max-w-content px-4 pb-20 sm:px-6">
       <header className="border-b border-line py-9 sm:py-12">
-        <p className="flex items-center gap-2 text-sm font-semibold text-accent">
-          <BookOpen size={18} aria-hidden /> <Link href="/panduan" className="hover:underline">Semua panduan</Link>
-        </p>
+        <MarketingTrail guide label={title} />
         <h1 className="mt-3 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Panduan {title}</h1>
         <p className="mt-3 max-w-2xl leading-7 text-muted">{description} Pilih gambar untuk melihat ukuran penuh. Data pada gambar sudah disamarkan.</p>
       </header>

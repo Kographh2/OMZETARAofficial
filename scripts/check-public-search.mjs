@@ -42,6 +42,25 @@ try {
   const robots = await read("/robots.txt");
   assert(robots.includes("Sitemap: " + site + "/sitemap.xml"));
   assert(!/^Disallow: \/\s*$/m.test(robots));
+  for (const [path, type] of [
+    ["/icons/icon-192.png", "image/png"],
+    ["/favicon.ico", "image/x-icon"],
+  ]) {
+    const icon = await fetch(local + path, {
+      redirect: "manual",
+      headers: { "User-Agent": "Googlebot-Image/1.0" },
+    });
+    assert.equal(icon.status, 200, path);
+    assert(icon.headers.get("content-type")?.includes(type), path);
+    const bytes = Buffer.from(await icon.arrayBuffer());
+    if (type === "image/png") {
+      assert.equal(bytes.readUInt32BE(16), 192);
+      assert.equal(bytes.readUInt32BE(20), 192);
+    } else {
+      assert.equal(bytes.readUInt16LE(2), 1);
+      assert(bytes.readUInt16LE(4) > 1);
+    }
+  }
   const sitemap = await read("/sitemap.xml");
   const urls = Array.from(
     sitemap.matchAll(/<loc>([^<]+)<\/loc>/g),
@@ -62,9 +81,9 @@ try {
     assert(!html.includes('name="robots" content="noindex'), pathname);
     const canonical = html.match(/rel="canonical" href="([^"]+)"/)?.[1];
     const social = html.match(/property="og:url" content="([^"]+)"/)?.[1];
-    assert(canonical && social, pathname+" missing metadata");
-    assert.equal(new URL(canonical).href,url,pathname+" canonical");
-    assert.equal(new URL(social).href,url,pathname+" og:url");
+    assert(canonical && social, pathname + " missing metadata");
+    assert.equal(new URL(canonical).href, url, pathname + " canonical");
+    assert.equal(new URL(social).href, url, pathname + " og:url");
     const title = html.match(/<title>([^<]+)<\/title>/)?.[1];
     assert(title && !titles.has(title), pathname + " unique title");
     titles.add(title);
@@ -72,6 +91,50 @@ try {
       html.matchAll(/<script type="application\/ld\+json">(.+?)<\/script>/gs),
       (m) => JSON.parse(m[1]),
     );
+    if (pathname === "/") {
+      const icons = Array.from(
+        html.matchAll(/<link rel="icon" [^>]+>/g),
+        (m) => m[0],
+      );
+      assert(
+        icons[0]?.includes("/icons/icon-192.png") &&
+          icons[0].includes("192x192"),
+        "Primary favicon",
+      );
+      assert(
+        icons.some(
+          (icon) => icon.includes("/favicon.ico") && icon.includes("48x48"),
+        ),
+        "ICO fallback",
+      );
+      assert(/<h1[^>]*>OMZETARA/.test(html), "Brand in page heading");
+      assert(
+        schema.some((s) =>
+          s["@graph"]?.some(
+            (x) =>
+              x["@type"] === "WebPage" &&
+              x.mainEntity?.["@id"] === site + "/#kasir",
+          ),
+        ),
+      );
+    }
+    if (
+      [
+        "/download",
+        "/pricing",
+        "/panduan/kasir",
+        "/panduan/admin-toko",
+      ].includes(pathname)
+    ) {
+      assert(
+        schema.some(
+          (s) =>
+            s["@type"] === "BreadcrumbList" &&
+            s.itemListElement[0].item === site + "/",
+        ),
+        pathname + " breadcrumb",
+      );
+    }
     if (pathname === "/")
       assert(
         schema.some((s) =>

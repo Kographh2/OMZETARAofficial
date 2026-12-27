@@ -5,8 +5,8 @@ export const origin = "https://www.omzetara.biz.id";
 export const preview = process.env.VERCEL_ENV === "preview";
 export const publicPages = {
   "/": [
-    "Aplikasi Kasir POS untuk UMKM Indonesia",
-    "OMZETARA membantu toko, kafe, dan warung mencatat penjualan, menerima pesanan lewat QR, mengelola stok dan memantau laba tiap hari.",
+    "Aplikasi Kasir (POS) untuk UMKM Indonesia",
+    "Situs resmi OMZETARA, aplikasi kasir untuk toko, warung, dan kafe. Terima pesanan lewat QR, catat penjualan tunai dan QRIS, serta pantau stok dan laba harian.",
   ],
   "/features": [
     "Fitur Kasir, Pemesanan QR dan Stok",
@@ -71,7 +71,12 @@ export function pageMetadata(
     alternates: { canonical: url },
     robots: preview
       ? { index: false, follow: false }
-      : { index: true, follow: true, "max-image-preview": "large" },
+      : {
+          index: true,
+          follow: true,
+          "max-image-preview": "large",
+          "max-snippet": -1,
+        },
     openGraph: {
       title,
       description,

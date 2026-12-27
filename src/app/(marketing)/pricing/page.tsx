@@ -1,3 +1,4 @@
+import {MarketingTrail} from "@/components/marketing-trail";
 import { pageMetadata } from "@/lib/public-search";
 import Link from "next/link";
 import { ArrowRight, Check, MessageCircle } from "lucide-react";
@@ -29,7 +30,7 @@ export default async function PricingPage() {
   return (
     <div className="mx-auto max-w-content px-4 py-14 sm:px-6 lg:py-20">
       <div className="max-w-2xl">
-        <p className="eyebrow">Harga</p>
+        <MarketingTrail label="Harga dan paket" />
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
           Paket yang jelas, sesuai kebutuhan toko.
         </h1>

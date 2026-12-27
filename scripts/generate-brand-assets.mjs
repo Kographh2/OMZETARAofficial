@@ -44,7 +44,6 @@ function icoImage(pngBuffers, sizes) {
 }
 
 await ensureDir(iconDir);
-await ensureDir(path.join(root, "src/app"));
 
 const sizes = [192, 512];
 for (const size of sizes) {
@@ -65,7 +64,6 @@ for (const size of icoSizes) {
   );
 }
 const favicon = icoImage(icoBuffers, icoSizes);
-await fs.writeFile(path.join(root, "src/app/favicon.ico"), favicon);
 await fs.writeFile(path.join(root, "public/favicon.ico"), favicon);
 
 await sharp(ogSvg, { density: 160 })

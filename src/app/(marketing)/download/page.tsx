@@ -1,3 +1,4 @@
+import {MarketingTrail} from "@/components/marketing-trail";
 import { pageMetadata } from "@/lib/public-search";
 import Image from "next/image";
 import Link from "next/link";
@@ -30,6 +31,7 @@ export default function DownloadPage() {
     <div className="mx-auto max-w-content px-4 pb-16 sm:px-6">
       <section className="grid items-center gap-9 border-b border-line py-10 lg:grid-cols-[4fr_5fr] lg:gap-14 lg:py-16">
         <div>
+          <MarketingTrail label="Unduh aplikasi" />
           <p className="flex items-center gap-2 text-sm font-medium text-accent">
             <Monitor size={18} aria-hidden /> Windows 10 dan 11 · 64-bit
           </p>

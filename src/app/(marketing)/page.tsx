@@ -85,11 +85,11 @@ export default async function HomePage() {
               <span className="text-xs text-muted">Kasir · Pesanan mandiri · Laporan</span>
             </div>
             <h1 className="mt-5 max-w-xl text-balance text-4xl font-semibold leading-[1.1] tracking-tight text-ink sm:text-5xl">
-              Kasir rapi. Pesanan lancar. Laporan jelas.
+              OMZETARA, aplikasi kasir untuk toko dan usaha kuliner.
             </h1>
             <p className="mt-5 max-w-xl text-[15px] leading-7 text-muted">
-              OMZETARA adalah aplikasi kasir (POS) untuk toko, warung, dan kafe di Indonesia.
-              Catat penjualan, terima pesanan dari menu QR, lalu periksa stok dan laba harian dalam satu tempat.
+              Dari warung sampai kafe dengan beberapa cabang, catat transaksi tunai dan QRIS,
+              terima pesanan dari menu QR, lalu cek stok dan laba harian di satu aplikasi POS.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <ButtonLink href="/daftar" variant="primary" size="lg">
@@ -225,18 +225,18 @@ export default async function HomePage() {
             {[
               {
                 icon: Clock3,
-                title: "Lebih cepat saat ramai",
-                body: "Alur kasir dibuat singkat. Produk bisa dicari dengan nama atau SKU.",
+                title: "Saat antrean di kasir panjang",
+                body: "Cari barang lewat nama atau SKU. Jika pelanggan masih memilih, parkir keranjangnya dan layani pembeli berikutnya.",
               },
               {
                 icon: Smartphone,
-                title: "Pelanggan pesan sendiri",
-                body: "Menu mobile yang bisa dibuka dari QR meja, kemasan, atau tautan toko.",
+                title: "Saat pelanggan memesan dari meja",
+                body: "Pelanggan memindai QR menu dan memesan lewat ponsel tanpa memasang aplikasi. Tim dapur bisa membaca catatan pada pesanan yang sudah lunas.",
               },
               {
                 icon: Banknote,
-                title: "Pembukuan lebih tenang",
-                body: "Pendapatan, pengeluaran, dan metode pembayaran tercatat untuk diperiksa.",
+                title: "Saat menghitung laba hari ini",
+                body: "Masukkan harga bahan dan takaran resep. OMZETARA menghitung biaya per porsi dan menguranginya dari penjualan bersama pajak, biaya platform, dan pengeluaran tercatat.",
               },
             ].map((item) => (
               <div key={item.title} className="flex gap-3">

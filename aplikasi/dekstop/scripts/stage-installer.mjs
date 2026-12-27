@@ -44,7 +44,7 @@ await writeFile(
       platforms: {
         "windows-x86_64": {
           signature,
-          url: "https://omzetara.biz.id/downloads/" + name + "?v=" + version,
+          url: "https://www.omzetara.biz.id/downloads/" + name + "?v=" + sha256.slice(0, 12),
         },
       },
     },

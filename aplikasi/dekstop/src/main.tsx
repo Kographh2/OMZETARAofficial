@@ -9,6 +9,8 @@ import "./display.css";
 const display = (window as Window & { __OMZ_DISPLAY__?: string })
   .__OMZ_DISPLAY__;
 
+if (display) document.documentElement.classList.remove("omz-boot");
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {display ? <CustomerDisplay channel={display} /> : <><App /><Opening desktop/></>}

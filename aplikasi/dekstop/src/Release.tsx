@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { RealtimeClient } from "@supabase/realtime-js";
-import { Bell, ArrowDownToLine, RefreshCw, X } from "lucide-react";
+import { Bell, ArrowDownToLine, X } from "lucide-react";
 import { version } from "../package.json";
 
 type News = {
@@ -9,7 +9,21 @@ type News = {
   notice: null | { status: string; version: string; notes: string; id: string };
   realtime: null | { url: string; key: string };
 };
-const endpoint = "https://omzetara.biz.id/api/app-news";
+const site = "https://www.omzetara.biz.id";
+async function fetchRelease(path: string, signal: AbortSignal): Promise<News> {
+  const response = await fetch(site + path, { cache: "no-store", signal });
+  if (!response.ok) throw Error();
+  const json = await response.json();
+  const release = path === "/api/app-news" ? json?.release : json;
+  if (
+    typeof release?.version !== "string" ||
+    !/^\d+\.\d+\.\d+$/.test(release.version)
+  )
+    throw Error();
+  return path === "/api/app-news"
+    ? json
+    : { release: { version: release.version }, notice: null, realtime: null };
+}
 const windows = import.meta.env.MODE !== "tablet" && isTauri();
 export function Release({
   blocked,
@@ -29,24 +43,60 @@ export function Release({
     let alive = true,
       client: RealtimeClient | undefined,
       seq = 0;
+    let pending: AbortController | undefined;
     async function refresh() {
       const request = ++seq;
+      pending?.abort();
+      const controller = new AbortController();
+      pending = controller;
+      const timer = setTimeout(() => controller.abort(), 12000);
+      let data: News;
       try {
-        const res = await fetch(endpoint, {
-          cache: "no-store",
-          signal: AbortSignal.timeout(12000),
-        });
-        if (!res.ok) throw Error();
-        const data: News = await res.json();
-        if (!alive || request !== seq) return;
-        setNews(data);
-        report("");
+        try {
+          data = await fetchRelease("/api/app-news", controller.signal);
+        } catch {
+          if (!alive || request !== seq) return;
+          clearTimeout(timer);
+          const fallback = new AbortController();
+          pending = fallback;
+          const limit = setTimeout(() => fallback.abort(), 9000);
+          try {
+            const manifest = await fetchRelease(
+              "/downloads/latest.json",
+              fallback.signal,
+            );
+            if (alive && request === seq) {
+              setNews((old) => ({ ...manifest, notice: old?.notice ?? null }));
+              report("");
+            }
+          } finally {
+            clearTimeout(limit);
+          }
+          return;
+        }
+      } catch {
+        if (alive && request === seq)
+          report(
+            "Versi belum bisa diperiksa. Periksa internet lalu coba lagi.",
+          );
+        return;
+      } finally {
+        clearTimeout(timer);
+      }
+      if (!alive || request !== seq) return;
+      setNews(data);
+      report("");
+      try {
         mark(
           Boolean(
             data.notice &&
             localStorage.getItem("seen-release") !== data.notice.id,
           ),
         );
+      } catch {
+        mark(Boolean(data.notice));
+      }
+      try {
         if (!client && data.realtime) {
           client = new RealtimeClient(
             data.realtime.url.replace(/^https:/, "wss:") + "/realtime/v1",
@@ -69,8 +119,9 @@ export function Release({
             });
         }
       } catch {
-        if (alive && request === seq)
-          report("Belum tersambung ke server pembaruan.");
+        // Keep the successful version check and use polling if realtime is unavailable.
+        client?.disconnect();
+        client = undefined;
       }
     }
     void refresh();
@@ -78,13 +129,21 @@ export function Release({
     window.addEventListener("online", refresh);
     return () => {
       alive = false;
+      pending?.abort();
       clearInterval(interval);
       window.removeEventListener("online", refresh);
       client?.disconnect();
     };
   }, [reload]);
   useEffect(() => {
-    if (unread && !blocked) show(true);
+    if (!unread || blocked) return;
+    const showNotice = () => show(true);
+    if (!document.documentElement.matches(".omz-boot,.omz-opening")) {
+      showNotice();
+      return;
+    }
+    window.addEventListener("omz-intro-complete", showNotice);
+    return () => window.removeEventListener("omz-intro-complete", showNotice);
   }, [unread, blocked, news?.notice?.id]);
   useEffect(() => {
     if (open) panel.current?.showModal();
@@ -97,7 +156,11 @@ export function Release({
     latest.localeCompare(version, "en", { numeric: true }) > 0;
   function close() {
     if (busy) return;
-    if (news?.notice) localStorage.setItem("seen-release", news.notice.id);
+    try {
+      if (news?.notice) localStorage.setItem("seen-release", news.notice.id);
+    } catch {
+      /* Storage unavailable */
+    }
     mark(false);
     show(false);
   }
@@ -112,22 +175,28 @@ export function Release({
     }
   }
   return (
-    <footer className={compact ? "release-bar release-compact" : "release-bar"}>
-      <span>OMZETARA Kasir · {version}</span>
-      <button onClick={() => show(true)}>
-        <Bell size={15} />
-        {unread ? "Baru · " : ""}
-        {news?.notice?.status || "Pengumuman"}
-      </button>
-      <button
-        onClick={() => {
-          check((x) => x + 1);
-          show(true);
-        }}
-      >
-        {update ? <ArrowDownToLine size={16} /> : <RefreshCw size={14} />}
-        {update ? "Perbarui ke " + latest : "Periksa versi"}
-      </button>
+    <>
+      {update && (
+        <footer
+          className={compact ? "release-bar release-compact" : "release-bar"}
+        >
+          <span>OMZETARA Kasir · {version}</span>
+          <button onClick={() => show(true)}>
+            <Bell size={15} />
+            {unread ? "Baru · " : ""}
+            {news?.notice?.status || "Pengumuman"}
+          </button>
+          <button
+            onClick={() => {
+              check((x) => x + 1);
+              show(true);
+            }}
+          >
+            <ArrowDownToLine size={16} />
+            Perbarui ke {latest}
+          </button>
+        </footer>
+      )}
       <dialog
         ref={panel}
         onCancel={(e) => {
@@ -158,11 +227,24 @@ export function Release({
             (latest
               ? windows
                 ? update
-                  ? "Versi Windows " + latest + " tersedia. Saat Anda memilih Pasang, kasir akan ditutup dan diperbarui secara otomatis."
+                  ? "Versi Windows " +
+                    latest +
+                    " tersedia. Saat Anda memilih Pasang, kasir akan ditutup dan diperbarui secara otomatis."
                   : "Kasir sudah menggunakan versi terbaru."
                 : "Rilis Windows terbaru · " + latest
               : "Memeriksa versi…")}
         </p>
+        {error && (
+          <button
+            disabled={busy}
+            onClick={() => {
+              report("");
+              check((x) => x + 1);
+            }}
+          >
+            Coba lagi
+          </button>
+        )}
         {update && (
           <button disabled={busy || blocked} onClick={install}>
             <ArrowDownToLine size={16} />
@@ -174,6 +256,6 @@ export function Release({
           </button>
         )}
       </dialog>
-    </footer>
+    </>
   );
 }

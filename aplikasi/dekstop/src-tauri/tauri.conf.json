@@ -15,6 +15,7 @@
         "label": "main",
         "title": "OMZETARA Kasir",
         "fullscreen": true,
+        "backgroundColor": "#0B1F44",
         "decorations": false,
         "width": 1360,
         "height": 840,
@@ -25,10 +26,10 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data: https://*.supabase.co; media-src 'self' https://*.supabase.co; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://omzetara.biz.id wss://*.supabase.co https://api.omzetara.biz.id http://localhost:3001; font-src 'self' data:"
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data: https://*.supabase.co; media-src 'self' https://*.supabase.co; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://omzetara.biz.id https://www.omzetara.biz.id wss://*.supabase.co https://api.omzetara.biz.id http://localhost:3001; font-src 'self' data:"
     }
   },
-  "plugins": {"updater":{"pubkey":"dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERCNUI5NUY5RUE3RjYxNjMKUldSallYL3ErWlZiMjNyWW9hLzQwNmdsTUkxVk1uMFl1akJyVHNLTmgvWUVTeTAyb3E5a3NQbFYK","endpoints":["https://omzetara.biz.id/downloads/latest.json"],"windows":{"installMode":"passive"}}},
+  "plugins": {"updater":{"pubkey":"dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERCNUI5NUY5RUE3RjYxNjMKUldSallYL3ErWlZiMjNyWW9hLzQwNmdsTUkxVk1uMFl1akJyVHNLTmgvWUVTeTAyb3E5a3NQbFYK","endpoints":["https://www.omzetara.biz.id/downloads/latest.json"],"windows":{"installMode":"passive"}}},
   "bundle": {
     "createUpdaterArtifacts": true,
     "active": true,

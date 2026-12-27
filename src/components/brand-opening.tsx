@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { drawMotion, motionAssets } from "./diagonal";
 
 let assets: ReturnType<typeof motionAssets> | undefined;
@@ -11,7 +11,13 @@ const mix = (a: number, b: number, p: number) => a + (b - a) * p;
 
 // Final lockup occupies 435 x 104 design units before the 2.28 scale.
 export function Opening({ desktop = false }: { desktop?: boolean }) {
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const reveal = () => {
+      if (desktop) root.classList.remove("omz-boot");
+    };
+    if (desktop) root.classList.add("omz-boot");
+    const app = desktop ? document.getElementById("root") : null;
     const query = reduce();
     const key = desktop ? "intro-seen" : "omz-diagonal-seen";
     const target = () =>
@@ -26,11 +32,11 @@ export function Opening({ desktop = false }: { desktop?: boolean }) {
           r.left < innerWidth * 0.5
         );
       });
-    if (query.matches || !target()) return;
+    if (query.matches || !target()) return reveal();
     try {
-      if (sessionStorage.getItem(key)) return;
+      if (sessionStorage.getItem(key)) return reveal();
     } catch {
-      return;
+      return reveal();
     }
     let closed = false,
       id = 0,
@@ -38,7 +44,7 @@ export function Opening({ desktop = false }: { desktop?: boolean }) {
     const layer = document.createElement("div"),
       canvas = document.createElement("canvas"),
       ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) return reveal();
     layer.style.cssText =
       "position:fixed;inset:0;z-index:2147483646;background:#0B1F44;overflow:hidden;touch-action:none";
     layer.setAttribute("role", "dialog");
@@ -52,15 +58,23 @@ export function Opening({ desktop = false }: { desktop?: boolean }) {
     style.textContent =
       "html.omz-opening [data-omz-dock]{visibility:hidden}@media print{#omz-opening{display:none}}";
     layer.id = "omz-opening";
-    layer.append(style, canvas, skip);
+    layer.append(style, canvas);
+    if (!desktop) layer.append(skip);
+    const watchdog = desktop ? window.setTimeout(close, 6500) : undefined;
+    if (app) app.inert = true;
     function close() {
+      if (closed) return;
       closed = true;
+      clearTimeout(watchdog);
+      if (app) app.inert = false;
       cancelAnimationFrame(id);
       layer.remove();
+      reveal();
       document.documentElement.classList.remove("omz-opening");
       window.removeEventListener("keydown", keyDown);
       window.removeEventListener("pagehide", close);
       query.removeEventListener?.("change", close);
+      if (desktop) window.dispatchEvent(new Event("omz-intro-complete"));
     }
     function keyDown(e: KeyboardEvent) {
       if (["Escape", "Tab", "Enter", " "].includes(e.key)) close();
@@ -119,20 +133,22 @@ export function Opening({ desktop = false }: { desktop?: boolean }) {
     void resources.svg
       .decode()
       .then(() => {
-        if (closed || !target() || query.matches) return;
+        if (closed) return;
+        if (!target() || query.matches) return close();
         try {
-          if (sessionStorage.getItem(key)) return;
+          if (sessionStorage.getItem(key)) return close();
           sessionStorage.setItem(key, "1");
         } catch {
-          return;
+          return close();
         }
         document.body.appendChild(layer);
         document.documentElement.classList.add("omz-opening");
-        window.addEventListener("keydown", keyDown);
+        if (!desktop) window.addEventListener("keydown", keyDown);
         window.addEventListener("pagehide", close);
         query.addEventListener?.("change", close);
         start = performance.now();
         frame(start);
+        reveal();
       })
       .catch(close);
     return close;

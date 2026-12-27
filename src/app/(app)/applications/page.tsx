@@ -1,4 +1,3 @@
-import {QueueSettings} from "@/components/queue-settings";
 import { installations } from "@/lib/installations";
 import { getSalesWhatsAppNumber } from "@/lib/config";
 import { PageHeader } from "@/components/ui/layout";
@@ -39,7 +38,6 @@ export default async function Page() {
       />
       <Connections initial={rows} />
       <AppQrisSettings />
-      <QueueSettings />
     </>
   );
 }

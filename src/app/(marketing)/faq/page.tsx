@@ -19,7 +19,7 @@ const faqs = [
   },
   {
     question: "Bagaimana menyalakan antrean beta?",
-    answer: "Admin Toko membuka Desktop & tablet, mengisi promosi, lalu menyimpan mode demo antrean. Tombol Antrean muncul otomatis di kasir untuk pesanan baru. Mematikan mode ini menyembunyikan antrean dan QR menu. Transaksi tetap nyata selama demo.",
+    answer: "Buka menu Toko → Antrean & layar. Aktifkan mode demo, tulis promosi atau pilih gambar atau video dari perangkat, lalu simpan. Tombol Antrean muncul otomatis di kasir untuk pesanan baru. Mematikan mode ini menyembunyikan antrean dan QR menu. Transaksi tetap nyata selama demo.",
   },
   {
     question: "Bagaimana cara memanggil pelanggan?",

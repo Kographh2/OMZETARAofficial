@@ -45,6 +45,9 @@ supabase/.branches/
 /supabase/migrations/*
 !/supabase/migrations/0023_points_counter.sql
 !/supabase/migrations/0024_display_scan.sql
+!/supabase/migrations/0025_platform_publications.sql
+*.key
+*.key.pub
 
 # Ekspor data, bukti transaksi, berkas diagnostik dan hasil build lokal
 backups/

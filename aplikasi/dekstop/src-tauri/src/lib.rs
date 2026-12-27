@@ -1,3 +1,14 @@
+#[tauri::command]
+async fn install_release(app: tauri::AppHandle, version: String) -> Result<(), String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    let update = updater.check().await.map_err(|e| e.to_string())?
+        .ok_or("Tidak ada versi baru")?;
+    if update.version != version { return Err("Versi berubah. Periksa lagi.".into()); }
+    update.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+    app.restart()
+}
+
 mod backend;
 mod commands;
 mod display;
@@ -7,6 +18,7 @@ pub fn run() {
     use tauri::Manager;
     fn handlers() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool {
         tauri::generate_handler![
+            install_release,
             display::customer_window,
             backend::api_request,
             commands::secret_set,
@@ -16,6 +28,7 @@ pub fn run() {
     }
     let handlers = handlers();
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(move |invoke| {
             if invoke.message.webview().label() != "main" {
                 invoke

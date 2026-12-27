@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="520" viewBox="0 0 520 520" role="img" aria-labelledby="omz-stacked-title">
+  <title id="omz-stacked-title">OMZETARA — Urusan jualan, beres.</title>
+  <defs>
+    <linearGradient id="omz-stacked-blue" x1="190" y1="244" x2="330" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0B3FCB"/>
+      <stop offset="0.5" stop-color="#1668FF"/>
+      <stop offset="1" stop-color="#5BC4FF"/>
+    </linearGradient>
+    <clipPath id="omz-stacked-circle">
+      <circle cx="260" cy="165" r="86"/>
+    </clipPath>
+    <mask id="omz-stacked-slash" maskUnits="userSpaceOnUse" x="150" y="55" width="220" height="220">
+      <rect x="150" y="55" width="220" height="220" fill="#fff"/>
+      <path d="M152 250C230 240 206 192 260 165S314 80 372 72" fill="none" stroke="#000" stroke-width="28"/>
+    </mask>
+  </defs>
+  <g clip-path="url(#omz-stacked-circle)" mask="url(#omz-stacked-slash)">
+    <rect x="174" y="79" width="172" height="172" fill="url(#omz-stacked-blue)"/>
+  </g>
+  <text x="260" y="336" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif" font-size="64" font-weight="800" letter-spacing="-3.4" fill="#0B1F44">OMZETARA</text>
+  <text x="260" y="382" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif" font-size="24" font-weight="500" fill="#596273">Urusan jualan, beres.</text>
+  <rect x="226" y="408" width="68" height="6" rx="3" fill="#1668FF"/>
+</svg>

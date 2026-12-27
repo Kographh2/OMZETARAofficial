@@ -1,8 +1,9 @@
+import {Release} from "./Release";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import App from "./App";
 import { ApiError, apiRequest, setInstallation } from "./lib/api/client";
-import logo from "../../../public/brand/omzetara-wordmark.svg";
+import {MotionLogo} from "../../../src/components/brand-opening";
 
 const platform = import.meta.env.MODE === "tablet" ? "tablet" : "desktop";
 declare const __CONTACT__: string;
@@ -82,8 +83,9 @@ export default function Activation() {
   if (active) return <App />;
   return (
     <main className="auth-page">
+      <Release compact blocked={false}/>
       <div className="auth-card">
-        <img src={logo} width="168" alt="OMZETARA" />
+        <MotionLogo className="page-logo"/>
         <h1>Aktivasi {platform}</h1>
         <p className="muted">
           Hubungi Admin OMZETARA untuk meminta QR. Admin cabang membuka QR di

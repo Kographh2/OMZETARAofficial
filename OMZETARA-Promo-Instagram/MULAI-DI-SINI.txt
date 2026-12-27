@@ -1,0 +1,9 @@
+OMZETARA · ES TEH SIAPA?
+
+1. Buka percakapan Claude tempat logo dibuat. Salin seluruh isi 01-PROMPT-CLAUDE.txt. Jika memakai chat baru, lampirkan hasil logo Claude sebelumnya dengan nama LOGO-CLAUDE.html, .svg atau .mp4 sesuai format aslinya.
+2. Lampirkan Aset/pos.png dan Aset/admin-reports.png sebagai contoh tampilan. SVG resmi sudah disalin ke prompt sebagai cadangan. Versi outline memakai kurva sehingga tidak perlu memasang font.
+3. Minta Claude menjalankan prompt. Jika respons berhenti, tulis “Lanjutkan dari kode terakhir sampai HTML lengkap dan bisa saya unduh.”
+4. Simpan hasilnya sebagai HTML mandiri. Untuk penyempurnaan atau render MP4, kirim file HTML ke sini. Jika ada folder aset, gabungkan dengan HTML dalam ZIP.
+5. Gunakan 02-CAPTION-DAN-VO.txt untuk merekam narasi dan menyiapkan unggahan. Subtitle disediakan sebagai draft berbasis durasi. Story.srt untuk tiga klip berurutan. Gunakan Story-01.srt, Story-02.srt dan Story-03.srt untuk klip terpisah.
+
+Logo lama buatan Claude tidak ditemukan di folder proyek. Aset di paket ini adalah referensi resmi OMZETARA. Paket ini berisi materi produksi, belum termasuk video akhir atau rekaman suara.

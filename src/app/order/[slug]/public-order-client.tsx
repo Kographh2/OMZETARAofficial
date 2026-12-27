@@ -467,6 +467,7 @@ export function PublicOrderClient({ store,initialTime }: { store: PublicStore;in
       ? store.qrisAvailable && (paused?paymentMethod==="counter_qris":paymentMethod==="qris")
       : cashEligible
     : paymentMethod === "cash" && cashEligible;
+  const [customerPage,setCustomerPage]=useState(false);
   const storeSlug = store.tenant.slug;
   useEffect(()=>{
     if(online&&paymentMethod!=="cash"&&paymentMethod!==defaultPayment)setPaymentMethod(defaultPayment);
@@ -792,7 +793,8 @@ export function PublicOrderClient({ store,initialTime }: { store: PublicStore;in
 
   return (
     <div style={{paddingBottom:"calc(190px + env(safe-area-inset-bottom))"}}>
-      <CustomerPoints slug={storeSlug} name={store.tenant.name} enabled={store.pointsEnabled}/>
+      <CustomerPoints slug={storeSlug} name={store.tenant.name} enabled={store.pointsEnabled} onPage={setCustomerPage}/>
+      {!customerPage&&<>
       {!online || queuedOrders.length > 0 || syncedOrders.length > 0 || rejectedOrders.length > 0 || syncMessage ? (
         <div className="mb-4 rounded border border-line bg-white px-3 py-2.5">
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1175,6 +1177,7 @@ export function PublicOrderClient({ store,initialTime }: { store: PublicStore;in
           </div>
         </OrderLayer>
       ) : null}
+      </>}
     </div>
   );
 }

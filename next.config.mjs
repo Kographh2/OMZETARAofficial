@@ -51,6 +51,9 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   experimental: {
+    ...(process.env.OMZETARA_LOW_MEMORY === "1"
+      ? { cpus: 1, webpackMemoryOptimizations: true }
+      : {}),
     serverActions: {
       bodySizeLimit: "12mb",
     },

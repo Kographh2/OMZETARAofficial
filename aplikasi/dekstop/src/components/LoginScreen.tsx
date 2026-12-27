@@ -1,4 +1,4 @@
-import logo from "../../../../public/brand/omzetara-wordmark.svg";
+import {MotionLogo} from "../../../../src/components/brand-opening";
 import { useState } from "react";
 import { Button, Alert } from "./ui";
 
@@ -19,7 +19,7 @@ export function LoginScreen({
   return (
     <main className="auth-page">
       <div className="auth-card">
-        <img className="page-logo" src={logo} width="156" alt="OMZETARA"/>
+        <MotionLogo className="page-logo"/>
         <h1>Masuk ke kasir</h1>
         <p className="muted">
           Gunakan akun kasir yang terdaftar di cabang ini.

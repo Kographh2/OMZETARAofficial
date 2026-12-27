@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { BrandWordmark, Tagline } from "@/components/brand";
+import {Opening,MotionLogo} from "@/components/brand-opening";
+import { Tagline } from "@/components/brand";
 import { NoticeFromQuery } from "@/components/ui/notice";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -11,7 +12,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       </Suspense>
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex h-16 max-w-content items-center justify-between px-4 sm:px-6">
-          <BrandWordmark />
+          <Opening/><Link href="/" aria-label="OMZETARA"><MotionLogo className="w-[clamp(104px,32vw,144px)]"/></Link>
           <Link href="/" className="text-sm text-muted hover:text-ink">
             Kembali ke situs
           </Link>

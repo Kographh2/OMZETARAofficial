@@ -1,0 +1,47 @@
+Buat satu animasi identitas visual OMZETARA berdurasi 5,6 detik. Kerjakan sebagai motion designer dan creative developer. Hasil utama berupa satu file OMZETARA-Claude.html yang berfungsi offline, siap diunduh dan dibuka langsung lewat browser. Tampilkan juga preview sebagai HTML Artifact bila tersedia. Kirim kode lengkap, bukan storyboard saja.
+
+ARAH KREATIF — DIAGONAL
+Bayangkan intro pembuka aplikasi kasir yang tenang dan presisi. Gerakan dimulai dari satu garis diagonal berbentuk S, mengikuti persis jalur ruang negatif pada simbol OMZETARA. Gunakan garis itu sebagai motif setiap transisi. Setiap elemen yang masuk harus membantu pembentukan logo. Pertahankan ruang kosong yang luas dan akhir yang mudah dibaca.
+
+ASET
+SVG asli saya sertakan di bawah. Jika saya menyertakan OMZETARA-outline.svg, pakai kurva huruf dari file tersebut untuk menjaga bentuk huruf saat offline. Jangan menggambar ulang simbol, mengubah proporsi, memutar huruf, mengganti warna logo, atau mengubah ejaan OMZETARA. Pertahankan mask, clipPath dan gradasi bawaan simbol. Jangan sertakan tulisan lain selain nama merek dan tagline “Urusan jualan, beres.” tanpa tanda kutip. Wordmark memakai Plus Jakarta Sans ExtraBold 800, ukuran 58 dan letter-spacing -2.6 dalam viewBox asli. Tagline Plus Jakarta Sans Medium 500. Gunakan font tertanam jika tersedia. Pertahankan kapitalisasi dan tanda baca tagline.
+
+KOREOGRAFI
+0,00–0,65 detik · Pada bidang navy #0B1F44, ujung garis biru langit menulis kurva diagonal dari kiri bawah ke kanan atas. Bentuk garis mengikuti path mask SVG. Sisakan ekor berwarna biru tua yang memendek saat ujungnya melambat.
+0,65–1,45 · Dua busur tipis bergerak mengitari garis dari sisi berlawanan, lalu mengunci di keliling simbol. Gunakan perbedaan kecepatan dan radius untuk memberi kedalaman. Detail garis bantu menghilang sesaat sebelum logo tampil.
+1,45–2,35 · Buka bidang terang #F8FAFC dari pusat dengan sapuan lingkaran biru berlapis. Simbol muncul melalui mask. Pertahankan ruang negatif yang tajam. Jangan memutihkan seluruh layar dengan kilatan.
+2,35–3,65 · Simbol meluncur ke kiri dan sedikit mengecil. Buka huruf OMZETARA dari bawah baseline dengan clipping mask dan jeda 55–75 milidetik per huruf. Buat transisi terasa seperti satu gerakan berkesinambungan. Akhiri dengan bentuk asli yang presisi.
+3,65–4,55 · Tagline muncul dari bawah, rata kiri dengan huruf O. Jaga kontras dan ruang antarbaris. Pusatkan kelompok logo secara optis berdasarkan batas tinta, bukan keseluruhan viewBox yang mengandung ruang kosong.
+4,55–5,60 · Tahan komposisi akhir tanpa gerakan. Tidak ada fade ke hitam atau pengulangan otomatis.
+
+Gunakan easing halus dengan percepatan singkat dan perlambatan panjang. Hindari pantulan berlebihan, warna hijau, partikel acak, efek glitch, neon, mockup ponsel, latar bertekstur dan objek 3D generik. Tanpa musik atau audio.
+
+KONTRAK FILE
+Buat HTML, CSS dan JavaScript murni dalam satu file UTF-8. Gunakan SVG inline atau Canvas 2D. Sematkan seluruh aset. Tanpa CDN, akses jaringan, instalasi, framework, atau server. Ukuran desain 1920 × 1080, rasio 16:9, latar menutup seluruh bidang. Jaga proporsi saat viewport berubah. Target 60 fps, gunakan requestAnimationFrame berdasarkan waktu, dan sediakan window.renderAt(seconds) yang deterministik agar setiap frame dapat dirender ulang. Saat URL berakhiran #render, hentikan autoplay dan sembunyikan kontrol. Untuk prefers-reduced-motion langsung tampilkan komposisi akhir. Sediakan tombol putar ulang di luar hasil render. Pastikan terbuka lewat file:// tanpa kesalahan konsol.
+
+Jika mampu mengekspor video, sertakan juga OMZETARA-Claude.mp4 H.264 1080p 60 fps. HTML tetap wajib. Bila perlu lebih dari satu file, kemas sebagai ZIP berisi index.html dan folder assets dengan semua jalur relatif. Jangan kirim hanya link preview.
+
+SVG SUMBER
+
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="120" viewBox="0 0 560 120" role="img" aria-labelledby="omz-wordmark-title">
+  <title id="omz-wordmark-title">OMZETARA</title>
+  <defs>
+    <linearGradient id="omz-wordmark-blue" x1="18" y1="104" x2="102" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0B3FCB"/>
+      <stop offset="0.5" stop-color="#1668FF"/>
+      <stop offset="1" stop-color="#5BC4FF"/>
+    </linearGradient>
+    <clipPath id="omz-wordmark-circle">
+      <circle cx="60" cy="60" r="52"/>
+    </clipPath>
+    <mask id="omz-wordmark-slash" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120">
+      <rect width="120" height="120" fill="#fff"/>
+      <path d="M-4 118C40 112 25 84 60 60S80 8 124 2" fill="none" stroke="#000" stroke-width="17"/>
+    </mask>
+  </defs>
+  <g clip-path="url(#omz-wordmark-circle)" mask="url(#omz-wordmark-slash)">
+    <rect width="120" height="120" fill="url(#omz-wordmark-blue)"/>
+  </g>
+  <text x="138" y="86" font-family="'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif" font-size="58" font-weight="800" letter-spacing="-2.6" fill="#0B1F44">OMZETARA</text>
+</svg>
+

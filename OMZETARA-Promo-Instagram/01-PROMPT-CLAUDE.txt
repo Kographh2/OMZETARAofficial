@@ -1,0 +1,106 @@
+Buat animasi promosi vertikal untuk OMZETARA dengan konsep “Es teh siapa?”. Kerjakan sampai menghasilkan animasi yang bisa diputar. Saya membutuhkan satu Reels 30 detik dan tiga Instagram Story mandiri berdurasi 10 detik per klip. Gunakan bahasa Indonesia yang ringan seperti percakapan di kedai.
+
+LOGO UTAMA
+Gunakan persis logo dan animasi OMZETARA yang kamu, Claude, buat sebelumnya untuk saya. Cari di Artifact percakapan ini atau lampiran bernama LOGO-CLAUDE. Ambil simbol, kurva huruf dan timing reveal dari sana. Pertahankan proporsi dan ejaan OMZETARA. Jangan menyebut Claude di video. Potong bagian reveal yang relevan, jangan menaruh intro panjang di depan iklan.
+Jika karya lamamu tidak tersedia, siapkan slot logo yang mudah diganti. Untuk pratinjau sementara gunakan SVG resmi yang saya sertakan di bagian akhir. Buat gerak reveal sendiri dari mask diagonal aset itu, pertahankan bentuk logo dan beri tahu saya di luar video bahwa logo Claude masih perlu disambungkan. Teruskan produksi adegan lainnya.
+
+IDE
+Dua gelas es teh tampak sama. Satu dipesan langsung, satu lewat HP. Di awal kasir bingung harus menyerahkannya ke siapa. Di akhir, penonton melihat bagaimana dua nomor pesanan menyelesaikan masalahnya. Target penonton pemilik kedai, warung dan toko yang melayani pelanggan langsung sekaligus online. Tunjukkan produk sedang dipakai. Setiap perpindahan adegan punya alasan visual, dari gelas ke tiket, tiket ke struk, lalu struk ke laporan.
+
+ARAH VISUAL
+Gunakan motion graphic 2D vektor dengan ilustrasi gelas es teh, es batu, struk termal dan panel aplikasi yang detail. Es dan teh bereaksi saat gelas bergerak. Pakai navy #0B1F44, biru #1668FF, biru muda #E0F2FE dan putih #F8FAFC. Warna teh amber hanya untuk objek minuman. Tanpa aksen hijau, neon, efek glitch, partikel atau foto stok. Gunakan Plus Jakarta Sans 800 untuk judul dan 500–600 untuk keterangan. Pertahankan gradasi asli pada logo.
+Komposisi vertikal 1080 × 1920. Sebagai margin desain, letakkan informasi penting di x 95–905 dan y 255–1480. Teks utama maksimal dua baris, ukuran 74–100 px. Utamakan satu tindakan per shot. Gunakan gerak cepat saat pesanan masuk, kemudian beri jeda untuk membaca nomor dan CTA. Sisakan satu bidang bersih untuk subtitle. Video harus mudah dimengerti saat suara mati.
+Gunakan pos.png dan admin-reports.png hanya sebagai referensi UI bila tersedia. Bangun ulang bagian penting dalam vektor yang terbaca di HP, hindari mengecilkan seluruh screenshot desktop. Semua kode QR bersifat ilustratif dan tidak dapat dipindai. Tampilkan data contoh, tanpa nama atau nomor asli pelanggan. Jangan menjanjikan layanan gratis selamanya, peningkatan pendapatan, atau pembayaran berhasil hanya karena QR dipindai.
+
+REELS · 30 DETIK
+
+0–2.5 detik
+Teks utama — Es teh siapa?
+Narasi — Es teh siapa?
+Gerak — Buka langsung dengan dua gelas es teh identik dari atas. Terdengar es beradu. Dua tangan masuk dari sisi berbeda lalu sama-sama berhenti di atas satu gelas. Bekukan gerak 6 frame saat kata “siapa?” muncul.
+
+2.5–6 detik
+Teks utama — OMZETARA
+Narasi — Ini OMZETARA, aplikasi kasir buat kedai dan toko.
+Gerak — Lingkaran tutup gelas memenuhi layar. Jalur diagonal logo membelah bidang navy. Putar bagian reveal dari animasi logo Claude. Kunci logo ke kiri atas. Munculkan subjudul “Kasir untuk kedai dan toko”.
+
+6–10.5 detik
+Teks utama — Di kasir atau dari HP
+Narasi — Satu es teh dipesan di kasir. Satunya lagi lewat HP.
+Gerak — Dua panel bertumpuk. Di atas, kasir mengetuk Es Teh di katalog. Di bawah, pelanggan memilih Es Teh dari menu di HP. Masing-masing pesanan mendapat tiket terpisah, K12 dan O07. Pertahankan identitas kedua gelas sampai akhir.
+
+10.5–14.5 detik
+Teks utama — Tunai atau QRIS
+Narasi — Bayar tunai atau pakai QRIS. Kasir bisa cek statusnya.
+Gerak — Tiket K12 menerima pembayaran tunai. Pada O07, tampilkan contoh QRIS dekoratif berlabel DEMO dan status Menunggu. Sisipkan jeda, baru tampilkan Pembayaran terverifikasi setelah event konfirmasi simulasi. Hindari centang saat pemindaian.
+
+14.5–19 detik
+Teks utama — K12, silakan ambil!
+Narasi — Kalau pesanan siap, kasir tinggal panggil nomornya.
+Gerak — Fokus ke tombol Panggil. Angka K12 membesar di layar antrean. Sisakan O07 di bagian Menunggu online. Aksen kecil “Antrean Beta”. Satu gelas bergeser ke tangan kiri. Taruh suara panggilan “K dua belas” di sela narasi jika ada ruang.
+
+19–22.5 detik
+Teks utama — Poin buat pelanggan
+Narasi — Belanja langsung? Pindai struk untuk klaim poin.
+Gerak — Keluarkan struk dari bawah, sejajarkan tanda sudut kamera dengan QR klaim. Tampilkan “Poin masuk” di profil. Tambahkan keterangan “Jika program poin toko aktif”. Hindari nilai atau hadiah yang dijanjikan.
+
+22.5–26 detik
+Teks utama — Laporan buat pemilik
+Narasi — Pemilik bisa cek penjualan tiap cabang.
+Gerak — Garis bawah struk menjadi garis tabel laporan. Sorot nama cabang dan transaksi lunas. Ambil struktur dari admin-reports.png. Gunakan ilustrasi berlabel Data contoh tanpa klaim kenaikan omzet.
+
+26–30 detik
+Teks utama — Urusan jualan, beres.
+Narasi — OMZETARA. Urusan jualan, beres.
+Gerak — Perlihatkan kedua gelas kini berlabel K12 dan O07. Letakkan logo hasil Claude di tengah, tagline di bawahnya, lalu “Coba OMZETARA” dan “omzetara.biz.id”. Pertahankan 2,5 detik. Pakai 0,5 detik terakhir untuk memperbesar tutup gelas ke posisi frame awal agar loop mulus.
+
+STORY · TIGA KLIP
+Buat komposisi terpisah agar tiap klip tetap mudah dipahami ketika dilihat sendiri. Untuk klip pertama dan ketiga, kosongkan area tengah bawah y 1250–1470 untuk stiker Instagram yang saya pasang sendiri.
+
+STORY 1 · 10 detik
+Teks utama — Es teh siapa?
+Narasi — Satu pesan di kasir, satu lewat HP. Di OMZETARA, kasir bisa cek dua-duanya.
+Gerak — 0–2 dtk dua gelas bertabrakan. 2–7 dtk kartu pesanan masuk dari kasir dan HP. 7–10 dtk perlihatkan K12 dan O07. Sisakan area stiker polling “Kedaimu terima pesanan dari mana?” dengan opsi “Kasir” dan “Kasir + online”.
+
+STORY 2 · 10 detik
+Teks utama — K12, silakan ambil!
+Narasi — Bayar tunai atau QRIS. Begitu siap, panggil nomor pesanan lewat OMZETARA.
+Gerak — 0–3 dtk pilihan pembayaran. 3–5 dtk status menunggu lalu terverifikasi dalam simulasi. 5–8 dtk K12 memenuhi papan antrean Beta. 8–10 dtk gelas pertama diambil dan nomor O07 tetap terbaca.
+
+STORY 3 · 10 detik
+Teks utama — Dari struk sampai laporan
+Narasi — Pelanggan bisa klaim poin. Kamu bisa pantau penjualan. Coba OMZETARA hari ini.
+Gerak — 0–3 dtk klaim poin dari struk pada toko yang mengaktifkan fitur. 3–6 dtk laporan cabang. 6–10 dtk logo Claude, tagline dan ruang kosong untuk stiker tautan “Coba OMZETARA” ke https://omzetara.biz.id/daftar. Jangan menggambar stiker palsu.
+
+AUDIO
+Narator hangat, santai, tidak berteriak. Beri ruang sesudah pertanyaan pertama. SFX tipis berupa es beradu, ketuk layar, sobekan struk dan bel panggilan. Jika tidak bisa membuat voice-over, hasilkan animasi tanpa suara dan gunakan naskah untuk mengatur tempo. Jangan mengaku audio sudah tersedia bila belum dibuat. Jangan gunakan lagu pihak lain.
+
+HASIL YANG SAYA BUTUHKAN
+Buat satu HTML Artifact mandiri bernama OMZETARA-Promo.html. Sertakan pilihan Reels, Story 1, Story 2, Story 3 serta tombol putar, jeda, ulang, dan penggeser waktu di luar kanvas. Mode #render menyembunyikan semua kontrol. Gunakan Canvas 2D atau SVG inline dengan aset tertanam, tanpa CDN, npm, iframe eksternal atau akses jaringan. HTML harus dibuka langsung secara offline. Bungkus logo sebagai fungsi atau grup terpisah agar dapat diganti.
+Gunakan window.setScene("reels"), window.setScene("story1"), window.setScene("story2"), window.setScene("story3") dan window.renderAt(seconds) untuk memilih klip dan menggambar frame deterministik pada waktu lokal klip. Tetapkan window.ready sebagai Promise yang selesai setelah aset siap. renderAt harus menghentikan autoplay. Pastikan perpindahan adegan tidak meninggalkan sisa frame atau teks bertumpuk.
+Jika tersedia kemampuan render, ekspor MP4 H.264 30 fps, 1080 × 1920, nama Reels.mp4 dan Story-01.mp4 sampai Story-03.mp4. Jika tidak tersedia, berikan HTML lengkap yang bisa diunduh. Jangan berhenti di deskripsi atau pseudocode. Periksa ejaan, durasi dan keterbacaan sebelum menyerahkan.
+
+SVG RESMI UNTUK PRATINJAU CADANGAN
+
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="120" viewBox="0 0 560 120" role="img" aria-labelledby="omz-wordmark-title">
+  <title id="omz-wordmark-title">OMZETARA</title>
+  <defs>
+    <linearGradient id="omz-wordmark-blue" x1="18" y1="104" x2="102" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0B3FCB"/>
+      <stop offset="0.5" stop-color="#1668FF"/>
+      <stop offset="1" stop-color="#5BC4FF"/>
+    </linearGradient>
+    <clipPath id="omz-wordmark-circle">
+      <circle cx="60" cy="60" r="52"/>
+    </clipPath>
+    <mask id="omz-wordmark-slash" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120">
+      <rect width="120" height="120" fill="#fff"/>
+      <path d="M-4 118C40 112 25 84 60 60S80 8 124 2" fill="none" stroke="#000" stroke-width="17"/>
+    </mask>
+  </defs>
+  <g clip-path="url(#omz-wordmark-circle)" mask="url(#omz-wordmark-slash)">
+    <rect width="120" height="120" fill="url(#omz-wordmark-blue)"/>
+  </g>
+  <text x="138" y="86" font-family="'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif" font-size="58" font-weight="800" letter-spacing="-2.6" fill="#0B1F44">OMZETARA</text>
+</svg>
+

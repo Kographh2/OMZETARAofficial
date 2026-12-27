@@ -26,6 +26,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import {Opening, MotionLogo} from "./brand-opening";
 import { BrandWordmark } from "@/components/brand";
 import { OfflineStatusIndicator } from "@/components/offline-status";
 import { PosOfflineQueueSync } from "@/components/pos-offline-queue-sync";
@@ -116,11 +117,12 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-paper lg:grid lg:grid-cols-[240px_1fr]">
+      <Opening/>
       <PosOfflineQueueSync tenantId={tenant.id} cashierId={tenant.userId} />
       <OfflineStatusIndicator hint="Transaksi tunai disimpan di perangkat ini dan dikirim otomatis setelah koneksi kembali. QRIS tidak tersedia saat offline." />
       <aside className="hidden border-r border-line bg-white lg:flex lg:min-h-screen lg:flex-col">
         <div className="flex h-16 items-center border-b border-line px-4">
-          <BrandWordmark />
+          <Link href="/" aria-label="OMZETARA"><MotionLogo className="w-32"/></Link>
         </div>
         <div className="border-b border-line px-3 py-3">
           <p className="truncate text-sm font-semibold text-ink" title={tenant.name}>{tenant.name}</p>
@@ -194,7 +196,7 @@ export function AppShell({
               >
                 <Menu className="h-5 w-5" />
               </button>
-              <BrandWordmark />
+              <Link href="/" aria-label="OMZETARA"><MotionLogo className="w-32"/></Link>
             </div>
             <Link href="/pos" className="rounded border border-line px-2.5 py-1.5 text-xs font-medium text-ink">
               Kasir

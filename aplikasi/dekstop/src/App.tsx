@@ -1,3 +1,4 @@
+import {Release} from "./Release";
 import {CustomerTools} from "./components/CustomerTools"
 declare const __MENU_BASE__:string;
 import {QueuePanel,useQueue,type Board} from "../../../src/components/queue-live";
@@ -620,6 +621,7 @@ export default function App() {
   const monitor=<>{cashier&&tokens&&<CustomerTools mid={pairing.mid} token={tokens.accessToken} tenantId={cashier.tenant.id} empty={!cart.length} pay={id=>handlePayUnpaid({id},"qris")}/>}<QueuePanel queue={queue}/>{queue.board&&queuePair.button}{pairing.button}</>;
   return (
     <div className="app-shell">
+      {(screen!=="cashier"||pendingOrder)&&<Release compact blocked={Boolean(pendingOrder)||busy||loginBusy||paying||cart.length>0}/>}
       {pairing.popup}{queuePair.popup}
       {notice && screen !== "login" ? <div className="toast" role="status">{notice}</div> : null}
 

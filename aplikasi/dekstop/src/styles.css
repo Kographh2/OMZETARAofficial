@@ -674,3 +674,6 @@ p {
 }
 .auth-card > .connection-ready { color: #166534; }
 .auth-card > .connection-error { color: #b42318; }
+
+.auth-page,.picker-page {padding-top:clamp(78px,11vh,110px);position:relative}
+.page-logo {position:absolute;top:clamp(16px,3vh,30px);left:clamp(16px,3vw,44px);width:clamp(120px,18vw,164px);margin:0}

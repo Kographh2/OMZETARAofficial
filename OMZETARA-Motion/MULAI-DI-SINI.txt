@@ -1,0 +1,15 @@
+OMZETARA · DIAGONAL
+
+Putar OMZETARA.mp4 untuk menonton versi 1920 × 1080, 60 fps, tanpa audio. Buka OMZETARA.html langsung di Chrome untuk versi interaktif offline. Tombol putar ulang muncul di akhir. Preview.png menunjukkan posisi akhir logo.
+
+Untuk Claude
+1. Salin seluruh isi PROMPT-CLAUDE.txt ke Claude. SVG sumber sudah ada di bagian bawah.
+2. Lampirkan Preview.png sebagai acuan. Jika memungkinkan, sertakan assets/OMZETARA-outline.svg dan assets/PlusJakartaSans.ttf. Jika lampiran SVG ditolak, buka SVG di editor teks dan tempel kodenya ke percakapan.
+3. Unduh HTML hasil Claude. Kirim kembali file .html itu ke sini untuk diedit atau diintegrasikan. Jika lampiran HTML tidak tersedia, gunakan ZIP atau ubah ekstensi salinan HTML menjadi .txt. Sertakan MP4 bila ingin membandingkan gerakannya.
+
+Aset
+assets/omzetara-wordmark.svg adalah logo horizontal asli dengan teks yang bisa diedit.
+assets/OMZETARA-outline.svg berisi huruf berbentuk kurva sehingga tidak membutuhkan instalasi font.
+assets/omzetara-stacked-wordmark.svg adalah versi vertikal dengan tagline.
+assets/PlusJakartaSans.ttf adalah font variabel. Pilih 800 untuk nama merek dan 500 untuk tagline. Lisensi font ada di assets/OFL.txt.
+Aset asli berasal dari public/brand. Paket ini berdiri sendiri dan tidak mengganti intro aplikasi.

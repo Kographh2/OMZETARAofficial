@@ -1,3 +1,4 @@
+import {Opening,MotionLogo} from "./brand-opening";
 import {HolidayNotice} from "@/components/holiday-notice";
 import Link from "next/link";
 import { ArrowRight, Menu } from "lucide-react";
@@ -16,9 +17,10 @@ const navItems = [
 export function MarketingShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
+      <Opening/>
       <header className="sticky top-0 z-30 border-b border-line/80 bg-paper/95 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-content items-center justify-between gap-4 px-4 sm:px-6">
-          <BrandWordmark />
+          <Link href="/" aria-label="OMZETARA" className="shrink-0"><MotionLogo className="w-[clamp(112px,31vw,144px)]"/></Link>
           <nav className="hidden items-center gap-5 lg:flex" aria-label="Navigasi utama">
             {navItems.map((item) => (
               <Link

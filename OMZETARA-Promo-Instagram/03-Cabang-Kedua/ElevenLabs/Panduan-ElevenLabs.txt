@@ -1,0 +1,90 @@
+OMZETARA • CABANG KEDUA • 40 DETIK • 30 FPS
+
+PROMPT SUARA A — NARATOR
+Native Indonesian woman in her late twenties, speaking everyday Bahasa Indonesia with a light, natural Jakarta accent. Warm mid register, clear vowels, intimate dry studio sound. She is chatting with a friend who runs a coffee shop. She starts with genuine curiosity, then gently teases him with a perfectly timed follow-up question. A small knowing smile comes through as she offers a practical solution. Vary the pace naturally. Let short lines land. Keep the ending relaxed and confident. Avoid a radio announcer cadence, breathy whispers, exaggerated enthusiasm and sing-song endings.
+
+PROMPT SUARA B — PEMILIK KEDAI
+Native Indonesian man around thirty, casual urban Indonesian, friendly mid-low voice with a little grain. Close, clean studio recording. He is a hands-on coffee shop owner talking to a friend. His first answer comes out immediately, with a proud grin. His second answer is a comic double take as he realizes he has volunteered to work in two places at once. Small hesitation, believable surprise, understated humor. No cartoon pitch, shouting or canned laughter.
+
+CARA PAKAI
+1. Gunakan kedua deskripsi di atas untuk mendesain atau memilih dua suara. Pertahankan suara yang sama sepanjang iklan. A mengisi semua klip kecuali 02 dan 04.
+2. Untuk sintesis, salin hanya kalimat di baris bawah setiap nomor. Jangan sertakan nomor, waktu, atau arahan akting. Buat satu file per nomor, misalnya 01.wav. Jika pelafalan Omzetara kurang jelas, coba “Om-ze-ta-ra” sebagai panduan bunyi.
+3. Buka Cabang-Kedua-Tanpa-VO.mp4 di timeline 30 fps. Impor Timing.srt sebagai pemandu. Musik dan efek sudah ada. Jangan tambahkan audio video lama.
+4. Pangkas hening di awal dan akhir setiap rekaman. Tempatkan bunyi pertama tepat di titik masuk. Batas akhir adalah awal frame kosong berikutnya. Jika lebih pendek, sisakan jeda. Jangan geser klip berikutnya.
+5. Jika sedikit kepanjangan, persentase kecepatan = durasi ucapan dibagi jatah waktu dikali 100. Contohnya 2,60 detik untuk jatah 2,50 detik berarti 104%. Pertahankan pitch. Jika perlu lebih dari 105%, lebih baik ulangi pembacaan.
+6. Cek khusus gerak mulut di klip 02 dan 04 karena animasinya mengikuti rekaman lama. Sembunyikan subtitle panduan sebelum ekspor jika tidak ingin menampilkannya.
+
+DAFTAR KLIP • waktu dalam detik dari awal video
+
+01  A  0.233 – 2.733 s  |  maksimal 2.500 s
+Buka dengan rasa penasaran. Naik sedikit di “siapa”.
+Buka cabang kedua, yang jaga siapa?
+
+02  B  2.967 – 4.100 s  |  maksimal 1.133 s
+Spontan, senyum lebar. Tekankan “saya”.
+Saya, dong!
+
+03  A  4.367 – 5.900 s  |  maksimal 1.533 s
+Tahan sebentar setelah “terus”, seperti menjebak teman.
+Terus, yang di sini?
+
+04  B  6.067 – 7.533 s  |  maksimal 1.467 s
+Mulai yakin, lalu bingung. Tekankan “juga”. Biarkan hening sesudahnya.
+Lho… saya juga?
+
+05  A  8.000 – 9.800 s  |  maksimal 1.800 s
+Tersenyum. Tekankan “dua”.
+Kedainya boleh dua.
+
+06  A  10.000 – 11.867 s  |  maksimal 1.867 s
+Jawab santai, turun di “satu”.
+Kamu cukup satu.
+
+07  A  12.167 – 15.700 s  |  maksimal 3.533 s
+Perkenalkan seperti rekomendasi teman.
+Kenalin, Omzetara. Aplikasi kasir buat usahamu.
+
+08  A  16.033 – 19.733 s  |  maksimal 3.700 s
+Lancar, jangan terlalu menekan tiap kata.
+Tiap kasir punya akun di cabangnya sendiri.
+
+09  A  20.067 – 21.767 s  |  maksimal 1.700 s
+Tegas, ringan.
+Tim pegang kasir.
+
+10  A  22.100 – 23.867 s  |  maksimal 1.767 s
+Tekankan “kamu” saat tulisan muncul.
+Kamu pantau penjualan.
+
+11  A  24.167 – 25.933 s  |  maksimal 1.767 s
+Sebut Pasar dahulu, Taman sekitar detik 25.
+Pasar dan Taman.
+
+12  A  26.133 – 27.767 s  |  maksimal 1.633 s
+Pendek dan mantap saat total berhenti bergerak.
+Satu laporan.
+
+13  A  28.167 – 29.733 s  |  maksimal 1.567 s
+Penasaran dan sedikit jahil.
+Sekarang, racik apa lagi?
+
+14  A  29.933 – 31.767 s  |  maksimal 1.833 s
+Tawarkan sambil tersenyum.
+Kopi gula aren?
+
+15  A  32.033 – 33.333 s  |  maksimal 1.300 s
+Ajak pendengar menjawab.
+Mau buka cabang?
+
+16  A  33.400 – 35.933 s  |  maksimal 2.533 s
+Hangat dan meyakinkan. Beri ruang untuk suara logo.
+Pilih paket kasir yang pas buatmu.
+
+17  A  36.433 – 37.600 s  |  maksimal 1.167 s
+Jelas, satu kata.
+Omzetara.
+
+18  A  37.667 – 39.467 s  |  maksimal 1.800 s
+Jeda kecil sebelum “beres”, akhiri dengan senyum.
+Urusan jualan, beres.
+

@@ -1,4 +1,4 @@
-import logo from "../../../../public/brand/omzetara-wordmark.svg";
+import {MotionLogo} from "../../../../src/components/brand-opening";
 import { Button, Alert, Card } from "./ui";
 import type { AccessEntry } from "../types/api";
 
@@ -16,7 +16,7 @@ export function TenantPicker({
   return (
     <main className="picker-page">
       <Card className="picker-card">
-        <img className="page-logo" src={logo} width="156" alt="OMZETARA"/>
+        <MotionLogo className="page-logo"/>
         <h1>Pilih toko</h1>
         <p className="muted">
           Akun kasir ini memiliki akses ke lebih dari satu toko. Pilih toko yang Anda tanggung.

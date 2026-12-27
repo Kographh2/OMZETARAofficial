@@ -1,0 +1,38 @@
+1
+00:00:00,000 --> 00:00:02,400
+Es teh siapa?
+
+2
+00:00:02,500 --> 00:00:05,900
+Ini OMZETARA, aplikasi kasir buat
+kedai dan toko.
+
+3
+00:00:06,000 --> 00:00:10,400
+Satu es teh dipesan di kasir. Satunya
+lagi lewat HP.
+
+4
+00:00:10,500 --> 00:00:14,400
+Bayar tunai atau pakai QRIS. Kasir bisa
+cek statusnya.
+
+5
+00:00:14,500 --> 00:00:18,900
+Kalau pesanan siap, kasir tinggal
+panggil nomornya.
+
+6
+00:00:19,000 --> 00:00:22,400
+Belanja langsung? Pindai struk
+untuk klaim poin.
+
+7
+00:00:22,500 --> 00:00:25,900
+Pemilik bisa cek penjualan
+tiap cabang.
+
+8
+00:00:26,000 --> 00:00:29,900
+OMZETARA. Urusan jualan, beres.
+

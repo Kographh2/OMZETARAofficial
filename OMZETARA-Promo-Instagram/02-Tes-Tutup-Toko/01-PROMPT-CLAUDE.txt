@@ -1,0 +1,65 @@
+Buat iklan animasi vertikal OMZETARA berjudul “Tes Tutup Toko”. Kerjakan sampai menghasilkan HTML yang bisa diputar. Buat Reels 30 detik dan tiga Instagram Story terpisah, masing-masing 10 detik. Bahasa Indonesia sehari-hari. Berikan artefak yang berfungsi, bukan hanya uraian konsep.
+
+SIAPA YANG MENONTON
+Pemilik kedai, warung makan, atau toko kecil yang sedang membandingkan aplikasi kasir (POS). Ia masih ikut menjaga kasir atau menerima rekap dari staf. Sebelum membeli, ia ingin tahu apakah ia bisa membedakan pesanan yang sudah siap dengan uang yang sudah tercatat. Bicaralah seperti pemilik toko yang sedang menunjukkan satu hal kepada temannya. Jangan mengarang testimoni.
+
+SATU CERITA
+Jam 20.47, menjelang tutup toko. Ada 12 pesanan, 11 lunas, 1 belum dibayar, 0 dibatalkan. Pesanan ORD-012 sudah siap. Pemilik memeriksa status pembayaran sebelum menyerahkan bungkusnya. Tidak ada uang hilang, tuduhan, pelanggan kabur atau transaksi yang dibuat lunas. Gunakan satu toko dan satu periode yang sama. Angka adalah ilustrasi. Tampilkan label “Data contoh” di setiap tampilan transaksi. Pertahankan nomor 012, warna tinta, posisi lipatan bungkus dan tulisan jam secara konsisten.
+
+BAHAN
+Pakai OMZETARA-v3.mp4 yang saya lampirkan untuk penutup. Logo sudah jadi. Ambil bagian saat simbol terbelah sampai wordmark dan tagline terbaca. Coba mulai sekitar 00:01,4 dan tahan di 00:04,5 dari video sumber. Gunakan proporsi asli 16:9 di tengah komposisi 9:16, perluas bidang solid senada di atas dan bawah. Jangan paksa logo melebar atau terpotong. Bila lampiran video tidak terbaca, sediakan pemilih berkas MP4 lokal di panel kontrol di luar area ekspor dan pakai OMZETARA-outline.svg sementara. Jangan menggambar ulang logo.
+Gunakan orders.png dan admin-reports.png untuk referensi tata letak. Screenshot demo yang kosong tidak menjadi bukti hasil bisnis. Rekonstruksi bagian yang diperlukan sesuai data contoh di bawah. Jika tersedia, lihat Storyboard.html untuk komposisi kunci, bukan untuk memotret frame sebagai slide statis.
+
+REELS · 1080 × 1920 · 30 FPS · 900 FRAME
+
+0–3 detik
+Teks utama    12 pesanan. Kok yang lunas 11?
+Suara    Dua belas pesanan. Kok yang lunas sebelas?
+Aksi    Mulai dari kertas rekap di meja kasir. Dua belas goresan tinta biru dalam tiga kelompok. Garis terakhir dilingkari pensil. Beri jeda setelah “sebelas”.
+
+3–7 detik
+Teks utama    Lagi cari aplikasi kasir? Coba tes ini dulu.
+Suara    Lagi cari aplikasi kasir? Coba tes ini dulu.
+Aksi    Tarik kertas ke atas. Garis lipatnya membuka halaman Laporan OMZETARA. Nama produk sudah terbaca di detik keempat. Tampilkan dua hitungan di periode dan toko yang sama.
+
+7–12 detik
+Teks utama    1 belum dibayar. Yang mana?
+Suara    Di laporan OMZETARA, ada satu pesanan yang belum dibayar.
+Aksi    Dekatkan kamera ke angka 1 pada ringkasan Belum dibayar. Tahan sebentar. Potong ke jari yang memilih menu Pesanan. Tidak ada tombol otomatis dari angka 1 ke pesanan.
+
+12–18 detik
+Teks utama    Ketemu. Nomor 012. Statusnya sudah siap.
+Suara    Buka Pesanan. Nomor nol satu dua sudah siap. Tapi lihat kolom pembayarannya.
+Aksi    Perlihatkan tiga baris contoh. Ikuti baris ORD-012 secara horizontal dari nomor ke Status, lalu ke Pembayaran. Tahan sorotan selama 1,5 detik agar dua label bisa dibandingkan.
+
+18–24 detik
+Teks utama    Siap diambil. Belum dibayar.
+Suara    Pesanannya sudah siap diambil. Pembayarannya belum tercatat. Kasir bisa cek dulu sebelum menyerahkan.
+Aksi    Kembali ke meja kasir. Satu bungkus bernomor 012 masih di sisi kasir. Sisipkan dialog tertulis “Sebentar, saya cek dulu, ya.” Jangan tampilkan pelanggan sebagai pihak yang bersalah.
+
+24–30 detik
+Teks utama    OMZETARA Bandingkan paket
+Suara    Kalau ini yang kamu cari, cek paket OMZETARA sesuai jumlah kasir dan cabangmu.
+Aksi    Pakai potongan asli OMZETARA-v3.mp4. Saat nama merek lengkap, tahan pada frame itu hingga akhir. Di bawahnya munculkan satu ajakan “Bandingkan paket” dan omzetara.biz.id/pricing.
+
+DATA LAYAR
+Laporan hari ini, Kedai Sore. Tulis “11 pesanan lunas” dan “Belum dibayar  1”. Tidak usah menampilkan nilai omzet. Di menu Pesanan, perlihatkan potongan tabel dengan urutan kolom Nomor | Pembayaran | Status.
+ORD-010 | Lunas | Selesai
+ORD-011 | Lunas | Selesai
+ORD-012 | Belum dibayar | Siap
+Ini tiga dari dua belas pesanan. Gunakan urutan gerak kursor dari nomor ke status lalu kembali ke pembayaran. Jangan membuat indikator peringatan otomatis, tombol pelunasan QRIS manual, atau fitur yang tidak tersedia. Angka 1 pada Laporan hanya penanda. Pemilik membuka menu Pesanan sendiri.
+
+ARAH SENI
+Bayangkan meja kasir sesaat sebelum lampu dimatikan. Kertas rekap putih hangat, lipatan bungkus kraft, tinta navy #0B1F44, bolpoin biru #1668FF dan satu garis pensil di bawah kata penting. Amber tipis hanya untuk pembayaran tertunda. Gunakan Plus Jakarta Sans, angka tabular dan huruf monospace kecil untuk nomor struk. Jadikan satu garis bolpoin yang digambar tangan sebagai penghubung antaradegan. Contohnya, lingkaran di angka 1 terbuka menjadi garis yang menuntun mata ke ORD-012. Buat ilustrasi benda dengan bentuk vektor dan bayangan kontak yang berubah saat benda diangkat.
+Jaga teks penting di x 96–900 dan y 255–1460. Anggap angka ini margin desain. Gunakan judul 82–108 px, label penting minimal 40 px. Setiap adegan cukup satu fokus. Tahan informasi penting minimal 1,5 detik. Gunakan hanya satu gerakan kamera per adegan. Gerakkan benda ketika disentuh dan hentikan setelah sampai. Sisakan keheningan dan frame diam agar penonton sempat membaca. Jika layar sudah menjelaskan maksudnya, jangan tambahkan paragraf.
+Hindari intro logo panjang, stok orang tersenyum, ikon melayang, angka omzet yang berputar, kartu kaca, lampu neon, kilatan, partikel dan transisi acak. Jangan memakai kalimat “solusi all-in-one”, “di era digital”, “naik kelas”, “anti ribet”, “omzet meroket”, “dijamin” atau janji penghematan. Pakai satu pertanyaan pembuka yang spesifik. Jangan memasukkan semua fitur ke satu iklan.
+Suara kasir santai, seperti mengobrol setelah jam ramai. Jeda pada pertanyaan pertama. Efek suara secukupnya berupa goresan pena, gesekan kertas, satu ketuk layar dan bunyi khas logo. Jangan gunakan nada pembayaran berhasil di adegan 012. Jika tidak dapat membuat sulih suara, sediakan trek teks opsional dari Reels.srt. Matikan subtitle yang mengulang judul secara persis. Pesan tetap jelas saat dibisukan.
+
+INSTAGRAM STORY · 3 KLIP MANDIRI
+1. “Bungkusnya siap. Berarti sudah dibayar?” Perlihatkan ORD-012 pada bungkus. Beri jeda untuk polling asli “Sudah pasti?” dengan opsi “Iya” dan “Cek kasir dulu”. Sisakan ruang kosong untuk stiker. Jangan menggambar polling palsu.
+2. “Lihat dua kolom ini.” Tunjukkan nomor 012. Sorot Siap lalu Belum dibayar. Narasi “Di OMZETARA, kamu bisa lihat status pesanan dan pembayarannya secara terpisah.” Tahan kedua kolom berdampingan.
+3. “Lagi bandingin aplikasi kasir?” Tunjukkan tulisan tangan “Berapa outlet? Berapa kasir? Berapa produk?” satu per satu. Akhiri dengan logo v3. Sisakan bidang kosong pada y 1250–1450 untuk stiker tautan Bandingkan paket. Tujuan https://omzetara.biz.id/pricing. Jangan menaruh dua CTA.
+
+OUTPUT
+Kirim satu HTML mandiri UTF-8 dengan CSS dan JavaScript lokal, berjalan offline tanpa CDN, npm atau server. Sematkan aset jika tersedia. Sediakan pemilih berkas untuk aset biner yang tidak dapat disematkan. Panel kontrol berisi Reels, Story 1–3, putar, jeda, ulang dan scrubber. Sembunyikan kontrol saat #render. Gunakan window.ready sebagai Promise, window.setScene("reels"|"story1"|"story2"|"story3") serta window.renderAt(seconds) yang menghentikan autoplay dan menunggu frame video selesai dicari sebelum resolve. Semua gerak mengikuti waktu lokal adegan. Jika bisa merender, sertakan juga MP4 H.264. Jika tidak, serahkan HTML lengkap dan aset dalam ZIP untuk dirender di tempat lain.
+Sebelum menyerahkan, cek pada lebar 360 px dengan suara mati. Pastikan penonton bisa menjawab tiga hal. Masalah apa yang terlihat? Di layar mana statusnya bisa dicek? Ke mana saya bisa membandingkan paket?

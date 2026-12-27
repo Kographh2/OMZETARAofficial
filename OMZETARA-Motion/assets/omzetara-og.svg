@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="omz-og-title">
+  <title id="omz-og-title">OMZETARA — Urusan jualan, beres.</title>
+  <defs>
+    <linearGradient id="omz-og-bg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0D2854"/>
+      <stop offset="0.55" stop-color="#0B1F44"/>
+      <stop offset="1" stop-color="#071630"/>
+    </linearGradient>
+    <linearGradient id="omz-og-band" x1="760" y1="630" x2="1200" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1668FF" stop-opacity="0"/>
+      <stop offset="0.55" stop-color="#1668FF" stop-opacity="0.26"/>
+      <stop offset="1" stop-color="#5BC4FF" stop-opacity="0.1"/>
+    </linearGradient>
+    <linearGradient id="omz-og-mark" x1="94" y1="338" x2="262" y2="98" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0B3FCB"/>
+      <stop offset="0.5" stop-color="#1668FF"/>
+      <stop offset="1" stop-color="#5BC4FF"/>
+    </linearGradient>
+    <clipPath id="omz-og-circle">
+      <circle cx="180" cy="220" r="118"/>
+    </clipPath>
+    <mask id="omz-og-slash" maskUnits="userSpaceOnUse" x="40" y="80" width="280" height="280">
+      <rect x="40" y="80" width="280" height="280" fill="#fff"/>
+      <path d="M42 338C146 326 116 272 180 220S224 112 318 96" fill="none" stroke="#000" stroke-width="38"/>
+    </mask>
+  </defs>
+  <rect width="1200" height="630" fill="url(#omz-og-bg)"/>
+  <path d="M620 630 1200 48V630Z" fill="url(#omz-og-band)"/>
+  <path d="M860 630 1200 288V630Z" fill="#1668FF" opacity="0.08"/>
+  <g clip-path="url(#omz-og-circle)" mask="url(#omz-og-slash)">
+    <rect x="62" y="102" width="236" height="236" fill="url(#omz-og-mark)"/>
+  </g>
+  <text x="340" y="214" font-family="'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif" font-size="76" font-weight="800" letter-spacing="-3.6" fill="#FFFFFF">OMZETARA</text>
+  <text x="340" y="262" font-family="'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif" font-size="24" font-weight="500" fill="#A9C6EE">Business Operating Platform</text>
+  <text x="84" y="430" font-family="'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif" font-size="62" font-weight="700" letter-spacing="-2.4" fill="#FFFFFF">Urusan jualan,</text>
+  <text x="84" y="500" font-family="'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif" font-size="62" font-weight="700" letter-spacing="-2.4" fill="#FFFFFF">beres.</text>
+  <rect x="84" y="530" width="92" height="7" rx="3.5" fill="#5BC4FF"/>
+  <text x="84" y="582" font-family="'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif" font-size="25" font-weight="400" fill="#A9C6EE">Kasir, pesanan mandiri, dan laporan untuk UMKM Indonesia.</text>
+</svg>

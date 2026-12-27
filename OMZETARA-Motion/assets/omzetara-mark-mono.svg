@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="OMZETARA">
+  <title>OMZETARA monochrome</title>
+  <defs>
+    <clipPath id="omz-mono-circle">
+      <circle cx="64" cy="64" r="62"/>
+    </clipPath>
+    <mask id="omz-mono-slash" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
+      <rect width="128" height="128" fill="#fff"/>
+      <path d="M-6 128C46 122 26 92 64 64S82 6 134 0" fill="none" stroke="#000" stroke-width="19"/>
+    </mask>
+  </defs>
+  <g clip-path="url(#omz-mono-circle)" mask="url(#omz-mono-slash)">
+    <rect width="128" height="128" fill="#0B1F44"/>
+  </g>
+</svg>

@@ -1,0 +1,5 @@
+Buka Storyboard.html setelah mengekstrak ZIP. Ketuk Arahan gerak di setiap adegan untuk melihat petunjuk animasinya.
+
+Untuk Claude, salin 01-PROMPT-CLAUDE.txt. Sertakan Aset/OMZETARA-v3.mp4, orders.png dan admin-reports.png jika format lampiran didukung. Bila MP4 tidak diterima, pakai pemilih video lokal dalam HTML yang diminta di prompt. File logo ada di dalam paket.
+
+02-MATERI-KAMPANYE.md berisi caption, versi Story, carousel, pertanyaan calon pembeli, jawaban DM dan dua konsep lanjutan. Reels.srt adalah draf subtitle yang perlu disesuaikan setelah rekaman. Ini paket materi produksi, bukan hasil render iklan.

@@ -1,5 +1,6 @@
+import {Release} from "../Release";
 import {HolidayNotice} from "../../../../src/components/holiday-notice";
-import logo from "../../../../public/brand/omzetara-wordmark.svg";
+import {MotionLogo} from "../../../../src/components/brand-opening";
 import { QrCode, Banknote, Clock3, Coffee, Grid2X2, List, LogOut, Package, Plus, Search, ShoppingBasket, Store, Trash2, UserRound, Utensils } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { CartLine } from "../lib/pos/cart";
@@ -215,7 +216,7 @@ export function CashierScreen({
     <div className="cashier-layout">
       <div style={{maxHeight:"48vh",overflowY:"auto"}}>
       <header className="pos-header">
-        <img className="pos-logo" src={logo} alt="OMZETARA"/>
+        <MotionLogo className="pos-logo"/>
         <div className="pos-store">
           <Store size={19}/>
           <div><strong>{branch?.name ?? cashier.tenant.name}</strong><small>{cashier.tenant.name}</small></div>
@@ -345,6 +346,7 @@ export function CashierScreen({
           {checkoutError ? <Alert tone="error">{checkoutError}</Alert> : null}
         </aside>
       </div>
+      <Release blocked={busy||cart.length>0}/>
     </div>
   );
 }

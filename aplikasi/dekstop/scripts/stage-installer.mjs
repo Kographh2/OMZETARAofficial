@@ -17,6 +17,8 @@ const setup = resolve(
   "bundle/nsis",
   productName + "_" + version + "_x64-setup.exe",
 );
+const signature = (await readFile(setup + ".sig", "utf8")).trim();
+if (!signature) throw Error("Tanda tangan installer belum dibuat");
 const installer = await readFile(setup);
 if (
   installer.toString("ascii", 0, 2) !== "MZ" ||
@@ -33,6 +35,22 @@ await writeFile(
   resolve(repo, "src/lib/windows-release.json"),
   JSON.stringify({ version, name, bytes: installer.length, sha256 }, null, 2) +
     "\n",
+);
+await writeFile(
+  resolve(out, "latest.json"),
+  JSON.stringify(
+    {
+      version,
+      platforms: {
+        "windows-x86_64": {
+          signature,
+          url: "https://omzetara.biz.id/downloads/" + name + "?v=" + version,
+        },
+      },
+    },
+    null,
+    2,
+  ) + "\n",
 );
 console.log(
   "Installer Windows siap:",

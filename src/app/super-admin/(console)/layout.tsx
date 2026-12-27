@@ -29,6 +29,7 @@ export const metadata: Metadata = {
 };
 
 const NAV = [
+  { href: "/super-admin/bio", label: "Bio & tautan", icon: Tag },
   { href: "/super-admin", label: "Ringkasan", icon: LayoutDashboard },
   { href: "/super-admin/api", label: "Akses aplikasi", icon: ServerCog },
   { href: "/super-admin/tenants", label: "Tenant", icon: Building2 },

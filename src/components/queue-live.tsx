@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import {MotionLogo} from "./brand-opening"
 import mark from "../../public/brand/omzetara-wordmark.svg";
 import QRCode from "qrcode";
 
@@ -260,7 +261,7 @@ export function QueueBoard({ board }: { board: Board }) {
               aria-live="polite"
               style={{ fontWeight: 750, fontSize: "10vw", lineHeight: 1.2 }}
             >
-              {called[0]?.number || "—"}
+              {called[0]?.number || <div style={{maxWidth:"min(100%,48vh)",margin:"8px auto 0"}}><MotionLogo queue/></div>}
             </div>
             {called.length > 1 && (
               <small>

@@ -1,14 +1,11 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/public-search";
 import { notFound } from "next/navigation";
 import { LegalPage } from "@/components/legal-page";
 import { legalDocuments } from "@/content/legal";
 
 const doc = legalDocuments["acceptable-use"];
 
-export const metadata: Metadata = {
-  title: doc?.title ?? "Dokumen Legal",
-  description: doc?.summary,
-};
+export const metadata = pageMetadata("/acceptable-use");
 
 export default function Page() {
   if (!doc) notFound();

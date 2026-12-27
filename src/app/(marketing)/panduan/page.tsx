@@ -1,7 +1,8 @@
+import { pageMetadata } from "@/lib/public-search";
 ﻿import Link from "next/link";
 import { ArrowRight, ShoppingCart, Store } from "lucide-react";
 
-export const metadata = { title: "Panduan penggunaan OMZETARA" };
+export const metadata = pageMetadata("/panduan");
 
 const roles = [
   {

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/public-search";
 import {
   BarChart3,
   Boxes,
@@ -16,11 +16,7 @@ import {
 import { Alert, Badge } from "@/components/ui/feedback";
 import { ButtonLink } from "@/components/ui/button";
 
-export const metadata: Metadata = {
-  title: "Fitur",
-  description:
-    "Fitur OMZETARA: kasir, pesanan mandiri, katalog, stok, staf, laporan, kustomisasi, dan pemindai QR pendamping.",
-};
+export const metadata = pageMetadata("/features");
 
 const groups = [
   {
@@ -30,13 +26,13 @@ const groups = [
     points: [
       "Input SKU atau scan HID keyboard wedge",
       "Pesanan dine-in, takeaway, dan pickup",
-      "Pembayaran tunai, transfer manual, atau sandbox terkontrol",
+      "Pembayaran tunai dan QRIS pada cabang yang mengaktifkannya",
     ],
   },
   {
     icon: QrCode,
     title: "Pesanan mandiri",
-    body: "Menu publik mobile-first pada /order/{slug}. Pelanggan memilih produk, opsi, jumlah, dan mengirim pesanan tanpa akun.",
+    body: "Setiap toko punya tautan menu yang bisa dibuka dari ponsel. Pelanggan memilih produk, opsi, jumlah, dan mengirim pesanan tanpa akun.",
     points: [
       "QR meja/kemasan berisi tautan menu, bukan QR pembayaran",
       "Nama, kontak, dan catatan pelanggan dapat diatur kewajibannya",
@@ -68,8 +64,8 @@ const groups = [
     title: "Laporan dan keuangan",
     body: "Pendapatan dari pesanan lunas, pengeluaran, koreksi, dan rekap metode pembayaran. Laporan dapat diekspor PDF dan XLSX dengan filter tanggal.",
     points: [
-      "Ledger terpisah dari pendapatan lisensi platform",
-      "Koreksi menggunakan reversal, bukan edit diam-diam",
+      "Laba harian setelah memperhitungkan biaya bahan dan pengeluaran toko",
+      "Rekap kas awal, tunai yang diterima, dan selisih saat tutup shift",
       "Zona waktu Asia/Jakarta dan format Rupiah",
     ],
   },

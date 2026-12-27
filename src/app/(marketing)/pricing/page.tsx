@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/public-search";
 import Link from "next/link";
 import { ArrowRight, Check, MessageCircle } from "lucide-react";
 import { Alert, Badge } from "@/components/ui/feedback";
@@ -13,11 +13,7 @@ import {
 } from "@/lib/public-data";
 import { formatIDR } from "@/lib/utils";
 
-export const metadata: Metadata = {
-  title: "Harga dan Paket",
-  description:
-    "Bandingkan paket OMZETARA untuk kasir, pesanan mandiri, staf, cabang, dan laporan. Pembelian lisensi dibantu lewat WhatsApp.",
-};
+export const metadata = pageMetadata("/pricing");
 
 function quota(value: number | null, suffix: string, unlimitedLabel = "Tidak dibatasi") {
   if (value === null) return unlimitedLabel;

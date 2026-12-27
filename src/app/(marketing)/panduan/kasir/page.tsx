@@ -1,6 +1,7 @@
+import { pageMetadata } from "@/lib/public-search";
 import { Guide } from "../guide";
 
-export const metadata = {title:"Panduan Kasir | OMZETARA"};
+export const metadata = pageMetadata("/panduan/kasir");
 
 const chapters = [
   {

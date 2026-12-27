@@ -1,3 +1,4 @@
+import { origin } from "@/lib/public-search";
 import type { Metadata, Viewport } from "next";
 import { PublicOfflineQueueSync } from "@/components/public-offline-queue-sync";
 import { ServiceWorkerRegistrar } from "@/components/service-worker-registrar";
@@ -5,7 +6,11 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   authors:[{name:"OMZETARRA",url:"https://omzetara.biz.id/contact"}],publisher:"OMZETARA",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
+  metadataBase: new URL(origin),
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
+    other: process.env.BING_SITE_VERIFICATION ? {"msvalidate.01":process.env.BING_SITE_VERIFICATION} : undefined,
+  },
   title: {
     default: "OMZETARA — Urusan jualan, beres.",
     template: "%s — OMZETARA",
@@ -51,8 +56,8 @@ export const metadata: Metadata = {
     images: ["/brand/omzetara-og.png"],
   },
   robots: {
-    index: true,
-    follow: true,
+    index: false,
+    follow: false,
   },
 };
 

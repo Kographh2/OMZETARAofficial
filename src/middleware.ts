@@ -2,7 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { applyHostRouting, updateSession } from "@/lib/supabase/middleware";
 
 export async function middleware(request: NextRequest) {
-  if (request.nextUrl.pathname.startsWith("/downloads/")) return NextResponse.next();
+  const path = request.nextUrl.pathname;
+  if (["/robots.txt", "/sitemap.xml", "/llms.txt"].includes(path)) return NextResponse.next();
+  if (path.startsWith("/downloads/")) return NextResponse.next();
   const routed = applyHostRouting(request);
   if (routed) return routed;
 

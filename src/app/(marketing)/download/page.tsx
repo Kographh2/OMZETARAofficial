@@ -1,14 +1,11 @@
+import { pageMetadata } from "@/lib/public-search";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Monitor } from "lucide-react";
 import { WindowsDownload } from "@/components/windows-download";
 import release from "@/lib/windows-release.json";
 
-export const metadata = {
-  title: "Unduh OMZETARA Kasir untuk Windows",
-  description:
-    "Pasang aplikasi OMZETARA Kasir untuk Windows 10 dan 11 64-bit. Unduh satu file instalasi dan hubungkan kasir ke cabang Anda.",
-};
+export const metadata = pageMetadata("/download");
 
 const steps = [
   [

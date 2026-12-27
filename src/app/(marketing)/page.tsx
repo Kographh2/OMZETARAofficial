@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import { ProductIdentity } from "@/components/search-json";
+import { pageMetadata } from "@/lib/public-search";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -27,11 +28,7 @@ import {
   planQuotaSummary,
 } from "@/lib/public-data";
 
-export const metadata: Metadata = {
-  title: "OMZETARA — Kasir dan pemesanan mandiri untuk UMKM",
-  description:
-    "Kelola menu, pesanan, staf, dan laporan toko dalam satu aplikasi. Pesanan mandiri lewat QR, kasir yang cepat, dan laporan harian yang jelas.",
-};
+export const metadata = pageMetadata("/");
 
 const features = [
   {
@@ -79,6 +76,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <ProductIdentity/>
       <section className="border-b border-line">
         <div className="mx-auto grid max-w-content gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:py-24">
           <div>
@@ -90,9 +88,8 @@ export default async function HomePage() {
               Kasir rapi. Pesanan lancar. Laporan jelas.
             </h1>
             <p className="mt-5 max-w-xl text-[15px] leading-7 text-muted">
-              OMZETARA menyatukan kasir, menu, pesanan mandiri, dan pembukuan toko dalam
-              satu aplikasi yang dibuat untuk ritme usaha harian. Tidak perlu sistem yang
-              rumit untuk mulai berjualan lebih tertata.
+              OMZETARA adalah aplikasi kasir (POS) untuk toko, warung, dan kafe di Indonesia.
+              Catat penjualan, terima pesanan dari menu QR, lalu periksa stok dan laba harian dalam satu tempat.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <ButtonLink href="/daftar" variant="primary" size="lg">

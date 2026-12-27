@@ -1,8 +1,9 @@
+import { pageMetadata } from "@/lib/public-search";
 import { icons, ArrowUpRight } from "lucide-react";
 import { MotionLogo } from "@/components/brand-opening";
 import { getBio } from "@/lib/publications";
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Tautan resmi OMZETARA" };
+export const metadata = pageMetadata("/bio");
 export default async function Bio() {
   const bio = await getBio();
   return (

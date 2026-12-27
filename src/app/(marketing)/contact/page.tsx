@@ -1,14 +1,10 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/public-search";
 import Link from "next/link";
 import { Mail, MessageCircle, ShieldAlert } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { buildWhatsAppHref, getMarketingSettings } from "@/lib/public-data";
 
-export const metadata: Metadata = {
-  title: "Kontak",
-  description:
-    "Hubungi OMZETARA untuk pertanyaan paket, bantuan operasional, privasi, atau keamanan.",
-};
+export const metadata = pageMetadata("/contact");
 
 async function SourcePrice(){
 let usd=""

@@ -349,7 +349,6 @@ export const platformSettingsSchema = z.object({
   bonusEnabled: booleanField,
   salesWhatsapp: z.string().trim().max(30).optional(),
   supportEmail: z.string().trim().email("Email dukungan tidak valid.").optional(),
-  maintenanceMode: booleanField,
 });
 
 export const platformExpenseSchema = z.object({

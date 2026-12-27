@@ -1,4 +1,5 @@
 import "server-only";
+import {getPlatformAdmin} from "./auth";
 import { computeTenantAccess } from "@/lib/licensing";
 import { isBinderPayConfigured } from "@/lib/payments";
 import { createCashConfirmationToken, getCashConfirmationToken } from "@/lib/cash-token";
@@ -136,7 +137,7 @@ export async function getPublicStore(slugInput: string): Promise<PublicStoreResu
   if (access.state !== "active") {
     return { status: "unavailable", reason: "Toko belum aktif untuk menerima pesanan." };
   }
-  if (platform?.maintenance_mode) {
+  if (platform?.maintenance_mode && !(await getPlatformAdmin())) {
     return { status: "unavailable", reason: "Layanan sedang dalam pemeliharaan." };
   }
 

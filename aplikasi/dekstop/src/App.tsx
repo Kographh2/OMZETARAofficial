@@ -2,6 +2,7 @@ import { Operations } from "./Operations";
 import { PendingCash, RegisterTools, temporary, useRegister } from "./RegisterTools";
 import { cartSubtotal } from "./lib/pos/cart";
 import type { Basket } from "./localSales";
+import { MaintenanceNotice } from './components/MaintenanceNotice';
 import {Release} from "./Release";
 import {CustomerTools} from "./components/CustomerTools"
 declare const __MENU_BASE__:string;
@@ -719,6 +720,7 @@ export default function App() {
   </>;
   return (
     <div className="app-shell">
+      <MaintenanceNotice accessToken={tokens?.accessToken} />
       {(screen!=="cashier"||pendingOrder)&&<Release compact blocked={Boolean(pendingOrder)||busy||loginBusy||paying||cart.length>0}/>}
       {pairing.popup}{queuePair.popup}
       {notice && screen !== "login" ? <div className="toast" role="status">{notice}</div> : null}

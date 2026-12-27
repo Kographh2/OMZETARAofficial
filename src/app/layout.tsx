@@ -1,3 +1,4 @@
+import { MaintenanceWatch } from "@/components/maintenance";
 import { origin } from "@/lib/public-search";
 import type { Metadata, Viewport } from "next";
 import { PublicOfflineQueueSync } from "@/components/public-offline-queue-sync";
@@ -70,6 +71,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="id">
       <body>
         {children}
+        <MaintenanceWatch />
         <PublicOfflineQueueSync />
         <ServiceWorkerRegistrar />
       </body>

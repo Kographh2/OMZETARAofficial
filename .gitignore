@@ -50,6 +50,7 @@ supabase/.branches/
 !/supabase/migrations/0027_split_payments.sql
 !/supabase/migrations/0028_operations.sql
 !/supabase/migrations/0029_ingredients.sql
+!/supabase/migrations/0030_maintenance.sql
 *.key
 *.key.pub
 

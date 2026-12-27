@@ -41,7 +41,6 @@ export async function updatePlatformSettingsAction(formData: FormData): Promise<
       bonusEnabled: formData.get("bonusEnabled"),
       salesWhatsapp: formData.get("salesWhatsapp"),
       supportEmail: formData.get("supportEmail"),
-      maintenanceMode: formData.get("maintenanceMode"),
     });
     if (!parsed.success) fail(path, firstIssue(parsed.error));
 
@@ -55,7 +54,6 @@ export async function updatePlatformSettingsAction(formData: FormData): Promise<
         bonus_enabled: parsed.data.bonusEnabled,
         sales_whatsapp: parsed.data.salesWhatsapp || null,
         support_email: parsed.data.supportEmail || null,
-        maintenance_mode: parsed.data.maintenanceMode,
         updated_at: new Date().toISOString(),
       })
       .eq("id", 1);
@@ -70,7 +68,6 @@ export async function updatePlatformSettingsAction(formData: FormData): Promise<
         trial_days: parsed.data.trialDays,
         grace_days: parsed.data.graceDays,
         bonus_days: parsed.data.bonusDays,
-        maintenance_mode: parsed.data.maintenanceMode,
       },
     });
     revalidatePath("/super-admin/settings");

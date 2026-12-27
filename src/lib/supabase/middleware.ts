@@ -1,8 +1,11 @@
+import { blocked, isWebPage, readMaintenance } from "@/lib/maintenance";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getPublicSupabaseConfig, getRootDomain } from "@/lib/config";
 
-export async function updateSession(request: NextRequest): Promise<NextResponse> {
+export async function updateSession(
+  request: NextRequest,
+): Promise<NextResponse> {
   let response = NextResponse.next({ request });
 
   const config = getPublicSupabaseConfig();
@@ -13,7 +16,13 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
           getAll() {
             return request.cookies.getAll();
           },
-          setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
+          setAll(
+            cookiesToSet: {
+              name: string;
+              value: string;
+              options: CookieOptions;
+            }[],
+          ) {
             for (const { name, value } of cookiesToSet) {
               request.cookies.set(name, value);
             }
@@ -25,6 +34,29 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
         },
       });
       await supabase.auth.getUser();
+      if (
+        isWebPage(request.nextUrl.pathname) &&
+        blocked(await readMaintenance(supabase))
+      ) {
+        const url = request.nextUrl.clone();
+        url.pathname = "/maintenance";
+        url.search = "";
+        const headers = {
+          "Cache-Control": "private, no-store",
+          "Retry-After": "60",
+        };
+        const maintenance =
+          !request.nextUrl.pathname.startsWith("/api/") &&
+          ["GET", "HEAD"].includes(request.method)
+            ? NextResponse.rewrite(url, { status: 503, headers })
+            : NextResponse.json(
+                { error: "Layanan web sedang dalam pemeliharaan." },
+                { status: 503, headers },
+              );
+        for (const cookie of response.cookies.getAll())
+          maintenance.cookies.set(cookie);
+        return maintenance;
+      }
     } catch {
       // A temporary auth outage must not take down public pages.
     }
@@ -38,12 +70,19 @@ export function applyHostRouting(request: NextRequest): NextResponse | null {
   if (!rootDomain) return null;
 
   const host = (request.headers.get("host") || "").split(":")[0].toLowerCase();
-  if (!host || !host.endsWith(rootDomain) || host === rootDomain || host === `www.${rootDomain}`) {
+  if (
+    !host ||
+    !host.endsWith(rootDomain) ||
+    host === rootDomain ||
+    host === `www.${rootDomain}`
+  ) {
     return null;
   }
 
   const pathname = request.nextUrl.pathname;
   if (
+    pathname === "/maintenance" ||
+    pathname === "/login" ||
     pathname.startsWith("/_next") ||
     pathname.startsWith("/api") ||
     pathname.startsWith("/auth") ||
@@ -58,7 +97,8 @@ export function applyHostRouting(request: NextRequest): NextResponse | null {
   }
 
   if (host === `scanner.${rootDomain}`) {
-    if (pathname.startsWith("/scanner") || pathname.startsWith("/display")) return null;
+    if (pathname.startsWith("/scanner") || pathname.startsWith("/display"))
+      return null;
     const url = request.nextUrl.clone();
     url.pathname = pathname === "/" ? "/scanner" : `/scanner${pathname}`;
     return NextResponse.rewrite(url);

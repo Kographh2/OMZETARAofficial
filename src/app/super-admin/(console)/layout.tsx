@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Tag,
   Wallet,
+  Wrench,
 } from "lucide-react";
 import { BrandWordmark } from "@/components/brand";
 import { requireSuperAdmin } from "@/lib/auth";
@@ -40,6 +41,7 @@ const NAV = [
   { href: "/super-admin/finance", label: "Keuangan", icon: Wallet },
   { href: "/super-admin/withdrawals", label: "Penarikan", icon: Banknote },
   { href: "/super-admin/audit", label: "Audit", icon: ScrollText },
+  { href: "/super-admin/maintenance", label: "Pemeliharaan", icon: Wrench },
   { href: "/super-admin/settings", label: "Pengaturan", icon: Settings },
 ];
 

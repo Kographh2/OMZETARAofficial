@@ -58,10 +58,10 @@ export default async function PlatformSettingsPage({
                 <input id="supportEmail" name="supportEmail" type="email" maxLength={120} defaultValue={settings?.support_email ?? ""} className="input-base" placeholder="dukungan@domain.id" />
               </Field>
             </div>
-            <label className="flex items-start gap-2 text-sm text-ink">
-              <input type="checkbox" name="maintenanceMode" defaultChecked={settings?.maintenance_mode ?? false} className="mt-0.5 h-4 w-4" />
-              <span>Mode pemeliharaan: halaman pemesanan publik ditutup. Aplikasi tenant tetap dapat dibuka sesuai lisensi.</span>
-            </label>
+            <Link href="/super-admin/maintenance" className="block rounded-lg border border-line p-4 text-sm hover:border-accent">
+              <strong className="text-accent">Kelola pemeliharaan →</strong>
+              <span className="mt-1 block text-muted">Web {settings?.maintenance_mode ? "aktif" : "nonaktif"} · Aplikasi {settings?.maintenance_app ? "aktif" : "nonaktif"}</span>
+            </Link>
             <div className="flex justify-end border-t border-line pt-4">
               <SubmitButton pendingLabel="Menyimpan…"><Save className="h-4 w-4" /> Simpan pengaturan</SubmitButton>
             </div>

@@ -90,6 +90,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
               <li><Link className="text-ink hover:text-accent" href="/features">Fitur</Link></li>
               <li><Link className="text-ink hover:text-accent" href="/pricing">Harga</Link></li>
               <li><Link className="text-ink hover:text-accent" href="/download">Unduh aplikasi</Link></li>
+              <li><Link className="text-ink hover:text-accent" href="/status">Status layanan</Link></li>
               <li><Link className="text-ink hover:text-accent" href="/panduan">Panduan</Link></li>
               <li><Link className="text-ink hover:text-accent" href="/faq">FAQ</Link></li>
               <li><Link className="text-ink hover:text-accent" href="/contact">Kontak</Link></li>

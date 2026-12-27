@@ -46,6 +46,7 @@ export async function configureMaintenance(form: FormData) {
       },
     );
     if (error) {
+      if (error.message.includes("CHECK_REQUIRED")) result = "check";
       if (
         error.code === "40001" ||
         /stale|revision|conflict/i.test(error.message)
@@ -60,8 +61,36 @@ export async function configureMaintenance(form: FormData) {
     result = "failed";
   }
 
+  revalidatePath("/status");
   revalidatePath(path);
   revalidatePath("/super-admin/settings");
   revalidatePath("/maintenance");
   redirect(path + "?result=" + encodeURIComponent(result));
+}
+
+export async function publishNews(form: FormData) {
+  const session = await requireSuperAdmin();
+  const news = z
+    .object({
+      title: z.string().trim().min(1).max(100),
+      body: z.string().trim().min(1).max(700),
+    })
+    .safeParse({ title: form.get("title"), body: form.get("body") });
+  if (!news.success) redirect(path + "?result=news-invalid");
+  let ok = false;
+  try {
+    const { data, error } = await createAdminClient().rpc(
+      "publish_status_news",
+      {
+        p_actor: session.user.id,
+        p_title: news.data.title,
+        p_body: news.data.body,
+      },
+    );
+    ok = !error && revision.safeParse(data).success;
+  } catch {
+    ok = false;
+  }
+  revalidatePath("/status");
+  redirect(path + "?result=" + (ok ? "published" : "failed"));
 }

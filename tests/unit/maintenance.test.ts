@@ -51,6 +51,7 @@ describe("Pemeliharaan", () => {
     "/api/maintenance",
     "/api/app-news",
     "/maintenance",
+    "/status",
     "/v1/orders",
     "/icons/icon-192.png",
   ])("menjaga %s", async (path) => {

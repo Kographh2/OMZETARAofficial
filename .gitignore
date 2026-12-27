@@ -51,6 +51,7 @@ supabase/.branches/
 !/supabase/migrations/0028_operations.sql
 !/supabase/migrations/0029_ingredients.sql
 !/supabase/migrations/0030_maintenance.sql
+!/supabase/migrations/0031_status.sql
 *.key
 *.key.pub
 

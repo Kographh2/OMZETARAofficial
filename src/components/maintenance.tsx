@@ -7,6 +7,7 @@ import {
   blocked,
   isWebPage,
   maintenanceSchema,
+  statusTime,
   stages,
   type Maintenance,
 } from "@/lib/maintenance";
@@ -146,7 +147,19 @@ export function StatusPage({
                     }
                   >
                     {i < current ? <Check size={19} /> : <Icon size={19} />}{" "}
-                    {stages[id]}{" "}
+                    <div className="min-w-0 flex-1">
+                      {stages[id]}
+                      {state?.steps?.[id] && (
+                        <div className="mt-1 text-xs font-normal text-muted">
+                          {current !== i && (
+                            <p className="whitespace-pre-wrap break-words leading-5">
+                              {state.steps[id].message}
+                            </p>
+                          )}
+                          {statusTime(state.steps[id].at)}
+                        </div>
+                      )}
+                    </div>
                     {current === i && (
                       <span className="ml-auto text-xs">Saat ini</span>
                     )}
@@ -157,6 +170,12 @@ export function StatusPage({
           )}
         </div>
         <div className="mt-6 flex flex-wrap items-center gap-4">
+          <a
+            href="/status"
+            className="text-sm font-medium text-accent underline"
+          >
+            Status & berita OMZETARA
+          </a>
           <button
             disabled={busy}
             onClick={() => check((n) => n + 1)}

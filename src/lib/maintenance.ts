@@ -6,7 +6,21 @@ export const stages = {
   working: "Perbaikan berlangsung",
   checking: "Pemeriksaan akhir",
 } as const;
+export const progressSchema = z.record(
+  z.string(),
+  z.object({ message: z.string().max(350), at: z.string() }),
+);
+export function statusTime(at: string) {
+  return (
+    new Date(at).toLocaleString("id-ID", {
+      timeZone: "Asia/Jakarta",
+      dateStyle: "medium",
+      timeStyle: "short",
+    }) + " WIB"
+  );
+}
 export const maintenanceSchema = z.object({
+  steps: progressSchema.optional(),
   web: z.boolean(),
   app: z.boolean(),
   status: z.enum(["scheduled", "working", "checking"]),
@@ -22,7 +36,7 @@ export function isWebPage(path: string) {
       path,
     );
   return (
-    !/^\/(?:v1|auth|_next|downloads|health|login|maintenance)(?:\/|$)/i.test(
+    !/^\/(?:v1|auth|_next|downloads|health|login|maintenance|status)(?:\/|$)/i.test(
       path,
     ) &&
     !/\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?|ttf|otf|mp4|webm|wav|mp3|webmanifest|js|css|txt|xml)$/i.test(

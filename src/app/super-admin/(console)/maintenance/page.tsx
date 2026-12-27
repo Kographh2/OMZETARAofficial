@@ -5,7 +5,9 @@ import { Card, CardHeader, Field, PageHeader } from "@/components/ui/layout";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireSuperAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
-import { configureMaintenance } from "./actions";
+import { Progress } from "./progress";
+import { progressSchema } from "@/lib/maintenance";
+import { configureMaintenance, publishNews } from "./actions";
 
 export const metadata = { title: "Pemeliharaan platform" };
 
@@ -16,6 +18,7 @@ const phases = {
 };
 
 const settings = z.object({
+  maintenance_steps: progressSchema,
   maintenance_mode: z.boolean(),
   maintenance_app: z.boolean(),
   maintenance_status: z.enum(["scheduled", "working", "checking"]),
@@ -28,7 +31,7 @@ async function readSettings() {
     const { data, error } = await createAdminClient()
       .from("platform_settings")
       .select(
-        "maintenance_mode,maintenance_app,maintenance_status,maintenance_message,maintenance_revision",
+        "maintenance_steps,maintenance_mode,maintenance_app,maintenance_status,maintenance_message,maintenance_revision",
       )
       .eq("id", 1)
       .single();
@@ -78,7 +81,8 @@ export default async function MaintenancePage({
     );
   }
 
-  const saved = result === row.maintenance_revision;
+  const locked = row.maintenance_status !== "checking";
+  const saved = result === "published" || result === row.maintenance_revision;
   const channels = [
     {
       name: "web",
@@ -107,14 +111,20 @@ export default async function MaintenancePage({
       {header}
       {result && (
         <Alert tone={saved ? "success" : "danger"} className="mb-4">
-          {saved
-            ? "Pengaturan pemeliharaan tersimpan."
-            : result === "invalid"
-              ? "Data tidak valid. Periksa status dan batasi pesan hingga 350 karakter."
-              : result === "stale" ||
-                  z.string().uuid().safeParse(result).success
-                ? "Pengaturan sudah berubah. Tinjau versi terbaru di bawah sebelum menyimpan lagi."
-                : "Penyimpanan belum dapat dikonfirmasi. Periksa pengaturan tersimpan sebelum mencoba lagi."}
+          {result === "published"
+            ? "Berita diterbitkan di /status."
+            : result === "news-invalid"
+              ? "Lengkapi judul dan isi berita."
+              : result === "check"
+                ? "Simpan pemeriksaan akhir terlebih dahulu."
+                : saved
+                  ? "Pengaturan pemeliharaan tersimpan."
+                  : result === "invalid"
+                    ? "Data tidak valid. Periksa status dan batasi pesan hingga 350 karakter."
+                    : result === "stale" ||
+                        z.string().uuid().safeParse(result).success
+                      ? "Pengaturan sudah berubah. Tinjau versi terbaru di bawah sebelum menyimpan lagi."
+                      : "Penyimpanan belum dapat dikonfirmasi. Periksa pengaturan tersimpan sebelum mencoba lagi."}
         </Alert>
       )}
       <form
@@ -148,7 +158,11 @@ export default async function MaintenancePage({
                         id={name + "-help"}
                         className="mt-1 block text-xs leading-5 text-muted"
                       >
-                        {help}
+                        {help}{" "}
+                        {enabled &&
+                          (locked
+                            ? "Simpan tahap Pemeriksaan akhir untuk membuka sakelar."
+                            : "Jika pengujian berhasil, matikan sakelar dan simpan.")}
                       </span>
                       <span className="mt-2 block text-xs font-medium text-ink">
                         Tersimpan · {summary}
@@ -161,11 +175,15 @@ export default async function MaintenancePage({
                       name={name}
                       aria-label={"Pemeliharaan " + title}
                       aria-describedby={name + "-help"}
+                      disabled={enabled && locked}
                       defaultChecked={enabled}
                     />
+                    {enabled && locked && (
+                      <input type="hidden" name={name} value="on" />
+                    )}
                     <span
                       aria-hidden
-                      className="flex h-6 w-11 shrink-0 items-center rounded-full bg-slate-400 p-1 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-accent peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-focus-visible:ring-offset-2"
+                      className="flex h-6 w-11 shrink-0 items-center rounded-full bg-slate-400 p-1 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-transform peer-disabled:opacity-60 peer-checked:bg-accent peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-focus-visible:ring-offset-2"
                     />
                   </label>
                 ),
@@ -179,41 +197,12 @@ export default async function MaintenancePage({
                 "Status tersimpan · " + phases[row.maintenance_status]
               }
             />
-            <div className="space-y-4 p-4">
-              <Field
-                label="Status"
-                htmlFor="status"
-                help="Terjadwal hanya label. Sakelar tidak berubah otomatis pada waktu tertentu."
-              >
-                <select
-                  id="status"
-                  name="status"
-                  className="input-base"
-                  defaultValue={row.maintenance_status}
-                >
-                  {Object.entries(phases).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field
-                label="Pesan pemeliharaan"
-                htmlFor="message"
-                help="Pesan ini dapat dibaca publik. Jangan masukkan data pribadi. Maksimal 350 karakter."
-              >
-                <textarea
-                  id="message"
-                  name="message"
-                  rows={4}
-                  maxLength={350}
-                  className="input-base min-h-28 resize-y"
-                  defaultValue={row.maintenance_message}
-                  placeholder="Jelaskan layanan yang terdampak dan kapan pengguna bisa mencoba lagi."
-                />
-              </Field>
-            </div>
+            <Progress
+              initial={row.maintenance_status}
+              message={row.maintenance_message}
+              steps={row.maintenance_steps}
+              active={row.maintenance_mode || row.maintenance_app}
+            />
           </Card>
         </div>
         <div className="flex justify-end">
@@ -221,6 +210,42 @@ export default async function MaintenancePage({
             <Save className="h-4 w-4" aria-hidden /> Simpan perubahan
           </SubmitButton>
         </div>
+      </form>
+      <form action={publishNews} className="mt-6">
+        <Card>
+          <CardHeader
+            title="Berita OMZETARA"
+            description="Berita langsung tampil di halaman status, termasuk saat tidak ada pemeliharaan."
+          />
+          <div className="space-y-4 p-4">
+            <Field label="Judul berita" htmlFor="title">
+              <input
+                className="input-base"
+                id="title"
+                name="title"
+                required
+                maxLength={100}
+              />
+            </Field>
+            <Field label="Isi berita publik" htmlFor="body">
+              <textarea
+                className="input-base min-h-28"
+                id="body"
+                name="body"
+                required
+                maxLength={700}
+              />
+            </Field>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <a href="/status" className="text-sm text-accent underline">
+                Lihat status & berita
+              </a>
+              <SubmitButton pendingLabel="Menerbitkan…">
+                Terbitkan berita
+              </SubmitButton>
+            </div>
+          </div>
+        </Card>
       </form>
     </>
   );

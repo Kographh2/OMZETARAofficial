@@ -82,6 +82,7 @@ export function applyHostRouting(request: NextRequest): NextResponse | null {
   const pathname = request.nextUrl.pathname;
   if (
     pathname === "/maintenance" ||
+    pathname === "/status" ||
     pathname === "/login" ||
     pathname.startsWith("/_next") ||
     pathname.startsWith("/api") ||

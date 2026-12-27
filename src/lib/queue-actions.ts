@@ -9,6 +9,7 @@ import { revalidatePath } from "next/cache";
 
 import {
   mediaTypes,
+  readPromotion,
   promoBucket,
   maxPromoBytes,
   promoPath,
@@ -31,6 +32,14 @@ const uploadSchema = z
 const settingsSchema = z
   .object({
     enabled: z.boolean(),
+    sequence: z
+      .object({
+        expected: z.array(z.string().max(1024)).max(8),
+        order: z.array(z.number().int().min(0).max(8)).max(8),
+        editing: z.number().int().min(0).max(8),
+      })
+      .optional(),
+    repeats: z.number().int().min(0).max(3).optional(),
     promo: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("keep") }).strict(),
       z
@@ -96,12 +105,33 @@ export async function configureQueue(input: unknown) {
   const admin = createAdminClient();
   const current = await admin
     .from("queue_demo")
-    .select("promo")
+    .select("*")
     .eq("tenant_id", ctx.tenant.id)
     .maybeSingle();
   if (current.error)
     return { error: "Pengaturan lama tidak dapat dibaca. Coba lagi." } as const;
-  const previous: string = current.data?.promo ?? "";
+  const prior: string[] = current.data?.playlist?.length
+    ? current.data.playlist
+    : current.data?.promo
+      ? [current.data.promo]
+      : [];
+  const seq = parsed.data.sequence;
+  if (
+    seq &&
+    (!ctx.access.canWrite ||
+      JSON.stringify(seq.expected) !== JSON.stringify(prior) ||
+      new Set(seq.order).size !== seq.order.length ||
+      seq.order.some((i) => i >= prior.length && i !== seq.editing) ||
+      seq.editing > prior.length)
+  )
+    return {
+      error: "Daftar promosi berubah. Muat ulang halaman sebelum menyimpan.",
+    } as const;
+  if (!seq && prior.length > 1 && promo.kind !== "keep")
+    return { error: "Muat ulang untuk mengedit playlist." } as const;
+  const { src: previous, repeats } = readPromotion(
+    prior[seq?.editing ?? 0] ?? "",
+  );
   const storage = admin.storage.from(promoBucket);
   let value = previous;
   if (promo.kind === "text") value = promo.text;
@@ -130,17 +160,44 @@ export async function configureQueue(input: unknown) {
         error: "Media belum dapat ditampilkan di layar pelanggan.",
       } as const;
   }
-  const { error } = await admin.rpc("queue_config", {
-    p_actor: ctx.user.id,
-    p_tenant: ctx.tenant.id,
-    p_enabled: enabled,
-    p_promo: value,
-  });
+  const count = ctx.access.canWrite
+    ? (parsed.data.repeats ?? repeats)
+    : repeats;
+  const stored =
+    count && isMediaUrl(value) && /\.(mp4|webm)$/i.test(value)
+      ? value + "#repeat=" + count
+      : value;
+  const playlist = seq
+    ? seq.order
+        .map((i) => (i === seq.editing ? stored : prior[i]))
+        .filter(Boolean)
+    : [stored, ...prior.slice(1)].filter(Boolean);
+  const modern = Array.isArray(current.data?.playlist) || playlist.length > 1;
+  const { error } = modern
+    ? await admin.rpc("queue_config_playlist", {
+        p_actor: ctx.user.id,
+        p_tenant: ctx.tenant.id,
+        p_enabled: enabled,
+        p_playlist: playlist,
+        p_expected: prior,
+      })
+    : await admin.rpc("queue_config", {
+        p_actor: ctx.user.id,
+        p_tenant: ctx.tenant.id,
+        p_enabled: enabled,
+        p_promo: stored,
+      });
   if (error)
     return {
       error: "Pengaturan gagal disimpan. Promosi sebelumnya tetap digunakan.",
     } as const;
-  if (value !== previous && isMediaUrl(previous)) {
+  for (const old of prior) {
+    const { src: previous } = readPromotion(old);
+    if (
+      !isMediaUrl(previous) ||
+      playlist.some((item) => readPromotion(item).src === previous)
+    )
+      continue;
     const folder = "tenants/" + ctx.tenant.id + "/";
     const prefix = storage.getPublicUrl(folder).data.publicUrl;
     const name = previous.slice(prefix.length);
@@ -152,7 +209,7 @@ export async function configureQueue(input: unknown) {
     }
   }
   revalidatePath("/antrean");
-  return { promo: value, enabled } as const;
+  return { promo: stored, enabled, ...(seq ? { playlist } : {}) } as const;
 }
 export async function runQueue(input: unknown) {
   const ctx = await requireTenantContext();

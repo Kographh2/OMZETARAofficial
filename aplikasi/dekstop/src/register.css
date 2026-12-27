@@ -142,3 +142,11 @@ button:disabled { opacity:.58; cursor:not-allowed }
 .release-panel>button:last-child{background:#1854cd;color:white;font-weight:650}
 .release-panel>button:last-child:disabled{background:#43556d}
 .release-panel [role=status]{border-top:1px solid #e3eaf3;padding-top:16px;color:#43556d}
+
+.product-wrap{position:relative;min-width:0}
+.product-wrap .product-card{height:100%;width:100%}
+.product-wrap .product-category{padding-right:26px}
+.product-wrap .favorite-toggle{position:absolute;top:6px;right:6px;display:grid;place-items:center;width:34px;height:34px;border:0;background:transparent;color:#64748b}
+.product-wrap .favorite-toggle[aria-pressed=true]{color:#1756bd}
+.list-view .product-wrap .product-card{padding-right:44px}
+.list-view .favorite-toggle{top:calc(50% - 17px)}

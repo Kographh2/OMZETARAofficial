@@ -27,9 +27,11 @@ async function fetchRelease(path: string, signal: AbortSignal): Promise<News> {
 const windows = import.meta.env.MODE !== "tablet" && isTauri();
 export function Release({
   blocked,
+  request=0,
   compact = false,
 }: {
   blocked: boolean;
+  request?:number;
   compact?: boolean;
 }) {
   const [news, setNews] = useState<News>(),
@@ -39,6 +41,7 @@ export function Release({
   const [unread, mark] = useState(false);
   const panel = useRef<HTMLDialogElement>(null);
   const [reload, check] = useState(0);
+  useEffect(()=>{if(request){check(x=>x+1);show(true)}},[request]);
   useEffect(() => {
     let alive = true,
       client: RealtimeClient | undefined,

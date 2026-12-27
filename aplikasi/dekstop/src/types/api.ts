@@ -73,6 +73,7 @@ export interface OrderItem {
 }
 
 export interface Payment {
+  cash_portion_idr?: number;
   id: string;
   order_id: string;
   amount_idr: number;

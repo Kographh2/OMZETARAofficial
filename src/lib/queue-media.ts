@@ -14,6 +14,13 @@ export function isMediaUrl(value: string) {
     value,
   );
 }
+// Playback metadata stays in the URL fragment, never sent to Storage.
+export function readPromotion(value: string) {
+  const match = /^(.*\.(?:mp4|webm))#repeat=([1-3])$/i.exec(value);
+  return match && isMediaUrl(match[1])
+    ? { src: match[1], repeats: Number(match[2]) }
+    : { src: value, repeats: 0 };
+}
 export function promoPath(tenant: string, id: string, mime: PromoMime) {
   return "tenants/" + tenant + "/" + id + "." + mediaTypes[mime];
 }

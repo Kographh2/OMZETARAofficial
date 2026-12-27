@@ -46,6 +46,10 @@ supabase/.branches/
 !/supabase/migrations/0023_points_counter.sql
 !/supabase/migrations/0024_display_scan.sql
 !/supabase/migrations/0025_platform_publications.sql
+!/supabase/migrations/0026_queue_playlist.sql
+!/supabase/migrations/0027_split_payments.sql
+!/supabase/migrations/0028_operations.sql
+!/supabase/migrations/0029_ingredients.sql
 *.key
 *.key.pub
 

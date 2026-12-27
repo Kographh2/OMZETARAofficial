@@ -6,6 +6,19 @@ import logo from "../../../../public/brand/omzetara-wordmark.svg";
 import type { CashierMe, Order } from "../types/api";
 import { formatDateTime } from "../lib/format";
 import { Button, Card, Rupiah } from "./ui";
+import { useEffect, useState } from "react";
+import { autoPrintEnabled, lastSettlement, settlementTrigger, splitAmounts } from "../lib/pos/receipt";
+
+const shouldPrint = settlementTrigger(lastSettlement());
+
+function printReceipt() {
+  try {
+    window.print();
+    return "";
+  } catch {
+    return "Dialog cetak gagal dibuka. Periksa printer lalu pilih Cetak struk.";
+  }
+}
 
 export function ReceiptView({
   mid,token,order,
@@ -24,12 +37,24 @@ export function ReceiptView({
   const items = order.items ?? [];
   const payments = order.payments ?? [];
   const payment = payments.find((row) => row.status === "paid") ?? payments[0];
+  const split = order.paid_at ? splitAmounts(payment) : null;
+  const [printError, setPrintError] = useState("");
+  const tenant = cashier.tenant.id;
+  useEffect(() => {
+    if (import.meta.env.MODE === "tablet") return;
+    const frame = requestAnimationFrame(() => {
+      if (shouldPrint(order, lastSettlement(), autoPrintEnabled(tenant))) {
+        setPrintError(printReceipt());
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [order, tenant]);
   const cashReceived =
     payment?.metadata && typeof payment.metadata.cash_received_idr === "number"
       ? Number(payment.metadata.cash_received_idr)
       : null;
-  const change = cashReceived !== null ? Math.max(0, cashReceived - order.total_idr) : null;
-  const method = payment?.payment_method ?? "cash";
+  const change = cashReceived !== null ? Math.max(0, cashReceived - (split?.cash ?? order.total_idr)) : null;
+  const method = split ? "Tunai + QRIS" : payment?.payment_method ?? "cash";
   const paid = Boolean(order.paid_at);
 
   return (
@@ -41,11 +66,12 @@ export function ReceiptView({
         <Button variant="primary" onClick={onNew}>
           Transaksi baru
         </Button>
-        <Button variant="ghost" onClick={() => window.print()}>
+        <Button variant="ghost" onClick={() => setPrintError(printReceipt())}>
           Cetak struk
         </Button>
       </div>
 
+      {printError && <p role="alert" className="no-print">{printError}</p>}
       <Card id="receipt-print" className="receipt">
         <div className="receipt-head">
           <div>
@@ -118,6 +144,10 @@ export function ReceiptView({
               <Rupiah value={order.total_idr} />
             </strong>
           </div>
+          {split && <>
+            <div><span>Tunai</span><Rupiah value={split.cash} /></div>
+            <div><span>QRIS</span><Rupiah value={split.qris} /></div>
+          </>}
           {cashReceived !== null ? (
             <div>
               <span>Tunai diterima</span>

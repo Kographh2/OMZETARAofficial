@@ -16,7 +16,9 @@ export function QrisPanel({
   onLeave,
   onQr,
   monitor,
+  cashPortion,
 }: {
+  cashPortion?: number;
   order: Order;
   token: string;
   tenantId: string;
@@ -25,6 +27,8 @@ export function QrisPanel({
   onQr: (qr: QrView | null) => void;
   monitor: ReactNode;
 }) {
+  const [cash, setCash] = useState(cashPortion ?? 0);
+  const due = order.total_idr - cash;
   const [view, setView] = useState<QrView | null>(null);
   const [now, setNow] = useState(Date.now);
   const [error, setError] = useState("");
@@ -45,9 +49,10 @@ export function QrisPanel({
     show(null);
     async function start() {
       try {
-        const ticket = await api.qris(order.id, token, tenantId);
+        const ticket = await api.qris(order.id, token, tenantId, cashPortion);
         if (stopped) return;
-        validateTicket(ticket, order);
+        validateTicket(ticket, order, cashPortion);
+        setCash(ticket.cashPortionIdr ?? 0);
         const image = await QRCode.toDataURL(ticket.content, {
           width: 640,
           margin: 4,
@@ -112,7 +117,7 @@ export function QrisPanel({
       clearInterval(tick);
       onQr(null);
     };
-  }, [order, token, tenantId, onQr, attempt]);
+  }, [order, token, tenantId, onQr, attempt, cashPortion]);
   return (
     <main className="payment-page">
       <section className="payment-card qris-panel">
@@ -120,14 +125,21 @@ export function QrisPanel({
           <img src={logo} alt="OMZETARA" width="138" />
           {monitor}
         </div>
-        <h1>Bayar QRIS</h1>
+        <h1>{cash ? "Sisa pembayaran QRIS" : "Bayar QRIS"}</h1>
+        {cash > 0 && (
+          <p>
+            Total {formatRupiah(order.total_idr)} · Tunai {formatRupiah(cash)}.
+            Simpan tunai terpisah sampai QRIS berhasil. Jika gagal atau
+            kedaluwarsa, periksa status sebelum mengembalikan tunai.
+          </p>
+        )}
         <p className="muted">Pesanan {order.order_number}</p>
         <strong className="qr-total">
-          {formatRupiah(view?.amount ?? order.total_idr)}
+          {formatRupiah(view?.amount ?? due)}
         </strong>
-        {view && view.amount > order.total_idr && (
+        {view && view.amount > due && (
           <small>
-            Termasuk selisih biaya {formatRupiah(view.amount - order.total_idr)}
+            Termasuk selisih biaya {formatRupiah(view.amount - due)}
           </small>
         )}
         {view && <QrImage qr={view} now={now} />}

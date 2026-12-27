@@ -13,6 +13,7 @@ import { sendData } from "../lib/respond";
 const qrisSchema = z
   .object({
     order_id: z.string().uuid(),
+    cash_portion_idr:z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
   })
   .strict();
 
@@ -125,7 +126,7 @@ export async function paymentRoutes(app: FastifyInstance) {
         request.tenantContext?.role !== "cashier"
       )
         throw new AppError("FORBIDDEN", "Akun kasir diperlukan.", 403);
-      const { order_id: orderId } = qrisSchema.parse(request.body);
+      const { order_id: orderId,cash_portion_idr:cash } = qrisSchema.parse(request.body);
       const context = request.tenantContext!;
       const tenantId = String(context.tenant.id);
       const { data: order, error } = await app.supabase
@@ -156,15 +157,15 @@ export async function paymentRoutes(app: FastifyInstance) {
         if(matchError||!matched||!(day>=1223&&day<=1227||day===1231||day>=101&&day<=103))
           throw new AppError("CONFLICT","Cocokkan pesanan melalui QRIS di kasir.",409);
       }
-      const amountIdr = Number(order.total_idr);
-      if (!Number.isSafeInteger(amountIdr) || amountIdr < 100)
+      const total = Number(order.total_idr);
+      if (!Number.isSafeInteger(total) || total < 100)
         throw new AppError("INVALID_AMOUNT", "Minimum QRIS Rp100.", 422);
       const config = merchant(tenantId);
       const environment = config.environment;
       const { data: rows, error: readError } = await app.supabase
         .from("payments")
         .select(
-          "id,provider,provider_reference,amount_idr,payment_method,status,metadata",
+          "id,provider,provider_reference,amount_idr,payment_method,status,metadata,cash_portion_idr,split_actor",
         )
         .eq("tenant_id", tenantId)
         .eq("order_id", orderId);
@@ -181,6 +182,7 @@ export async function paymentRoutes(app: FastifyInstance) {
       reply.header("Cache-Control", "no-store");
       if (active) {
         const qr = active.metadata?.qris;
+        const portion=Number(active.cash_portion_idr??0);
         if (
           active.provider !== "binderpay" ||
           active.payment_method !== "qris" ||
@@ -193,7 +195,8 @@ export async function paymentRoutes(app: FastifyInstance) {
                 sha256Hex(config.partnerId) ||
               active.metadata.app_tenant_id !== tenantId
             : process.env.BINDERPAY_MERCHANT_TENANT_ID?.trim() !== tenantId) ||
-          Number(active.amount_idr) !== amountIdr ||
+          !Number.isSafeInteger(portion)||portion<0||(cash!==undefined && cash!==portion)||
+          Number(active.amount_idr)+portion !== total ||
           !qr?.content ||
           !(Date.parse(qr.expires_at) > Date.now())
         ) {
@@ -207,12 +210,16 @@ export async function paymentRoutes(app: FastifyInstance) {
           paymentId: active.id,
           orderId,
           environment,
+          cashPortionIdr:portion,
           amountIdr: qr.provider_amount_idr,
           content: qr.content,
           expiresAt: qr.expires_at,
         });
       }
 
+      const amountIdr=total-(cash??0);
+      if(amountIdr<100 || (cash && order.source==="self_order"))
+        throw new AppError("INVALID_AMOUNT","Pembayaran gabungan khusus pesanan kasir. Sisa QRIS minimal Rp100.",422);
       await checkBranch(tenantId, context.branch!.id);
       // Reserve before contacting the provider. The unique active-payment index
       // and attempt key prevent two terminals from issuing different codes.
@@ -237,6 +244,7 @@ export async function paymentRoutes(app: FastifyInstance) {
           payment_method: "qris",
           provider_reference: providerReference,
           amount_idr: amountIdr,
+          ...(cash?{cash_portion_idr:cash,split_actor:request.principal.userId}:{}),
           status: "created",
           idempotency_key: idempotencyKey,
           metadata: meta,
@@ -304,6 +312,7 @@ export async function paymentRoutes(app: FastifyInstance) {
             paymentId,
             orderId,
             environment,
+            cashPortionIdr:cash??0,
             amountIdr: intent.providerAmountIdr,
             content: intent.qrContent,
             expiresAt,

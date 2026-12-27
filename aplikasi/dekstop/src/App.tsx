@@ -1,3 +1,7 @@
+import { Operations } from "./Operations";
+import { PendingCash, RegisterTools, temporary, useRegister } from "./RegisterTools";
+import { cartSubtotal } from "./lib/pos/cart";
+import type { Basket } from "./localSales";
 import {Release} from "./Release";
 import {CustomerTools} from "./components/CustomerTools"
 declare const __MENU_BASE__:string;
@@ -52,6 +56,7 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>("login");
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [notes, setNotes] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [branchQrisOff,setBranchQrisOff]=useState(false);
   useEffect(()=>{
@@ -99,11 +104,11 @@ export default function App() {
   }:null,"queue");
   const wired=useDisplay(cashier?{
     store:displayStore,lines:[],total:visibleOrder?.total_idr??thanks?.total_idr??0,
-    state:thanks?.payments?.some(p=>p.payment_method==="qris"&&p.status==="paid")?"paid":visibleOrder&&method==="qris"?"qris":"cart",
-    qr:visibleOrder&&method==="qris"?qr:null,
+    state:thanks?.payments?.some(p=>p.payment_method==="qris"&&p.status==="paid")?"paid":visibleOrder&&(method==="qris"||!!qr)?"qris":"cart",
+    qr:visibleOrder&&(method==="qris"||!!qr)?qr:null,
   }:null,"qris");
   const remotePayment=thanks?.payments?.find(p=>p.payment_method==="qris"&&p.status==="paid")?.id ??
-    (visibleOrder && method==="qris" ? qr?.paymentId : null);
+    (visibleOrder && (method==="qris"||!!qr) ? qr?.paymentId : null);
   const pairing=useMonitorPairing(tokens?.accessToken??"",cashier?.tenant.id??"",remotePayment??null,wired,"qris");
   const queuePair=useMonitorPairing(tokens?.accessToken??"",queue.board?cashier?.tenant.id??"":"",null,queueWire,"queue");
 
@@ -119,6 +124,8 @@ export default function App() {
   const [connection, setConnection] = useState<"online" | "offline">(
     typeof navigator !== "undefined" && navigator.onLine ? "online" : "offline",
   );
+  const book = useRegister(cashier, tokens?.accessToken ?? "", connection === "online");
+  const [offlineCash, setOfflineCash] = useState(false);
   const keysRef = useRef({
     order: newIdempotencyKey("order"),
     payment: newIdempotencyKey("pay"),
@@ -153,8 +160,12 @@ export default function App() {
       setProducts(productData.products);
       setCategories(categoryData.categories);
     } catch (error) {
-      setProducts([]);
-      setCategories([]);
+      if (temporary(error) && metaRef.current?.tenantId === me.tenant.id) {
+        setNotice("Koneksi terganggu. Menggunakan katalog terakhir.");
+      } else {
+        setProducts([]);
+        setCategories([]);
+      }
       setCatalogError(errorMessage(error));
     } finally {
       setCatalogLoading(false);
@@ -192,6 +203,7 @@ export default function App() {
       saveMeta(metaRef.current);
       setCashier(me);
       setPickerEntries([]);
+      setNotes("");
       setCart([]);
       setPendingOrder(null);
       setReceipt(null);
@@ -352,6 +364,43 @@ export default function App() {
     keysRef.current = { order: newIdempotencyKey("order"), payment: newIdempotencyKey("pay") };
   }
 
+  function basket(): Basket {
+    return {
+      notes: notes.trim() || undefined, id: keysRef.current.order, at: Date.now(), total: cartSubtotal(cart),
+      lines: cart.map(({product,quantity}) => ({productId:product.id,name:product.name,quantity})),
+    };
+  }
+
+  function replaceCart(lines: CartLine[], message: string, restoredNotes = "") {
+    setNotes(restoredNotes);
+    resetKeys();
+    setCart(lines);
+    setCheckoutError(null);
+    setNotice(message);
+  }
+
+  function deferCash(received: number, order?: Order) {
+    const draft = basket();
+    if (order) {
+      draft.notes = order.notes ?? undefined;
+      draft.total = order.total_idr;
+      draft.lines = order.items?.map(item => ({
+        productId:item.product_id, name:item.product_name || item.product_id, quantity:item.quantity,
+      })) ?? draft.lines;
+    }
+    if (!book.enqueue({
+      ...draft, payment:keysRef.current.payment, received, orderId:order?.id, number:order?.order_number,
+      attempts:0, next:0, log:[],
+    })) {
+      setCheckoutError("Gagal menyimpan transaksi. Periksa ruang perangkat sebelum melanjutkan.");
+      return;
+    }
+    setOfflineCash(false);
+    setPendingOrder(null);
+    setQr(null);
+    replaceCart([], "Tunai tersimpan di perangkat. Menunggu konfirmasi server.");
+  }
+
   const handleAdd = (product: Product) => {
     if (busy) return;
     const line = cart.find((item) => item.product.id === product.id);
@@ -373,13 +422,14 @@ export default function App() {
     const line = cart.find((item) => item.product.id === productId);
     if (!line) return;
     if (line.quantity > 1) setCart(setQuantity(cart, productId, line.quantity - 1));
-    else setCart(removeFromCart(cart, productId));
+    else handleRemove(productId);
   };
 
   const handleRemove = (productId: string) => {
     if (busy) return;
     resetKeys();
     setCheckoutError(null);
+    if (cart.length === 1) setNotes("");
     setCart(removeFromCart(cart, productId));
   };
 
@@ -394,6 +444,7 @@ export default function App() {
     setQr(null);
     setReceipt(order);
     setPendingOrder(null);
+    setNotes("");
     setCart([]);
     setCheckoutError(null);
     setNotice(null);
@@ -414,8 +465,13 @@ export default function App() {
     const token = tokensRef.current?.accessToken;
     if (!token) return;
 
-    setBusy(true);
     setCheckoutError(null);
+    if (!navigator.onLine) {
+      if (choice === "cash") setOfflineCash(true);
+      else setCheckoutError("QRIS memerlukan koneksi internet.");
+      return;
+    }
+    setBusy(true);
     if(choice==="qris"){
       try{
         const available=await api.qrisAvailability(token,cashier.tenant.id);
@@ -439,6 +495,7 @@ export default function App() {
         try {
           const input = buildOrderInput({
             branchId: cashier.branch.id,
+            notes,
             items: cart.map((line) => ({
               productId: line.product.id,
               quantity: line.quantity,
@@ -466,6 +523,10 @@ export default function App() {
       setBusy(false);
     }
 
+    if (choice === "cash" && last instanceof ApiError && last.status === 0) {
+      setOfflineCash(true);
+      return;
+    }
     setCheckoutError(last instanceof ApiError && last.status >= 500
       ? "Pesanan belum terkonfirmasi. Periksa riwayat sebelum mencoba lagi."
       : errorMessage(last ?? new Error("Gagal membuat pesanan.")));
@@ -476,6 +537,10 @@ export default function App() {
     const token = tokensRef.current?.accessToken;
     if (!token) return;
 
+    if (!navigator.onLine) {
+      deferCash(cashReceivedIdr, pendingOrder);
+      return;
+    }
     setPaying(true);
     setCheckoutError(null);
     try {
@@ -490,7 +555,9 @@ export default function App() {
       );
       finishOrder(paid);
     } catch (error) {
-      if (error instanceof ApiError && error.code==="QRIS_ACTIVE"){
+      if (temporary(error) && error instanceof ApiError && error.status !== 429) {
+        deferCash(cashReceivedIdr, pendingOrder);
+      } else if (error instanceof ApiError && error.code==="QRIS_ACTIVE"){
         setMethod("qris");
       } else if (error instanceof ApiError && error.status === 409) {
         try {
@@ -510,6 +577,7 @@ export default function App() {
 
   const handleCancelPayment = () => {
     setPendingOrder(null);
+    setNotes("");
     setCart([]);
     setCheckoutError(null);
     resetKeys();
@@ -520,6 +588,12 @@ export default function App() {
   const handlePayUnpaid = async (order: Pick<Order,"id">, choice:"cash"|"qris") => {
     const token=tokensRef.current?.accessToken;
     if(!cashier || !token)return;
+    if (book.sales.some(s=>!s.done && s.orderId===order.id)) {
+      const message = "Tunai sudah dicatat di perangkat. Periksa sinkronisasi sebelum membayar lagi.";
+      if (screen==="cashier") throw new Error(message);
+      setHistoryError(message);
+      return;
+    }
     setHistoryLoading(true);
     try{
       const current=await api.order(order.id,token,cashier.tenant.id);
@@ -543,6 +617,7 @@ export default function App() {
     resetKeys();
     setReceipt(null);
     setPendingOrder(null);
+    setNotes("");
     setCart([]);
     setCheckoutError(null);
     setScreen("cashier");
@@ -608,6 +683,7 @@ export default function App() {
     setPickerEntries([]);
     setProducts([]);
     setCategories([]);
+    setNotes("");
     setCart([]);
     setPendingOrder(null);
     setReceipt(null);
@@ -618,7 +694,29 @@ export default function App() {
     setScreen("login");
   };
 
-  const monitor=<>{cashier&&tokens&&<CustomerTools mid={pairing.mid} token={tokens.accessToken} tenantId={cashier.tenant.id} empty={!cart.length} pay={id=>handlePayUnpaid({id},"qris")}/>}<QueuePanel queue={queue}/>{queue.board&&queuePair.button}{pairing.button}</>;
+  const monitor=<>
+    {cashier && <Operations unsynced={book.sales.filter(s=>!s.done).length} cashier={cashier} token={tokens?.accessToken??""} />}
+    <RegisterTools book={book} cart={cart} products={products} busy={busy || historyLoading}
+      basket={basket} replace={replaceCart} />
+    {cart.length > 0 && <label className="field" style={{gridColumn:"1 / -1"}}>
+      <span>Catatan dapur (opsional)</span>
+      <input value={notes} maxLength={1000} disabled={busy || !cart.length}
+        placeholder="Contoh: Sambal dipisah" onChange={event=>{
+          resetKeys();
+          setNotes(event.target.value);
+        }} />
+    </label>}
+    <details className="customer-devices">
+      <summary>Pelanggan &amp; layar</summary>
+      <div>
+        {cashier && tokens && <CustomerTools mid={pairing.mid} token={tokens.accessToken}
+          tenantId={cashier.tenant.id} empty={!cart.length} pay={id=>handlePayUnpaid({id},"qris")}/>}
+        <QueuePanel queue={queue}/>
+        {queue.board && queuePair.button}
+        {pairing.button}
+      </div>
+    </details>
+  </>;
   return (
     <div className="app-shell">
       {(screen!=="cashier"||pendingOrder)&&<Release compact blocked={Boolean(pendingOrder)||busy||loginBusy||paying||cart.length>0}/>}
@@ -644,11 +742,15 @@ export default function App() {
       ) : null}
 
       {screen === "cashier" && cashier ? (
-        pendingOrder ? (
+        offlineCash ? (
+          <PendingCash total={cartSubtotal(cart)} error={checkoutError}
+            save={amount=>deferCash(amount)} cancel={()=>{setOfflineCash(false);setCheckoutError(null)}} />
+        ) : pendingOrder ? (
           method==="qris" ? <QrisPanel order={pendingOrder} token={tokens?.accessToken??""}
             tenantId={cashier.tenant.id} monitor={pairing.button} onPaid={finishOrder}
             onLeave={handleCancelPayment} onQr={setQr}/> :
           <CashPaymentPanel monitor={pairing.button}
+            split={branchQrisOff||connection==="offline"?undefined:{token:tokens?.accessToken??"",tenantId:cashier.tenant.id,onPaid:finishOrder,onQr:setQr}}
             order={pendingOrder}
             busy={paying}
             error={checkoutError}
@@ -657,7 +759,7 @@ export default function App() {
           />
         ) : (
           <CashierScreen
-            branchQrisOff={branchQrisOff}
+            branchQrisOff={branchQrisOff || connection === "offline"}
             cashier={cashier}
             products={products}
             categories={categories}

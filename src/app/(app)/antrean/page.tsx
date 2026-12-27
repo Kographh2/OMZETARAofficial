@@ -8,7 +8,7 @@ export default async function QueuePage() {
   const ctx = await requireTenantAdmin();
   const { data, error } = await createAdminClient()
     .from("queue_demo")
-    .select("enabled,promo")
+    .select("*")
     .eq("tenant_id", ctx.tenant.id)
     .maybeSingle();
   return (
@@ -27,6 +27,9 @@ export default async function QueuePage() {
           key={ctx.tenant.id}
           initialEnabled={!!data?.enabled}
           initialPromo={data?.promo ?? ""}
+          initialList={data?.playlist??[]}
+          store={ctx.tenant.name}
+          slug={ctx.tenant.slug}
           canWrite={ctx.access.canWrite}
         />
       )}

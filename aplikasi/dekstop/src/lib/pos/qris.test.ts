@@ -41,6 +41,29 @@ describe("QRIS", () => {
     );
     expect(paymentState({ ...settled, total_idr: 1 }, ticket)).not.toBe("paid");
   });
+  it("requires both components to match the confirmed split", () => {
+    const split = { ...ticket, cashPortionIdr: 5000, amountIdr: 7345 };
+    expect(() => validateTicket(split, order, 5000)).not.toThrow();
+    expect(() => validateTicket(split, order, 6000)).toThrow();
+    expect(() =>
+      validateTicket({ ...split, amountIdr: 7344 }, order),
+    ).toThrow();
+    const sale = {
+      ...order,
+      paid_at: new Date().toISOString(),
+      payments: [
+        {
+          ...payment,
+          status: "paid",
+          amount_idr: 7345,
+          cash_portion_idr: 5000,
+        },
+      ],
+    };
+    expect(paymentState(sale, split)).toBe("paid");
+    expect(paymentState(sale, ticket)).not.toBe("paid");
+    expect(paymentState({ ...sale, paid_at: null }, split)).not.toBe("paid");
+  });
   it("rejects stale or mismatched codes", () => {
     expect(() => validateTicket(ticket, order)).not.toThrow();
     expect(() => validateTicket({ ...ticket, orderId: "x" }, order)).toThrow();

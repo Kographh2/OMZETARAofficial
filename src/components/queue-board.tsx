@@ -1,66 +1,83 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { ScanLine, ShoppingBag, Smartphone, Volume2 } from "lucide-react";
 import type { Board } from "./queue-live";
-import { isMediaUrl } from "../lib/queue-media";
+import { isMediaUrl, readPromotion } from "../lib/queue-media";
 import "./queue-board.css";
 
-function Promo({ url, delay }: { url: string; delay: number }) {
-  const [visible, show] = useState(false);
-  const [failed, fail] = useState(false);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const video = useRef<HTMLVideoElement>(null);
+import { MotionLogo } from "./brand-opening";
+
+function Promo({ items }: { items: string[] }) {
+  const [index, setIndex] = useState(0);
+  const { src, repeats } = readPromotion(items[index] ?? "");
+  const logo = !src;
+  const [pass, replay] = useState(0);
+  const video = isMediaUrl(src) && /\.(mp4|webm)$/i.test(src);
+  const player = useRef<HTMLVideoElement>(null);
+  const next = useCallback(() => {
+    replay(0);
+    setIndex((index + 1) % (items.length + 1));
+  }, [index, items.length]);
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    function toggle(next: boolean) {
-      show(next);
-      timer = setTimeout(() => toggle(!next), next ? 20000 : 15000);
+    if (!items.length) return;
+    if (video && !logo) {
+      const el = player.current;
+      let live = true;
+      if (el && pass) el.currentTime = 0;
+      el?.play()?.catch(() => {
+        if (live) next();
+      });
+      return () => {
+        live = false;
+      };
     }
-    timer = setTimeout(() => toggle(true), delay);
+    const timer = setTimeout(next, logo ? 8000 : 16000);
     return () => clearTimeout(timer);
-  }, [delay]);
-  useEffect(() => {
-    if (!visible || failed || !video.current) return;
-    const el = video.current;
-    const ctx = canvas.current?.getContext("2d");
-    function paint() {
-      if (el.readyState >= 2) ctx?.drawImage(el, 0, 0, 64, 36);
-    }
-    const timer = setInterval(paint, 150);
-    el.addEventListener("loadeddata", paint);
-    return () => {
-      clearInterval(timer);
-      el.removeEventListener("loadeddata", paint);
-    };
-  }, [visible, failed]);
-  if (!visible || failed) return null;
+  }, [logo, pass, src, video, next, items.length]);
   return (
     <div className="qb-promo">
-      <canvas aria-hidden ref={canvas} width="64" height="36" />
-      {/\.(mp4|webm)$/i.test(url) ? (
+      {!src || logo ? (
+        <MotionLogo queue />
+      ) : video ? (
         <video
-          ref={video}
-          autoPlay
-          playsInline
+          key={index}
+          ref={player}
           muted
-          loop
-          src={url}
-          onError={() => fail(true)}
+          playsInline
+          autoPlay
+          src={src}
+          onEnded={() => (pass < repeats ? replay(pass + 1) : next())}
+          onError={next}
         />
+      ) : isMediaUrl(src) ? (
+        <img src={src} alt="Promosi toko" onError={next} />
       ) : (
-        <img
-          src={url}
-          alt="Promosi toko"
-          onLoad={(e) =>
-            canvas.current
-              ?.getContext("2d")
-              ?.drawImage(e.currentTarget, 0, 0, 64, 36)
-          }
-          onError={() => fail(true)}
-        />
+        <Message text={src} />
       )}
     </div>
+  );
+}
+function Clock() {
+  const [label, set] = useState("");
+  useEffect(() => {
+    const format = new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const refresh = () => set(format.format(new Date()) + " WIB");
+    refresh();
+    const timer = setInterval(refresh, 10000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <small style={{ display: "block", marginTop: "1em", color: "#526682" }}>
+      {label}
+    </small>
   );
 }
 function useRotation(length: number, limit: number) {
@@ -156,12 +173,16 @@ export function QueueBoard({ board }: { board: Board }) {
   const historyPage = useRotation(previous.length, 3);
   const waiting = board.tickets.filter((t) => !t.called);
   const callKey = current ? current.number + "-" + current.called : "";
-  const message =
-    board.promo && !/^https?:/i.test(board.promo) ? board.promo : "";
+  const items = (
+    board.playlist?.length ? board.playlist : [board.promo]
+  ).filter((item) => {
+    const { src } = readPromotion(item);
+    return !!src && (isMediaUrl(src) || !/^https?:/i.test(src));
+  });
   const qr = url && code?.url === url ? code.src : null;
   return (
     <div
-      className={"qb" + (qr || message ? "" : " qb-wide")}
+      className="qb"
       onDoubleClick={() => {
         if (!document.fullscreenElement && document.fullscreenEnabled)
           void document.documentElement.requestFullscreen().catch(() => {});
@@ -177,11 +198,12 @@ export function QueueBoard({ board }: { board: Board }) {
               </div>
               <strong
                 className="qb-number"
-                style={
-                  current.number.length > 5
-                    ? { fontSize: "min(12vw,22vh)" }
-                    : undefined
-                }
+                style={{
+                  fontSize:
+                    "min(" +
+                    Math.min(15, 80 / current.number.length) +
+                    "cqw,23cqh)",
+                }}
               >
                 {current.number}
               </strong>
@@ -200,11 +222,6 @@ export function QueueBoard({ board }: { board: Board }) {
             </>
           ) : (
             <>
-              <div className="qb-waves" aria-hidden>
-                {[0, 1, 2, 3, 4].map((i) => (
-                  <i key={i} style={{ animationDelay: i * 0.15 + "s" }} />
-                ))}
-              </div>
               <div className="qb-greeting">
                 {waiting.length ? "Pesanan sedang diproses" : "Selamat datang"}
               </div>
@@ -229,28 +246,26 @@ export function QueueBoard({ board }: { board: Board }) {
           ))}
         </div>
       </div>
-      {(qr || message) && (
-        <div className="qb-side">
-          {qr && (
-            <div className="qb-order">
-              <strong>Pesan lewat HP</strong>
-              <img src={qr} alt="QR menu toko" />
-              <span>
-                <ScanLine size="1.24em" />
-                Pindai untuk memesan
-              </span>
-            </div>
-          )}
-          {message && <Message text={message} />}
+      <div className="qb-side">
+        <Promo key={JSON.stringify(items)} items={items} />
+        <div className="qb-order">
+          {qr && <img src={qr} alt="QR menu toko" />}
+          <div>
+            <strong>{qr ? "Pesan lewat HP" : board.store}</strong>
+            <span>
+              {qr ? (
+                <>
+                  <ScanLine size="1.2em" />
+                  Pindai untuk memesan
+                </>
+              ) : (
+                "Silakan pesan di kasir"
+              )}
+            </span>
+            <Clock />
+          </div>
         </div>
-      )}
-      {isMediaUrl(board.promo) && (
-        <Promo
-          key={board.promo + callKey}
-          url={board.promo}
-          delay={current ? 15000 : 5000}
-        />
-      )}
+      </div>
     </div>
   );
 }

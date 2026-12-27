@@ -74,9 +74,9 @@ export const api = {
   qrisAvailability: (token:string,tenantId:string) =>
     apiRequest<{environment:"sandbox"|"production"}>("/v1/payments/qris/availability",{token,tenantId}),
 
-  qris: (orderId:string,token:string,tenantId:string) =>
+  qris: (orderId:string,token:string,tenantId:string,cashPortionIdr?:number) =>
     apiRequest<QrisTicket>("/v1/payments/qris",{
-      method:"POST",body:{order_id:orderId},token,tenantId,idempotencyKey:"qris-"+orderId,
+      method:"POST",body:{order_id:orderId,...(cashPortionIdr?{cash_portion_idr:cashPortionIdr}:{})},token,tenantId,idempotencyKey:"qris-"+orderId+(cashPortionIdr?"-"+cashPortionIdr:""),
     }),
 
   payCash: (

@@ -64,6 +64,7 @@ const NAV: NavGroup[] = [
       { href: "/branches", label: "Cabang", icon: Building2, adminOnly: true },
       { href: "/staff", label: "Staf", icon: Users, adminOnly: true },
       { href: "/applications", label: "Desktop & tablet", icon: MonitorSmartphone, adminOnly: true },
+      { href: "/operasional", label: "Bahan & laba", icon: BarChart3, adminOnly: true },
       { href: "/antrean", label: "Antrean & layar", icon: Tv, adminOnly: true },
       { href: "/devices", label: "Perangkat", icon: MonitorSmartphone, adminOnly: true },
       { href: "/reports", label: "Laporan", icon: BarChart3, adminOnly: true },

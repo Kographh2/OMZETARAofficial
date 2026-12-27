@@ -1,7 +1,8 @@
 import {Release} from "../Release";
+import { AutoPrintSetting } from "./AutoPrintSetting";
 import {HolidayNotice} from "../../../../src/components/holiday-notice";
 import {MotionLogo} from "../../../../src/components/brand-opening";
-import { QrCode, Banknote, Clock3, Coffee, Grid2X2, List, LogOut, Package, Plus, Search, ShoppingBasket, Store, Trash2, UserRound, Utensils } from "lucide-react";
+import { Star, QrCode, Banknote, Clock3, Coffee, Grid2X2, List, LogOut, Package, Plus, Search, ShoppingBasket, Store, Trash2, UserRound, Utensils } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { CartLine } from "../lib/pos/cart";
 import { cartCount, cartSubtotal } from "../lib/pos/cart";
@@ -11,6 +12,7 @@ import type { Branch, Category, CashierMe, Product } from "../types/api";
 import { Button, Card, Alert, Rupiah } from "./ui";
 
 export function CartPanel({
+  tenantId,
   lines,
   onIncrease,
   onDecrease,
@@ -20,6 +22,7 @@ export function CartPanel({
   busy,
 }: {
   lines: CartLine[];
+  tenantId?: string;
   onIncrease: (productId: string) => void;
   onDecrease: (productId: string) => void;
   onRemove: (productId: string) => void;
@@ -80,15 +83,18 @@ export function CartPanel({
         </strong>
       </div>
       <p className="fineprint">
-        Pajak dan biaya layanan tampil saat pembayaran.
+        Pajak dan biaya dihitung saat pembayaran.
+        {tenantId && import.meta.env.MODE !== "tablet" && (
+          <AutoPrintSetting key={tenantId} tenantId={tenantId} />
+        )}
       </p>
 
       <div className="checkout-actions">
       <Button className="btn-block btn-pay" onClick={()=>onCheckout("cash")} disabled={lines.length === 0 || busy} busy={busy}>
-        <Banknote size={20}/>Tunai
+        <Banknote size={20}/>Tunai <kbd>F8</kbd>
       </Button>
       <Button className="btn-block btn-pay" onClick={()=>onCheckout("qris")} disabled={branchQrisOff || !lines.length || busy}>
-        <QrCode size={20}/>{branchQrisOff?"QRIS nonaktif":"QRIS"}
+        <QrCode size={20}/>{branchQrisOff?"QRIS nonaktif":<>QRIS <kbd>F9</kbd></>}
       </Button>
       </div>
     </Card>
@@ -137,6 +143,20 @@ export function CashierScreen({
   onScanError: (message: string) => void;
 }) {
   const [categoryId, setCategoryId] = useState<string>("all");
+  const [updateRequest,requestUpdate]=useState(0)
+  const favoriteKey="omz-favorites:"+cashier.tenant.id+":"+(cashier.branch?.id??"all")
+  const [favorites,setFavorites]=useState<string[]>([])
+  useEffect(()=>{
+    try{
+      const saved:unknown=JSON.parse(localStorage.getItem(favoriteKey)??"[]")
+      setFavorites(Array.isArray(saved)?saved.filter(i=>typeof i==="string"):[])
+    }catch{setFavorites([])}
+  },[favoriteKey])
+  function toggleFavorite(id:string){
+    const next=favorites.includes(id)?favorites.filter(i=>i!==id):[...favorites,id]
+    setFavorites(next)
+    try{localStorage.setItem(favoriteKey,JSON.stringify(next))}catch{onScanError("Favorit hanya tersedia selama sesi ini.")}
+  }
   const searchRef = useRef<HTMLInputElement>(null);
   const [list, setList] = useState(false);
   const [search, setSearch] = useState("");
@@ -179,6 +199,11 @@ export function CashierScreen({
         searchRef.current?.select();
         return;
       }
+      if(event.key==="F8"||event.key==="F9"){
+        event.preventDefault()
+        if(!event.repeat) document.querySelector<HTMLButtonElement>(event.key==="F8"?".checkout-actions button:first-child:enabled":".checkout-actions button:last-child:enabled")?.focus()
+        return
+      }
       const target = event.target as HTMLElement | null;
       if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
       const scanner = scannerRef.current!;
@@ -200,7 +225,7 @@ export function CashierScreen({
   }, []);
 
   const filtered = products.filter((product) => {
-    const matchesCategory = categoryId === "all" || product.category_id === categoryId;
+    const matchesCategory = categoryId === "all" || (categoryId==="favorites" && favorites.includes(product.id)) || product.category_id === categoryId;
     const needle = search.trim().toLowerCase();
     const matchesSearch =
       !needle ||
@@ -226,6 +251,7 @@ export function CashierScreen({
           <span className="cashier-user"><UserRound size={17}/><span>{cashier.user?.email ?? cashier.role}</span></span>
         </div>
         <div className="pos-actions">
+          <Button disabled={busy} variant="ghost" onClick={()=>requestUpdate(x=>x+1)}>Cek update</Button>
           <Button disabled={busy} variant="secondary" onClick={onOpenHistory}><Clock3 size={17}/>Riwayat</Button>
           <Button disabled={busy} variant="ghost" onClick={onLogout}><LogOut size={17}/>Keluar</Button>
         </div>
@@ -265,6 +291,7 @@ export function CashierScreen({
             >
               Semua
             </button>
+            <button type="button" role="tab" aria-selected={categoryId==="favorites"} className={categoryId==="favorites"?"chip chip-active":"chip"} onClick={()=>setCategoryId("favorites")}>★ Favorit</button>
             {categories.map((category) => (
               <button
                 key={category.id}
@@ -292,8 +319,8 @@ export function CashierScreen({
 
           {!catalogLoading && !catalogError && filtered.length === 0 ? (
             <div className="empty">
-              <p>Produk tidak ditemukan.</p>
-              <p className="muted">Coba kata kunci lain atau pindai barcode.</p>
+              <p>{categoryId==="favorites"&&!favorites.length?"Belum ada favorit":"Produk tidak ditemukan."}</p>
+              <p className="muted">{categoryId==="favorites"&&!favorites.length?"Pilih bintang pada produk untuk menyimpannya di sini.":"Coba kata kunci lain atau pindai barcode."}</p>
             </div>
           ) : null}
 
@@ -305,29 +332,34 @@ export function CashierScreen({
               const unavailable = !product.is_available;
               const limit = product.track_stock ? product.stock_quantity : null;
               const soldOut = limit !== null && Number(limit) <= 0;
+              const low=limit!==null && !soldOut && limit<=5
+              const favorite=favorites.includes(product.id)
               return (
+                <div className="product-wrap" key={product.id}>
                 <button
-                  key={product.id}
                   type="button"
                   className={`product-card ${inCart ? "selected" : ""}`}
                   disabled={busy || unavailable || soldOut || inCart >= Math.min(99, limit ?? 99)}
                   onClick={() => onAdd(product)}
                 >
                   <span className="product-photo"><ProductIcon size={21}/></span>
-                  <span className="product-category">{category || product.sku || "Umum"}</span>
+                  <span className="product-category">{low?<b style={{color:"#974500"}}>Stok menipis · {limit}</b>:category || product.sku || "Umum"}</span>
                   <strong className="product-name">{product.name}</strong>
                   <span className="product-meta">{unavailable ? "Tidak tersedia" : soldOut ? "Habis" : limit !== null ? "Stok " + Math.floor(limit) : product.sku || ""}</span>
                   <strong className="product-price"><Rupiah value={product.price_idr}/></strong>
                   <span className="product-add">{inCart>0 && <span>{inCart}</span>}<Plus size={17}/></span>
                 </button>
+                <button type="button" className="favorite-toggle" aria-label={"Favorit "+product.name} aria-pressed={favorite} onClick={()=>toggleFavorite(product.id)}><Star size={17} fill={favorite?"currentColor":"none"}/></button>
+                </div>
               );
             })}
           </div>
         </section>
 
         <aside className="pos-side" aria-busy={busy}>
-          <nav aria-label="Layar pelanggan">{monitor}</nav>
+          <nav className="register-tools" aria-label="Operasional kasir">{monitor}</nav>
           <CartPanel
+            tenantId={cashier.tenant.id}
             branchQrisOff={branchQrisOff}
             lines={cart}
             onIncrease={(productId) => {
@@ -346,7 +378,7 @@ export function CashierScreen({
           {checkoutError ? <Alert tone="error">{checkoutError}</Alert> : null}
         </aside>
       </div>
-      <Release blocked={busy||cart.length>0}/>
+      <Release request={updateRequest} blocked={busy||cart.length>0}/>
     </div>
   );
 }

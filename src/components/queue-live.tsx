@@ -14,6 +14,7 @@ export type Board = {
   slug: string | null;
   menuBase?: string;
   promo: string;
+  playlist?: string[];
   tickets: Ticket[];
 };
 type Action = "read" | "call" | "finish";

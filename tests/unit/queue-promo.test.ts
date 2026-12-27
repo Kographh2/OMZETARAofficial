@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { configureQueue, prepareQueueUpload } from "@/lib/queue-actions";
 import {
+  readPromotion,
   maxPromoBytes,
   promoFileType,
   validPromoHeader,
@@ -105,6 +106,32 @@ describe("Promosi layar antrean", () => {
     ).toEqual({ enabled: false, promo: old });
     expect(db.remove).not.toHaveBeenCalled();
   });
+  it("mengulang video sekali tanpa mengganti objek penyimpanan", async () => {
+    const keep = { enabled: true, promo: { kind: "keep" } };
+    const result = await configureQueue({ ...keep, repeats: 1 });
+    expect(result).toEqual({ enabled: true, promo: old + "#repeat=1" });
+    expect(readPromotion(old + "#repeat=1")).toEqual({ src: old, repeats: 1 });
+    db.read.mockResolvedValue({ data: { promo: old + "#repeat=1" } });
+    expect(await configureQueue({ ...keep, repeats: 0 })).toEqual({
+      enabled: true,
+      promo: old,
+    });
+    expect(db.remove).not.toHaveBeenCalled();
+    expect(await configureQueue({ ...keep, repeats: 4 })).toHaveProperty(
+      "error",
+    );
+  });
+  it("menyimpan urutan per toko tanpa menerima referensi dari toko lain",async()=>{
+ const prior=[old,"Promo pagi"];
+ db.read.mockResolvedValue({data:{playlist:prior,promo:old}});
+ const sequence={expected:prior,order:[1,0],editing:0};
+ const request={enabled:true,promo:{kind:"keep"},repeats:1,sequence};
+ expect(await configureQueue({...request,sequence:{...sequence,expected:["asing"]}})).toHaveProperty("error");
+ expect(db.rpc).not.toHaveBeenCalled();
+ await configureQueue(request);
+ expect(db.rpc).toHaveBeenCalledWith("queue_config_playlist",expect.objectContaining({p_tenant:"storeA",p_playlist:["Promo pagi",old+"#repeat=1"]}));
+ expect(db.remove).not.toHaveBeenCalled();
+ });
   it("menolak berkas yang diganti ekstensinya", async () => {
     db.download.mockResolvedValue({
       data: new Blob(["not-a-png".slice(0, 8)], { type: "image/png" }),

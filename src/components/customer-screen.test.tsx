@@ -19,9 +19,10 @@ describe("Layar antrean pelanggan", () => {
   it("menampilkan sapaan tanpa kontrol kasir, header, atau QR platform", () => {
     const html = renderToStaticMarkup(<QueueBoard board={board} />);
     expect(html).toContain("Selamat datang");
+    expect(renderToStaticMarkup(<QueueBoard board={{...board,promo:""}}/>)).toContain('aria-label="OMZETARA"');
     expect(html).toContain("Gratis es teh");
     expect(html).not.toMatch(
-      /<button|<header|<footer|OMZETARA|Putuskan layar|<img/,
+      /<button|<header|<footer|Putuskan layar|<img/,
     );
   });
   it("memprioritaskan panggilan terakhir dan memisahkan antrean kasir dan online", () => {

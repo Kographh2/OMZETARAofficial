@@ -1,10 +1,13 @@
 "use client";
+import { createPortal } from "react-dom";
+import { QueueBoard } from "./queue-board";
 import { useState, useEffect } from "react";
 import { FileUp, Type, Trash2, Loader2, Tv, Ticket, Check } from "lucide-react";
 import { configureQueue, prepareQueueUpload } from "@/lib/queue-actions";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import {
   maxPromoBytes,
+  readPromotion,
   promoBucket,
   promoFileType,
   isMediaUrl,
@@ -15,18 +18,49 @@ import {
 export function QueueSettings({
   initialEnabled,
   initialPromo,
+  initialList,
+  store,
+  slug,
   canWrite,
 }: {
   initialEnabled: boolean;
   initialPromo: string;
+  initialList: string[];
+  store: string;
+  slug: string | null;
   canWrite: boolean;
 }) {
+  const [entries, setEntries] = useState(
+    initialList.length ? initialList : initialPromo ? [initialPromo] : [],
+  );
+  const [order, setOrder] = useState(entries.map((_, i) => i));
+  const [editing, setEditing] = useState(0);
+  const initial = readPromotion(entries[0] ?? "");
+  const [frame, setFrame] = useState<HTMLElement | null>(null);
+  function openItem(i: number, list = entries) {
+    const { src, repeats } = readPromotion(list[i] ?? "");
+    setEditing(i);
+    setRepeats(repeats);
+    edit(isMediaUrl(src) ? "" : src);
+    chooseMedia(isMediaUrl(src));
+    pick(null);
+    remove(false);
+    reset();
+    setSaved((s) => ({ ...s, promo: src }));
+  }
+  function move(pos: number, offset: number) {
+    const a = [...order];
+    a.splice(pos + offset, 0, ...a.splice(pos, 1));
+    setOrder(a);
+    reset();
+  }
+  const [repeats, setRepeats] = useState(initial.repeats);
   const [saved, setSaved] = useState({
     enabled: initialEnabled,
-    promo: initialPromo,
+    promo: initial.src,
   });
   const [enabled, toggle] = useState(initialEnabled);
-  const [media, chooseMedia] = useState(isMediaUrl(initialPromo));
+  const [media, chooseMedia] = useState(isMediaUrl(initial.src));
   const [text, edit] = useState(media ? "" : initialPromo);
   const [file, pick] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
@@ -114,16 +148,26 @@ export function QueueSettings({
         return fail(
           "Pilih file atau gunakan pilihan teks untuk menyimpan tanpa media.",
         );
-      const result = await configureQueue({ enabled, promo });
+      const sequence = {
+        expected: entries,
+        order: order.includes(editing) ? order : [...order, editing],
+        editing,
+      };
+      const result = await configureQueue({
+        enabled,
+        promo,
+        repeats,
+        ...(canWrite ? { sequence } : {}),
+      });
       if ("error" in result) return fail(result.error!);
-      setSaved(result);
-      pick(null);
-      remove(false);
-      success(true);
-      if (!result.promo) {
-        chooseMedia(false);
-        edit("");
+      if (result.playlist) {
+        const list = result.playlist;
+        setEntries(list);
+        setOrder(list.map((_, i) => i));
+        openItem(Math.max(0, list.indexOf(result.promo)), list);
       }
+      setSaved((s) => ({ ...s, enabled: result.enabled }));
+      success(true);
     } catch {
       fail("Gagal menyimpan. Periksa koneksi dan coba lagi.");
     } finally {
@@ -178,7 +222,63 @@ export function QueueSettings({
           disabled={!canWrite}
           className="min-w-0 space-y-4 rounded-xl border border-line bg-white p-5"
         >
-          <h2 className="font-semibold">Promosi toko</h2>
+          <h2 className="font-semibold">Playlist promosi · {order.length}/8</h2>
+          <p className="text-xs text-muted">
+            Simpan satu promosi sebelum menambah atau memilih yang lain. Animasi
+            OMZETARA diputar setelah seluruh daftar selesai.
+          </p>
+          {order.map((id, pos) => {
+            const item = readPromotion(entries[id]);
+            const title = isMediaUrl(item.src)
+              ? /\.(mp4|webm)$/i.test(item.src)
+                ? "Video · " + (item.repeats + 1) + "×"
+                : "Gambar"
+              : item.src;
+            return (
+              <div key={id} className="flex items-center gap-2 border-b pb-2">
+                <button
+                  type="button"
+                  className="flex-1 truncate py-2 text-left aria-pressed:font-semibold aria-pressed:text-blue-700"
+                  aria-pressed={editing === id}
+                  onClick={() => openItem(id)}
+                >
+                  {pos + 1}. {title}
+                </button>
+                <button
+                  type="button"
+                  aria-label="Naik"
+                  className="p-2 disabled:opacity-30"
+                  disabled={!pos}
+                  onClick={() => move(pos, -1)}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  aria-label="Turun"
+                  className="p-2 disabled:opacity-30"
+                  disabled={pos === order.length - 1}
+                  onClick={() => move(pos, 1)}
+                >
+                  ↓
+                </button>
+              </div>
+            );
+          })}
+          {order.length < 8 && (
+            <button
+              type="button"
+              className="font-semibold text-blue-700"
+              onClick={() => openItem(entries.length)}
+            >
+              + Tambah promosi
+            </button>
+          )}
+          <p className="font-medium">
+            {entries[editing]
+              ? "Edit promosi " + (order.indexOf(editing) + 1)
+              : "Promosi baru"}
+          </p>
           <div className="grid grid-cols-2 gap-2">
             {[false, true].map((value) => (
               <button
@@ -252,8 +352,29 @@ export function QueueSettings({
               )}
               <p className="text-xs text-muted">
                 Gunakan media yang boleh dilihat publik. Video diputar tanpa
-                suara hingga 20 detik per giliran.
+                suara sampai selesai.
               </p>
+              {video && (
+                <label className="block text-sm font-medium">
+                  Pengulangan video
+                  <select
+                    className="mt-2 w-full rounded-lg border bg-white p-3"
+                    value={repeats}
+                    disabled={!canWrite || !!busy}
+                    onChange={(e) => {
+                      setRepeats(Number(e.target.value));
+                      success(false);
+                    }}
+                  >
+                    <option value={0}>Putar sekali</option>
+                    {[1, 2, 3].map((n) => (
+                      <option key={n} value={n}>
+                        Ulang {n} kali · total {n + 1} pemutaran
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
           ) : (
             <label className="block">
@@ -301,6 +422,37 @@ export function QueueSettings({
         </div>
       </fieldset>
       <aside className="min-w-0 space-y-4 rounded-xl border border-line bg-white p-5">
+        <h2 className="font-semibold">Pratinjau layar · playlist tersimpan</h2>
+        <iframe
+          title="Pratinjau antrean"
+          className="aspect-video w-full rounded-lg border"
+          srcDoc="<!doctype html><html><head></head><body style='margin:0'></body></html>"
+          onLoad={(e) => {
+            const doc = e.currentTarget.contentDocument;
+            if (!doc) return;
+            document
+              .querySelectorAll("style,link[rel=stylesheet]")
+              .forEach((style) => doc.head.appendChild(style.cloneNode(true)));
+            setFrame(doc.body);
+          }}
+        />
+        {frame &&
+          createPortal(
+            <QueueBoard
+              board={{
+                store,
+                slug,
+                promo: entries[0] ?? "",
+                playlist: entries,
+                tickets: [],
+              }}
+            />,
+            frame,
+          )}
+        <p className="text-xs text-muted">
+          Contoh tampilan monitor dengan QR menu. Di toko, QR hanya muncul jika
+          pemesanan online aktif.
+        </p>
         <h2 className="flex items-center gap-2 font-semibold">
           <Tv size={19} />
           Pratinjau promosi
@@ -336,7 +488,8 @@ export function QueueSettings({
           )}
         </div>
         <p className="leading-relaxed text-muted">
-          Gambar dan video tampil memenuhi layar. Saat kasir memanggil nomor, layar langsung kembali ke antrean.
+          Promosi tampil di kanan atas monitor. Panggilan antrean tidak memotong
+          video.
         </p>
         <p className="border-t pt-4 text-muted">
           Aktifkan pemesanan online agar kode QR menu tampil di layar pelanggan.

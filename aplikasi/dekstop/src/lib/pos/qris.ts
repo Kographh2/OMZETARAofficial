@@ -4,12 +4,18 @@ export interface QrisTicket {
   orderId: string;
   paymentId: string;
   amountIdr: number;
+  cashPortionIdr?: number;
   content: string;
   environment: "production" | "sandbox";
   expiresAt: string;
 }
 
-export function validateTicket(ticket: QrisTicket, order: Order) {
+export function validateTicket(
+  ticket: QrisTicket,
+  order: Order,
+  requested?: number,
+) {
+  const cash = ticket?.cashPortionIdr ?? 0;
   if (
     !ticket ||
     ticket.orderId !== order.id ||
@@ -17,7 +23,11 @@ export function validateTicket(ticket: QrisTicket, order: Order) {
     !ticket.content ||
     !["production", "sandbox"].includes(ticket.environment) ||
     !Number.isSafeInteger(ticket.amountIdr) ||
-    ticket.amountIdr < order.total_idr ||
+    !Number.isSafeInteger(cash) ||
+    cash < 0 ||
+    order.total_idr - cash < 100 ||
+    (requested !== undefined && requested !== cash) ||
+    ticket.amountIdr < order.total_idr - cash ||
     !(Date.parse(ticket.expiresAt) > Date.now())
   )
     throw new Error("QRIS tidak valid atau kedaluwarsa.");
@@ -39,7 +49,8 @@ export function paymentState(order: Order, ticket: QrisTicket) {
     ticket.environment === "production" &&
     order.paid_at &&
     p.status === "paid" &&
-    Number(p.amount_idr) === order.total_idr
+    Number(p.cash_portion_idr ?? 0) === (ticket.cashPortionIdr ?? 0) &&
+    Number(p.amount_idr) === order.total_idr - (ticket.cashPortionIdr ?? 0)
   )
     return "paid";
   if (order.paid_at || p.status === "under_review" || p.status === "processing")

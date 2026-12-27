@@ -127,6 +127,7 @@ describe("OMZETARA API foundation", () => {
 
   it("only issues QRIS for the assigned branch and reuses an active reference", async () => {
     const orderId="56df417f-8970-4438-a155-ce96c2539f64";
+    const splitId="56df417f-8970-4438-a155-ce96c2539f66";
     const other="56df417f-8970-4438-a155-ce96c2539f65";
     const db=new FakeSupabase({
       tenants:[{id:"t1",status:"active"}],
@@ -134,7 +135,8 @@ describe("OMZETARA API foundation", () => {
       tenant_memberships:[{tenant_id:"t1",user_id:"u1",role:"cashier",is_active:true}],
       staff_profiles:[{tenant_id:"t1",user_id:"u1",branch_id:"b1",is_active:true}],
       pos_live_tokens:[activeDevice],
-      orders:[{id:orderId,tenant_id:"t1",branch_id:"b1",total_idr:12000,status:"pending"},
+      orders:[{id:splitId,tenant_id:"t1",branch_id:"b1",source:"pos",total_idr:15000,status:"pending"},
+              {id:orderId,tenant_id:"t1",branch_id:"b1",total_idr:12000,status:"pending"},
               {id:other,tenant_id:"t1",branch_id:"b2",total_idr:20000,status:"pending"}],
     });
     const app=await makeApp(db);
@@ -172,6 +174,16 @@ describe("OMZETARA API foundation", () => {
       const cash=await app.inject({method:"POST",url:"/v1/orders/"+orderId+"/pay-cash",headers,
         payload:{idempotency_key:"pay-12345",cash_received_idr:12000}});
       expect(cash.statusCode).toBe(409);
+      db.seed("pos_branch_qris",[{tenant_id:"t1",branch_id:"b1",enabled:true}]);
+      for(const bad of [0,-1,15000,14901,1000.5]){
+        expect((await post({order_id:splitId,cash_portion_idr:bad})).statusCode).toBe(422)
+      }
+      const split=await post({order_id:splitId,cash_portion_idr:5000});
+      expect(split.statusCode).toBe(201);
+      expect(split.json().data).toMatchObject({amountIdr:10000,cashPortionIdr:5000});
+      expect((await post({order_id:splitId})).json().data).toEqual(split.json().data);
+      expect((await post({order_id:splitId,cash_portion_idr:2000})).statusCode).toBe(409);
+      expect(generate).toHaveBeenCalledTimes(2);
       const wrong=await app.inject({method:"POST",url:"/v1/webhooks/payments/binderpay",payload:{}});
       expect(wrong.statusCode).toBe(404);
     } finally {

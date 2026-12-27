@@ -336,8 +336,7 @@ export function QueueSettings({
           )}
         </div>
         <p className="leading-relaxed text-muted">
-          Saat kasir memanggil nomor, layar kembali ke antrean. Pesan singkat
-          OMZETARA juga tampil bergantian.
+          Gambar dan video tampil memenuhi layar. Saat kasir memanggil nomor, layar langsung kembali ke antrean.
         </p>
         <p className="border-t pt-4 text-muted">
           Aktifkan pemesanan online agar kode QR menu tampil di layar pelanggan.

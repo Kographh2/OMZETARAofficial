@@ -4,7 +4,7 @@ import {PaymentSound} from "@/components/payment-sound";
 import { useEffect, useState } from "react";
 import { Banknote, CheckCircle2, MonitorSmartphone, QrCode, RefreshCw, WifiOff } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { BrandMark } from "@/components/brand";
+
 import { cn, formatIDR } from "@/lib/utils";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import {
@@ -36,18 +36,9 @@ function statusTone(status: string | null): string {
   return "border-warning/25 bg-warningSoft text-warning";
 }
 
-function connectionCopy(status: ConnectionStatus): string {
-  if (status === "connected") return "Terhubung ke kasir";
-  if (status === "connecting") return "Menghubungkan…";
-  if (status === "reconnecting") return "Menyambung ulang…";
-  return "Koneksi terputus";
-}
-
 export function DisplayClient({
   channelKey,
   tenantName,
-  deviceName,
-  branchName,
 }: {
   channelKey: string;
   tenantName: string;
@@ -108,45 +99,7 @@ export function DisplayClient({
   return (
     <main className="flex min-h-dvh flex-col">
       <PaymentSound id={state.orderNumber??"display"} paid={paid}/>
-      <header className="border-b border-line bg-white px-4 py-3 sm:px-6">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <BrandMark />
-            <div className="min-w-0">
-              <p className="text-sm font-extrabold tracking-[-0.04em] text-ink">OMZETARA</p>
-              <p className="truncate text-xs text-muted">
-                {tenantName}
-                {branchName ? ` · ${branchName}` : ""}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-2xs font-medium",
-                connection === "connected"
-                  ? "border-positive/25 bg-positiveSoft text-positive"
-                  : connection === "error"
-                    ? "border-danger/20 bg-dangerSoft text-danger"
-                    : "border-line bg-paper text-muted",
-              )}
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
-              {connectionCopy(connection)}
-            </span>
-            <span className="hidden text-2xs text-muted sm:inline">{deviceName}</span>
-            <button
-              type="button"
-              onClick={() => setReconnectNonce((value) => value + 1)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded border border-line bg-white text-muted hover:text-ink"
-              aria-label="Sambung ulang layar"
-              title="Sambung ulang"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-      </header>
+
 
       {connection !== "connected" ? (
         <div className="border-b border-warning/25 bg-warningSoft px-4 py-2 text-center text-xs text-warning">
@@ -154,6 +107,7 @@ export function DisplayClient({
           {connection === "error"
             ? "Layar tidak dapat terhubung. Pastikan internet stabil lalu tekan tombol sambung ulang."
             : "Menunggu koneksi ke kasir. Layar akan tersambung otomatis."}
+          {connection==="error"&&<button type="button" onClick={()=>setReconnectNonce(v=>v+1)} className="ml-3 inline-flex items-center gap-1 font-semibold underline"><RefreshCw size={15}/>Sambung ulang</button>}
         </div>
       ) : null}
 

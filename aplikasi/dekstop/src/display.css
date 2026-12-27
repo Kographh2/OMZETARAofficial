@@ -77,23 +77,10 @@
 .customer-display {
   height: 100dvh;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   background: white;
   color: var(--navy);
   font-size: clamp(18px, 1.5vw, 30px);
-}
-.customer-display header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 2vh 4vw;
-  border-bottom: 1px solid var(--line);
-}
-.customer-display header strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .display-center,
 .display-summary {

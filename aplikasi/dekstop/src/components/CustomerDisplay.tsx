@@ -1,8 +1,8 @@
-import {BrandMotion,QueueBoard,type Board} from "../../../../src/components/queue-live";
+import {QueueBoard,type Board} from "../../../../src/components/queue-live";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Monitor, MonitorCheck, CircleCheck } from "lucide-react";
-import logo from "../../../../public/brand/omzetara-wordmark.svg";
+
 import { formatRupiah } from "../lib/format";
 
 export type QrView = {
@@ -164,14 +164,11 @@ export function CustomerDisplay({ channel }: { channel: string }) {
   }, [channel]);
   return (
     <main className="customer-display">
-      <header>
-        <style>{".display-mark{animation:omzEnter .8s ease-out}@keyframes omzEnter{from{opacity:0;transform:translateY(8px)}}"}</style><img className="display-mark" width="190" src={logo} alt="OMZETARA" />
-        <strong>{sale?.store}</strong>
-      </header>
+
       {sale?.board ? <QueueBoard board={sale.board}/> : !sale || (!sale.lines.length && sale.state === "cart") ? (
         <section className="display-center">
           <h1>Selamat datang</h1>
-          <p>Menunggu kasir.</p><BrandMotion promo/>
+          <p>Menunggu kasir.</p>
         </section>
       ) : sale.state === "paid" ? (
         <section className="display-center">

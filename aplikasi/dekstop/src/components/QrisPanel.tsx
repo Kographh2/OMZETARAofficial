@@ -62,6 +62,7 @@ export function QrisPanel({
         const expires = Date.parse(ticket.expiresAt);
         show({
           paymentId: ticket.paymentId,
+          cash: ticket.cashPortionIdr ?? 0,
           image,
           expires,
           amount: ticket.amountIdr,

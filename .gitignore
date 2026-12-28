@@ -52,6 +52,7 @@ supabase/.branches/
 !/supabase/migrations/0029_ingredients.sql
 !/supabase/migrations/0030_maintenance.sql
 !/supabase/migrations/0031_status.sql
+!/supabase/migrations/0032_qris_items.sql
 *.key
 *.key.pub
 
@@ -79,3 +80,4 @@ aplikasi/dekstop/SS/
 !public/downloads/OMZETARA-Kasir-Setup-x64.exe
 
 /.omz-local-keys/
+/aplikasi/ios/

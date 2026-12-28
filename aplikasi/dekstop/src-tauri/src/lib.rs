@@ -1,11 +1,23 @@
 #[tauri::command]
-async fn install_release(app: tauri::AppHandle, version: String) -> Result<(), String> {
+async fn install_release(app: tauri::AppHandle, version: String, progress: tauri::ipc::Channel<(&'static str, u64, Option<u64>)>) -> Result<(), String> {
     use tauri_plugin_updater::UpdaterExt;
     let updater = app.updater().map_err(|e| e.to_string())?;
     let update = updater.check().await.map_err(|e| e.to_string())?
         .ok_or("Tidak ada versi baru")?;
     if update.version != version { return Err("Versi berubah. Periksa lagi.".into()); }
-    update.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+    let mut received = 0u64;
+    let mut last = None;
+    let bytes = update.download(|chunk, total| {
+        received += chunk as u64;
+        if last.map_or(true, |time: std::time::Instant| time.elapsed().as_millis() >= 60) {
+            let _ = progress.send(("download", received, total));
+            last = Some(std::time::Instant::now());
+        }
+    }, || {
+        let _ = progress.send(("verify", 0, None));
+    }).await.map_err(|e| e.to_string())?;
+    let _ = progress.send(("install", bytes.len() as u64, None));
+    update.install(bytes).map_err(|e| e.to_string())?;
     app.restart()
 }
 

@@ -1,5 +1,7 @@
 import { useEffect, useState, useRef } from "react";
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import "./update.css";
+import {progressInfo,type Transfer} from "./updateProgress";
+import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { RealtimeClient } from "@supabase/realtime-js";
 import { Bell, ArrowDownToLine, X } from "lucide-react";
 import { version } from "../package.json";
@@ -38,6 +40,9 @@ export function Release({
     [open, show] = useState(false),
     [busy, setBusy] = useState(false),
     [error, report] = useState("");
+  const [transfer,setTransfer]=useState<Transfer>(["check",0,null])
+  const [failed,setFailed]=useState(false)
+  const info=progressInfo(transfer)
   const [unread, mark] = useState(false);
   const panel = useRef<HTMLDialogElement>(null);
   const [reload, check] = useState(0);
@@ -170,10 +175,13 @@ export function Release({
   async function install() {
     if (!update || busy || blocked) return;
     setBusy(true);
+    setFailed(false);report("");setTransfer(["check",0,null])
+    const progress=new Channel<Transfer>()
+    progress.onmessage=setTransfer
     try {
-      await invoke("install_release", { version: latest });
+      await invoke("install_release", { version: latest, progress });
     } catch {
-      report("Pemasangan gagal. Periksa jaringan atau hubungi Admin OMZETARA.");
+      setFailed(true);
       setBusy(false);
     }
   }
@@ -225,7 +233,12 @@ export function Release({
             <p>{news.notice.notes}</p>
           </>
         )}
-        <p role="status">
+        <div className="release-version"><span>Versi terpasang</span><strong>v{version}</strong></div>
+        {busy ? <section className="release-progress">
+          <div aria-live="polite"><strong>{info.title}</strong>{info.percent!==null&&<b>{info.percent}%</b>}</div>
+          <progress aria-label="Progres unduhan" max={100} value={info.percent??undefined}/>
+          <div>{info.detail}</div>
+        </section> : failed?<p role="alert">Pembaruan gagal. Periksa koneksi dan coba pasang kembali.</p>:<p role="status">
           {error ||
             (latest
               ? windows
@@ -236,8 +249,8 @@ export function Release({
                   : "Kasir sudah menggunakan versi terbaru."
                 : "Rilis Windows terbaru · " + latest
               : "Memeriksa versi…")}
-        </p>
-        {error && (
+        </p>}
+        {error && !busy && !failed && (
           <button
             disabled={busy}
             onClick={() => {
@@ -248,14 +261,12 @@ export function Release({
             Coba lagi
           </button>
         )}
-        {update && (
-          <button disabled={busy || blocked} onClick={install}>
+        {update && !busy && (
+          <button className="release-install" disabled={blocked} onClick={install}>
             <ArrowDownToLine size={16} />
-            {busy
-              ? "Memeriksa dan memasang…"
-              : blocked
+            {blocked
                 ? "Selesaikan transaksi dahulu"
-                : "Pasang dan mulai ulang · " + latest}
+                : (failed?"Coba pasang ulang · ":"Pasang dan mulai ulang · ") + latest}
           </button>
         )}
       </dialog>

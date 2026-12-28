@@ -3,7 +3,7 @@ alter table payments add column provider_reference text,add column idempotency_k
 alter table audit_logs add column metadata_redacted jsonb;
 alter table orders add column platform_fee_idr bigint default 0,add column tax_idr bigint default 0,add column refunded_at timestamptz,add column customer_name text,add column order_type text,add column notes text;
 create table products(id uuid primary key,tenant_id uuid,name text,cost_idr bigint);
-create table order_items(id uuid primary key,tenant_id uuid,order_id uuid,product_id uuid,quantity integer,notes text,options_snapshot jsonb,product_name_snapshot text);
+create table order_items(id uuid primary key,tenant_id uuid,order_id uuid,product_id uuid,quantity integer,notes text,options_snapshot jsonb,product_name_snapshot text,line_total_idr bigint);
 create table licenses(tenant_id uuid,status text,expires_at timestamptz,created_at timestamptz default now());
 create table platform_settings(id int,grace_days int);
 create table order_settlements(tenant_id uuid,branch_id uuid,order_id uuid unique,payment_id uuid,customer_total_idr bigint,platform_fee_idr bigint,tenant_net_idr bigint,payment_status text,settled_at timestamptz);

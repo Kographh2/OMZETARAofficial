@@ -1,4 +1,5 @@
 "use client";
+import { QrisItems, type DisplayLine } from "@/components/qris-items";
 import { Camera } from "@/components/qr-camera";
 import { QueueBoard, type Board } from "@/components/queue-live";
 import { chime } from "@/components/payment-sound";
@@ -17,6 +18,9 @@ type View = {
   content?: string;
   expires?: string;
   amount?: number;
+  lines?: DisplayLine[];
+  total?: number;
+  cash?: number;
   sandbox?: boolean;
 };
 export default function Screen({ platform }: { platform: View["platform"] }) {
@@ -114,7 +118,7 @@ export default function Screen({ platform }: { platform: View["platform"] }) {
     <main className="flex min-h-dvh flex-col bg-white text-ink">
       <section
         aria-live="polite"
-        className="flex flex-1 flex-col items-center justify-center gap-3 p-4 text-center"
+        className={view?.state==="qris" && seconds>0 && !offline ? "flex flex-1 items-center justify-center text-center" : "flex flex-1 flex-col items-center justify-center gap-3 p-4 text-center"}
       >
         {offline ? (
           <h1>Koneksi terputus. Menghubungkan kembali...</h1>
@@ -172,8 +176,10 @@ export default function Screen({ platform }: { platform: View["platform"] }) {
             </p>
           </>
         ) : view.state === "qris" && seconds > 0 ? (
-          <>
-            <p>Total pembayaran</p>
+          <div className="omz-pair">
+            {!!view.lines?.length && view.total!=null && view.amount!=null && <QrisItems lines={view.lines} total={view.total} due={view.amount} cash={view.cash}/>}
+            <div className="omz-code">
+            <p>Bayar dengan QRIS</p>
             <h1 className="text-4xl font-bold">
               Rp {view.amount?.toLocaleString("id-ID")}
             </h1>
@@ -184,7 +190,7 @@ export default function Screen({ platform }: { platform: View["platform"] }) {
             )}
             <img
               src={view.image}
-              className="w-[min(90vw,54dvh,540px)]"
+              width={720}
               alt="QRIS pembayaran"
             />
             <p>Pindai QRIS dengan aplikasi pembayaran</p>
@@ -192,7 +198,7 @@ export default function Screen({ platform }: { platform: View["platform"] }) {
               Berlaku {Math.floor(seconds / 60)}:
               {String(seconds % 60).padStart(2, "0")}
             </small>
-          </>
+          </div></div>
         ) : (
           <h1>Periksa status dengan kasir. Jangan bayar ulang.</h1>
         )}

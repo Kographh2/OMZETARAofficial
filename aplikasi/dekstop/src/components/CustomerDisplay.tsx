@@ -1,3 +1,4 @@
+import {QrisItems} from "../../../../src/components/qris-items";
 import {QueueBoard,type Board} from "../../../../src/components/queue-live";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -6,6 +7,7 @@ import { Monitor, MonitorCheck, CircleCheck } from "lucide-react";
 import { formatRupiah } from "../lib/format";
 
 export type QrView = {
+  cash?: number;
   paymentId: string;
   image: string;
   expires: number;
@@ -179,21 +181,9 @@ export function CustomerDisplay({ channel }: { channel: string }) {
         </section>
       ) : (
         <div className="display-body">
-          {sale.lines.length > 0 && (
-            <section className="display-items">
-              <h2>Belanja Anda</h2>
-              {sale.lines.map((line, i) => (
-                <div key={i}>
-                  <span>
-                    {line.count} × {line.name}
-                  </span>
-                  <strong>{formatRupiah(line.amount)}</strong>
-                </div>
-              ))}
-            </section>
-          )}
+          {sale.lines.length>0 && <QrisItems lines={sale.lines} total={sale.total} cash={sale.qr?.cash} due={sale.qr?.amount??sale.total}/>}
           <section className="display-summary">
-            <p>{sale.state === "cart" ? "Subtotal" : "Total pembayaran"}</p>
+            <p>{sale.state === "cart" ? "Subtotal" : sale.state==="qris"?"Bayar dengan QRIS":"Total pembayaran"}</p>
             <h1>{formatRupiah(sale.qr?.amount ?? sale.total)}</h1>
             {sale.state === "qris" &&
               (sale.qr ? (

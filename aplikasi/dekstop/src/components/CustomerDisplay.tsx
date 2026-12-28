@@ -1,4 +1,4 @@
-import {QrisItems} from "../../../../src/components/qris-items";
+import {QrisStage} from "../../../../src/components/qris-stage";
 import {QueueBoard,type Board} from "../../../../src/components/queue-live";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -15,6 +15,8 @@ export type QrView = {
   sandbox: boolean;
 };
 export type Sale = {
+  playlist?:string[];
+  promo?:string;
   board?:Board|null;
   store: string;
   lines: { name: string; count: number; amount: number }[];
@@ -167,7 +169,7 @@ export function CustomerDisplay({ channel }: { channel: string }) {
   return (
     <main className="customer-display">
 
-      {sale?.board ? <QueueBoard board={sale.board}/> : !sale || (!sale.lines.length && sale.state === "cart") ? (
+      {sale?.board ? <QueueBoard board={sale.board}/> : !sale ? (
         <section className="display-center">
           <h1>Selamat datang</h1>
           <p>Menunggu kasir.</p>
@@ -180,20 +182,13 @@ export function CustomerDisplay({ channel }: { channel: string }) {
           <p>Terima kasih sudah berbelanja.</p>
         </section>
       ) : (
-        <div className="display-body">
-          {sale.lines.length>0 && <QrisItems lines={sale.lines} total={sale.total} cash={sale.qr?.cash} due={sale.qr?.amount??sale.total}/>}
-          <section className="display-summary">
-            <p>{sale.state === "cart" ? "Subtotal" : sale.state==="qris"?"Bayar dengan QRIS":"Total pembayaran"}</p>
-            <h1>{formatRupiah(sale.qr?.amount ?? sale.total)}</h1>
-            {sale.state === "qris" &&
-              (sale.qr ? (
-                <QrImage qr={sale.qr} now={now} />
-              ) : (
-                <p>Menunggu kasir</p>
-              ))}
-            {sale.state === "cash" && <p>Pembayaran tunai di kasir</p>}
-          </section>
-        </div>
+        <QrisStage playlist={sale.playlist} promo={sale.promo}
+          sale={sale.state==="qris"?{
+            lines:sale.lines,total:sale.total,amount:sale.qr?.amount,
+            cash:sale.qr?.cash,image:sale.qr?.image,sandbox:sale.qr?.sandbox,
+            seconds:Math.max(0,Math.ceil(((sale.qr?.expires??0)-now)/1000))
+          }:undefined}
+        />
       )}
     </main>
   );

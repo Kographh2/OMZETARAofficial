@@ -53,6 +53,7 @@ supabase/.branches/
 !/supabase/migrations/0030_maintenance.sql
 !/supabase/migrations/0031_status.sql
 !/supabase/migrations/0032_qris_items.sql
+!/supabase/migrations/0033_qris_playlist.sql
 *.key
 *.key.pub
 

@@ -104,6 +104,7 @@ export default function App() {
     board:queue.board,store:displayStore,total:0,lines:[],state:"cart",
   }:null,"queue");
   const wired=useDisplay(cashier?{
+    playlist:queue.board?.playlist,promo:queue.board?.promo,
     store:displayStore,lines:visibleOrder?.items?.map(item=>({name:item.product_name||"Produk",count:item.quantity,amount:item.total_idr}))??[],total:visibleOrder?.total_idr??thanks?.total_idr??0,
     state:thanks?.payments?.some(p=>p.payment_method==="qris"&&p.status==="paid")?"paid":visibleOrder&&(method==="qris"||!!qr)?"qris":"cart",
     qr:visibleOrder&&(method==="qris"||!!qr)?qr:null,

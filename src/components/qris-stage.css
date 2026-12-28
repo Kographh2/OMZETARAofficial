@@ -1,0 +1,40 @@
+.qstage {
+  --gap:clamp(8px,1.7vmin,26px);
+  display:grid;
+  width:100%;
+  height:100dvh;
+  box-sizing:border-box;
+  padding:var(--gap);
+  gap:var(--gap);
+  background:#eef2f8;
+  color:#102548;
+  text-align:center;
+  font-size:clamp(14px,2.1vmin,32px);
+  font-variant-numeric:tabular-nums;
+}
+.qstage.standby{grid-template: minmax(0,1fr) auto / minmax(0,1fr);background:#0b1f44;color:white}
+.qstage.standby>p{margin:0 0 .35em;color:#e4ecff}
+.qstage.checkout{grid-template: minmax(0,1fr) 26dvh / minmax(0,1.1fr) minmax(0,1fr)}
+.qstage>*{min-width:0;min-height:0;border-radius:var(--gap)}
+.qstage aside *{min-width:0;min-height:0;box-sizing:border-box}
+.qstage aside{overflow:hidden;background:#0b1f44}
+.qstage .qb-promo{height:100%;width:100%;grid-template:minmax(0,1fr)/minmax(0,1fr);border-radius:0}
+.qstage .qb-message{box-sizing:border-box;gap:.5em;padding:1em;min-width:0}
+.qstage.standby .qb-message{font-size:clamp(18px,4vmin,60px)}
+.qstage.checkout aside{grid-area:2/2}
+.qstage.checkout .qb-message{font-size:clamp(12px,1.8vmin,24px);padding:.6em}
+.qstage :is(.omz-bill,.qstage-wait){grid-area:1/1/3/2;background:white;padding:clamp(12px,3.4vmin,56px)}
+.qstage-wait{display:grid;place-items:center}
+.qstage-pay{grid-area:1/2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.32em;padding:.65em;background:white;line-height:1.2}
+.qstage-pay h1{font-size:clamp(20px,4.8vmin,72px);margin:0;font-weight:700;letter-spacing:-.03em}
+.qstage-pay b{font-size:.88em;background:#fff0bd;color:#704008;padding:.25em}
+.qstage-pay img{display:block;flex:1;min-height:0;width:100%;height:0;object-fit:contain}
+.qstage-pay span:last-child{color:#435875;font-size:.92em}
+@media(orientation:portrait){
+ .qstage.checkout{grid-template:29dvh minmax(0,1fr) 17dvh / minmax(0,1fr)}
+ .qstage :is(.omz-bill,.qstage-wait){grid-area:1/1;font-size:clamp(13px,2.8vw,24px);padding:1.5vmin 3vmin}
+ .qstage-pay{grid-area:2/1}
+ .qstage.checkout aside{grid-area:3/1}
+}
+@media(max-height:480px) and (orientation:landscape){.qstage-pay{font-size:12px;gap:2px;padding:4px}.qstage.checkout{grid-template-rows:minmax(0,1fr) 21dvh}.qstage .omz-bill{font-size:14px}}
+@media(prefers-reduced-motion:no-preference){.qstage.checkout aside{animation:qstage-arrive .32s ease-out}@keyframes qstage-arrive{from{transform:translateY(10px);opacity:.65}}}

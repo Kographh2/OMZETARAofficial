@@ -8,6 +8,13 @@ import "./queue-board.css";
 
 import { MotionLogo } from "./brand-opening";
 
+export function Promotion({playlist,promo}:{playlist?:string[];promo?:string}){
+ const items=(playlist?.length?playlist:[promo??""]).filter(item=>{
+ const {src}=readPromotion(item)
+ return !!src && (isMediaUrl(src)||!/^https?:/i.test(src))
+ })
+ return <Promo key={JSON.stringify(items)} items={items}/>
+}
 function Promo({ items }: { items: string[] }) {
   const [index, setIndex] = useState(0);
   const { src, repeats } = readPromotion(items[index] ?? "");
@@ -173,12 +180,7 @@ export function QueueBoard({ board }: { board: Board }) {
   const historyPage = useRotation(previous.length, 3);
   const waiting = board.tickets.filter((t) => !t.called);
   const callKey = current ? current.number + "-" + current.called : "";
-  const items = (
-    board.playlist?.length ? board.playlist : [board.promo]
-  ).filter((item) => {
-    const { src } = readPromotion(item);
-    return !!src && (isMediaUrl(src) || !/^https?:/i.test(src));
-  });
+
   const qr = url && code?.url === url ? code.src : null;
   return (
     <div
@@ -247,7 +249,7 @@ export function QueueBoard({ board }: { board: Board }) {
         </div>
       </div>
       <div className="qb-side">
-        <Promo key={JSON.stringify(items)} items={items} />
+        <Promotion playlist={board.playlist} promo={board.promo} />
         <div className="qb-order">
           {qr && <img src={qr} alt="QR menu toko" />}
           <div>

@@ -1,15 +1,18 @@
 "use client";
-import { QrisItems, type DisplayLine } from "@/components/qris-items";
+import { QrisStage } from "@/components/qris-stage";
+import type { DisplayLine } from "@/components/qris-items";
 import { Camera } from "@/components/qr-camera";
 import { QueueBoard, type Board } from "@/components/queue-live";
 import { chime } from "@/components/payment-sound";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { CircleCheck, MonitorSmartphone } from "lucide-react";
+import { CircleCheck } from "lucide-react";
 
 type View = {
   scan?: { ticket: string; kind: "member" | "order" | "reward" };
   purpose?: "queue" | "qris";
+  playlist?: string[];
+  promo?: string;
   board?: Board;
   store: string;
   platform: "desktop" | "tablet";
@@ -114,11 +117,16 @@ export default function Screen({ platform }: { platform: View["platform"] }) {
         <QueueBoard board={view.board} />
       </main>
     );
+  if (!offline && view && !view.scan && view.purpose !== "queue" &&
+      (view.state === "idle" || view.state === "qris")) {
+    return <main><QrisStage playlist={view.playlist} promo={view.promo}
+      sale={view.state === "qris" ? {...view, seconds} : undefined}/></main>
+  }
   return (
     <main className="flex min-h-dvh flex-col bg-white text-ink">
       <section
         aria-live="polite"
-        className={view?.state==="qris" && seconds>0 && !offline ? "flex flex-1 items-center justify-center text-center" : "flex flex-1 flex-col items-center justify-center gap-3 p-4 text-center"}
+        className="flex flex-1 flex-col items-center justify-center gap-3 p-4 text-center"
       >
         {offline ? (
           <h1>Koneksi terputus. Menghubungkan kembali...</h1>
@@ -167,38 +175,6 @@ export default function Screen({ platform }: { platform: View["platform"] }) {
           </>
         ) : view.state === "idle" && view.purpose === "queue" ? (
           <p>Menunggu antrean aktif dari kasir.</p>
-        ) : view.state === "idle" ? (
-          <>
-            <MonitorSmartphone size={56} className="text-accent" />
-            <h1 className="text-2xl font-semibold">Layar terhubung</h1>
-            <p className="text-muted">
-              QRIS akan tampil saat kasir memulai pembayaran.
-            </p>
-          </>
-        ) : view.state === "qris" && seconds > 0 ? (
-          <div className="omz-pair">
-            {!!view.lines?.length && view.total!=null && view.amount!=null && <QrisItems lines={view.lines} total={view.total} due={view.amount} cash={view.cash}/>}
-            <div className="omz-code">
-            <p>Bayar dengan QRIS</p>
-            <h1 className="text-4xl font-bold">
-              Rp {view.amount?.toLocaleString("id-ID")}
-            </h1>
-            {view.sandbox && (
-              <strong className="bg-amber-100 px-3 py-2 text-amber-900">
-                SANDBOX · Jangan bayar dengan uang asli
-              </strong>
-            )}
-            <img
-              src={view.image}
-              width={720}
-              alt="QRIS pembayaran"
-            />
-            <p>Pindai QRIS dengan aplikasi pembayaran</p>
-            <small className="text-muted">
-              Berlaku {Math.floor(seconds / 60)}:
-              {String(seconds % 60).padStart(2, "0")}
-            </small>
-          </div></div>
         ) : (
           <h1>Periksa status dengan kasir. Jangan bayar ulang.</h1>
         )}

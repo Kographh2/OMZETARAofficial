@@ -40,6 +40,7 @@ const NAV = [
   { href: "/super-admin/licenses", label: "Lisensi", icon: CreditCard },
   { href: "/super-admin/finance", label: "Keuangan", icon: Wallet },
   { href: "/super-admin/withdrawals", label: "Penarikan toko", icon: Banknote },
+  { href: "/super-admin/merchant", label: "Merchant & pembayaran", icon: CreditCard },
   { href: "/super-admin/platform", label: "Dana & promo platform", icon: Wallet },
   { href: "/super-admin/audit", label: "Audit", icon: ScrollText },
   { href: "/super-admin/maintenance", label: "Pemeliharaan", icon: Wrench },

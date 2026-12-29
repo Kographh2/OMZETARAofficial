@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Alert } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/layout";
+import { createAdminClient } from "@/lib/supabase/server";
 import { getPaymentAvailability } from "@/lib/payments";
 import { getScannerSession } from "@/lib/scanner";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -68,6 +69,12 @@ export default async function PosPage() {
   }));
 
   const payment = getPaymentAvailability();
+  const { data: enabledBranches } = await createAdminClient()
+    .from("branch_channels")
+    .select("branch_id,merchant_channels!inner(allow_qris)")
+    .eq("tenant_id", context.tenant.id)
+    .eq("merchant_channels.allow_qris", true)
+    .eq("qris", true);
   const scannerSession = await getScannerSession();
   const ownDisplayKey =
     scannerSession?.tenantId === context.tenant.id ? scannerSession.displayChannelKey : null;
@@ -110,6 +117,7 @@ export default async function PosPage() {
         settings={context.settings!}
         role={context.membership.role}
         qrisEnabled={payment.enabled}
+        qrisBranches={(enabledBranches ?? []).map(row => row.branch_id)}
         qrisNotice={payment.notice}
         displayChannels={displayChannels}
         customerDisplayEnabled={context.settings?.customer_display_enabled ?? true}

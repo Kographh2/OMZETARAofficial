@@ -82,6 +82,7 @@ interface PosClientProps {
   settings: TenantSettings;
   role: "tenant_admin" | "cashier";
   qrisEnabled: boolean;
+  qrisBranches: string[];
   qrisNotice: string;
   displayChannels: { branchId: string | null; channelKey: string }[];
   customerDisplayEnabled: boolean;
@@ -104,8 +105,9 @@ export function PosClient({
   branches,
   settings,
   role,
-  qrisEnabled,
-  qrisNotice,
+  qrisEnabled: configured,
+  qrisBranches,
+  qrisNotice: notice,
   displayChannels,
   customerDisplayEnabled,
 }: PosClientProps) {
@@ -120,6 +122,8 @@ export function PosClient({
   const [cart, setCart] = useState<CartLine[]>([]);
   const [orderType, setOrderType] = useState<OrderType>(enabledTypes[0]?.value ?? "takeaway");
   const [branchId, setBranchId] = useState(branches[0]?.id ?? "");
+  const qrisEnabled = configured && qrisBranches.includes(branchId);
+  const qrisNotice = configured && !qrisEnabled ? "QRIS belum aktif untuk cabang ini." : notice;
   const queue=useQueue(tenantId+cashierId+branchId,(action,id)=>runQueue({action,id,branch:branchId||null}));
   const [customerName, setCustomerName] = useState("");
   const [customerContact, setCustomerContact] = useState("");

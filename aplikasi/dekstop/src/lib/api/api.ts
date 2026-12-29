@@ -72,7 +72,7 @@ export const api = {
     }).then(data => readOrder(data)),
 
   qrisAvailability: (token:string,tenantId:string) =>
-    apiRequest<{environment:"sandbox"|"production";va?:boolean}>("/v1/payments/qris/availability",{token,tenantId}),
+    apiRequest<{environment:"sandbox"|"production";va?:boolean;qris?:boolean}>("/v1/payments/qris/availability",{token,tenantId}),
 
   qris: (orderId:string,token:string,tenantId:string,cashPortionIdr?:number) =>
     apiRequest<QrisTicket>("/v1/payments/qris",{

@@ -1,8 +1,8 @@
 import "server-only";
-import {billingConfig} from "./payments/billing";
+import {merchantAccess} from "./payments/billing";
 import {getPlatformAdmin} from "./auth";
 import { computeTenantAccess } from "@/lib/licensing";
-import { isBinderPayConfigured } from "@/lib/payments";
+
 import { createCashConfirmationToken, getCashConfirmationToken } from "@/lib/cash-token";
 import { createAdminClient } from "@/lib/supabase/server";
 import { isStoreOpenAt } from "@/lib/tenant-defaults";
@@ -214,6 +214,7 @@ export async function getPublicStore(slugInput: string): Promise<PublicStoreResu
         ? `Toko menerima pesanan pada jam ${settings.open_time}–${settings.close_time} WIB.`
         : null;
 
+  const accessPay=await merchantAccess(admin,tenant.id);
   return {
     status: "ok",
     store: {
@@ -227,8 +228,8 @@ export async function getPublicStore(slugInput: string): Promise<PublicStoreResu
       closedReason,
       estimatedNotice: null,
       pointsEnabled: points?.enabled===true,
-      vaAvailable:Boolean(billingConfig(tenant.id)),
-      qrisAvailable: isBinderPayConfigured(),
+      vaAvailable:!!accessPay?.va,
+      qrisAvailable: !!accessPay?.qris,
     },
   };
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { merchantAccess } from "@/lib/payments/billing";
 import { getPaymentAvailability } from "@/lib/payments";
 import { logBinderPayFailure, prepareQrisPayment } from "@/lib/payments/qris";
 import { checkOfflineQueueAge, type OfflineQueueRejection } from "@/lib/offline/age";
@@ -83,7 +84,7 @@ export async function submitPosOrder(
       };
     }
   }
-  if (data.payment.method === "qris" && !getPaymentAvailability().enabled) {
+  if (data.payment.method === "qris" && (!getPaymentAvailability().enabled || !data.branchId || !(await merchantAccess(createAdminClient(),context.tenant.id,data.branchId))?.qris)) {
     return { ok: false, error: "QRIS belum aktif. Gunakan tunai atau bayar belakangan." };
   }
 

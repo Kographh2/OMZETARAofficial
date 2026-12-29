@@ -4,13 +4,13 @@ import {api} from "../lib/api/api"
 import {formatRupiah} from "../lib/format"
 type Order=Awaited<ReturnType<typeof api.order>>
 type Ticket={code:string;bank:string;expected:number;fee:number;expires:string;live:boolean}
-export function OnlinePicker({select,close,va}:{select:(bank:string)=>void;close:()=>void;va:boolean}){
+export function OnlinePicker({select,close,va,qris}:{select:(bank:string)=>void;close:()=>void;va:boolean;qris:boolean}){
  const ref=useRef<HTMLDialogElement>(null)
  useEffect(()=>{ref.current?.showModal()},[])
  return <dialog ref={ref} className="release-panel" onCancel={close}><small>ONLINE PAY</small><h2>Pilih metode pembayaran</h2>
- <button className="release-install" onClick={()=>select("")}>QRIS</button>
+ {qris?<button className="release-install" onClick={()=>select("")}>QRIS</button>:<p>QRIS nonaktif untuk cabang ini.</p>}
  <h3>Virtual Account</h3>
- {va?<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>{["PERMATA","BRI","MANDIRI","BNI","BNC"].map(b=><button key={b} onClick={()=>select(b)}>{b==="BNC"?"NeoBank":b} VA</button>)}</div>:<p>VA belum aktif untuk merchant toko ini.</p>}
+ {va?<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>{["PERMATA","BRI","MANDIRI","BNI","BNC"].map(b=><button key={b} onClick={()=>select(b)}>{b==="BNC"?"NeoBank":b} VA</button>)}</div>:<p>VA belum aktif untuk cabang ini.</p>}
  <button style={{marginTop:18}} onClick={close}>Batal</button></dialog>
 }
 export function VaPanel({order,bank,token,tenantId,onPaid,leave}:{order:Order;bank:string;token:string;tenantId:string;onPaid:(o:Order)=>void;leave:()=>void}){

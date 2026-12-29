@@ -20,7 +20,7 @@ export const money = z.object({
     .regex(/^\d{1,14}(?:\.00)?$/)
     .transform(Number),
 });
-export function billingConfig(tenant?: string) {
+export function billingConfig() {
   const base = getBinderPayConfig();
   if (
     !base ||
@@ -30,31 +30,17 @@ export function billingConfig(tenant?: string) {
         : "https://api-sandbox.binderpay.id")
   )
     return null;
-  if (tenant === undefined) return base;
-  if (!z.string().uuid().safeParse(tenant).success) return null;
-  // Only the merchant's own registered store can reuse its QRIS account.
-  const ownStore = process.env.BINDERPAY_MERCHANT_TENANT_ID?.trim().toLowerCase();
-  if (ownStore === tenant.toLowerCase()) return base;
-  try {
-    const map = JSON.parse(process.env.BINDERPAY_STORE_PROJECTS || "{}");
-    const entry = z
-      .object({ partnerId: z.string().min(1), privateKey: z.string().min(1) })
-      .parse(map[tenant]);
-    if (
-      entry.partnerId === base.partnerId ||
-      Object.values(map).filter(
-        (v) => (v as typeof entry).partnerId === entry.partnerId,
-      ).length !== 1
-    )
-      return null;
-    return {
-      ...base,
-      partnerId: entry.partnerId,
-      privateKey: normalizePem(entry.privateKey, "PRIVATE"),
-    };
-  } catch {
-    return null;
-  }
+  return base;
+}
+
+export async function merchantAccess(db:SupabaseClient,t:string,b:string|null=null,withKey=false){
+ const base=billingConfig()
+ if(!base || !z.string().uuid().safeParse(t).success)return null
+ const {data,error}=await db.rpc("payment_channels",{t,b,with_key:withKey})
+ if(error||!data||(!data.main&&(!data.partner||(withKey&&!data.key)||data.partner===base.partnerId)))return null
+ const flags={qris:data.qris===true,va:data.va===true,main:data.main===true}
+ const config=withKey?(data.main?base:{...base,partnerId:String(data.partner),privateKey:normalizePem(data.key,"PRIVATE")}):null
+ return {...flags,config,environment:base.environment}
 }
 export const vaResult = z.object({
   responseCode: z.literal("2002700"),
@@ -78,9 +64,11 @@ export async function checkout(
   order: string | null,
   channel: string,
   quote: number,
+  branch:string|null=null,
 ) {
   const ch = order ? banks.parse(channel) : channels.parse(channel);
-  const config = billingConfig(order ? t : undefined);
+  const access=order?await merchantAccess(db,t,branch,true):null
+  const config = order?(access?.va?access.config:null):billingConfig();
   if (ch !== "FREE" && !config) throw Error("UNAVAILABLE");
   const i = randomUUID();
   const { data: x, error } = await db.rpc("billing_start", {

@@ -1,4 +1,5 @@
 import "server-only";
+import {merchantAccess} from "./billing";
 import {onlineQrisNotice} from "@/lib/holiday-settlement";
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -7,7 +8,7 @@ import {
   BINDERPAY_PROVIDER_ID,
   createBinderPayQris,
   createBinderPayReference,
-  requireBinderPayConfig,
+  sha256Hex,
 } from "@/lib/payments/binderpay";
 import { describeBinderPayFailure } from "./failure";
 
@@ -132,7 +133,10 @@ export async function prepareQrisPayment(input: {
   const idempotencyKey = `order:${input.orderId}:qris`;
 
   try {
-    requireBinderPayConfig();
+    const {data:scope}=await admin.from("orders").select("branch_id,source").eq("tenant_id",input.tenantId).eq("id",input.orderId).single()
+    const access=scope&&(scope.source!=="pos"||scope.branch_id)&&await merchantAccess(admin,input.tenantId,scope.source==="pos"?scope.branch_id:null,true)
+    if(!access?.qris||!access.config)throw Error("QRIS_DISABLED")
+    const config=access.config;
     if (!Number.isInteger(input.amountIdr) || input.amountIdr < 100) {
       throw new BinderPayError(
         "INVALID_AMOUNT",
@@ -245,7 +249,7 @@ export async function prepareQrisPayment(input: {
       amountIdr: input.amountIdr,
       method: "qris",
       idempotencyKey,
-    });
+    },config);
     const qris: QrisDetails = {
       content: intent.qrContent,
       url: intent.qrUrl,
@@ -261,7 +265,7 @@ export async function prepareQrisPayment(input: {
       .update({
         provider_reference: providerReference,
         status: "awaiting_customer",
-        metadata: qrisMetadata(qris, input.source, input.counterOnly?{counter_only:true}:{}),
+        metadata: qrisMetadata(qris,input.source,{...(input.counterOnly?{counter_only:true}:{}),platform_partner:sha256Hex(config.partnerId),environment:config.environment}),
         updated_at: new Date().toISOString(),
       })
       .eq("id", existing.id)

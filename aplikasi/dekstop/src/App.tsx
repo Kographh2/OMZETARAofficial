@@ -60,6 +60,7 @@ export default function App() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [notes, setNotes] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
+  const [qrOnlyOff,setQrOnlyOff]=useState(false);
   const [branchQrisOff,setBranchQrisOff]=useState(false);
   useEffect(()=>{
     setBranchQrisOff(false);
@@ -70,7 +71,8 @@ export default function App() {
       if(inFlight||document.hidden)return;
       inFlight=true;
       try{
-        await api.qrisAvailability(tokens.accessToken,cashier.tenant.id);
+        const status=await api.qrisAvailability(tokens.accessToken,cashier.tenant.id);
+        if(!stopped)setQrOnlyOff(status.qris===false);
         if(!stopped)setBranchQrisOff(false);
       }catch(e){
         if(!stopped&&e instanceof ApiError&&e.code==="QRIS_BRANCH_DISABLED")setBranchQrisOff(true);
@@ -459,7 +461,7 @@ export default function App() {
     setScreen("receipt");
   };
 
-  const [picker,setPicker]=useState<{va:boolean}|null>(null)
+  const [picker,setPicker]=useState<{va:boolean;qris:boolean}|null>(null)
   const startCheckout = async (choice:"cash"|"qris",selected?:string) => {
     if (!cashier?.branch || cart.length === 0 || busy) return;
     setNotice(null);
@@ -480,7 +482,8 @@ export default function App() {
     if(choice==="qris"){
       try{
         const available=await api.qrisAvailability(token,cashier.tenant.id);
-        if(selected===undefined){setPicker({va:!!available.va});setBusy(false);return}
+        if(selected===undefined){setPicker({va:!!available.va,qris:available.qris!==false});setBusy(false);return}
+        if(!selected&&available.qris===false){setCheckoutError("QRIS tidak tersedia.");setBusy(false);return}
         if(selected&&!available.va){setCheckoutError("VA tidak tersedia.");setBusy(false);return}
         if(available.environment==="sandbox" && !window.confirm("Mode sandbox. QRIS hanya untuk pengujian, tanpa uang asli. Lanjutkan?")) {
           setBusy(false);
@@ -610,6 +613,7 @@ export default function App() {
       const target=active?"qris":choice;
       if(target==="qris"&&!active){
         const available=await api.qrisAvailability(token,cashier.tenant.id);
+        if(available.qris===false){setCheckoutError("QRIS tidak aktif di cabang ini.");return}
         if(available.environment==="sandbox"&&!window.confirm("Mode sandbox. QRIS hanya untuk pengujian, tanpa uang asli. Lanjutkan?"))return;
       }
       setBank("");
@@ -728,7 +732,7 @@ export default function App() {
   </>;
   return (
     <div className="app-shell">
-      {picker&&<OnlinePicker va={picker.va} close={()=>setPicker(null)} select={b=>{setPicker(null);void startCheckout("qris",b)}}/>}
+      {picker&&<OnlinePicker qris={picker.qris} va={picker.va} close={()=>setPicker(null)} select={b=>{setPicker(null);void startCheckout("qris",b)}}/>}
       <MaintenanceNotice accessToken={tokens?.accessToken} />
       {(screen!=="cashier"||pendingOrder)&&<Release compact blocked={Boolean(pendingOrder)||busy||loginBusy||paying||cart.length>0}/>}
       {pairing.popup}{queuePair.popup}
@@ -762,7 +766,7 @@ export default function App() {
             tenantId={cashier.tenant.id} monitor={pairing.button} onPaid={finishOrder}
             onLeave={handleCancelPayment} onQr={setQr}/> :
           <CashPaymentPanel monitor={pairing.button}
-            split={branchQrisOff||connection==="offline"?undefined:{token:tokens?.accessToken??"",tenantId:cashier.tenant.id,onPaid:finishOrder,onQr:setQr}}
+            split={qrOnlyOff||branchQrisOff||connection==="offline"?undefined:{token:tokens?.accessToken??"",tenantId:cashier.tenant.id,onPaid:finishOrder,onQr:setQr}}
             order={pendingOrder}
             busy={paying}
             error={checkoutError}

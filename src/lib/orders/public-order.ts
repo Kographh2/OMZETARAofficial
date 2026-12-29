@@ -118,7 +118,7 @@ export async function submitPublicOrder(input: {
   if(va&&!store.vaAvailable)return {ok:false,error:"Virtual Account belum aktif untuk toko ini."};
   const restriction=publicPaymentRestriction(parsed.data.paymentMethod);
   if(restriction)return {ok:false,code:"invalid",error:restriction};
-  if (!va && parsed.data.paymentMethod !== "cash" && !getPaymentAvailability().enabled) {
+  if (!va && parsed.data.paymentMethod !== "cash" && (!store.qrisAvailable||!getPaymentAvailability().enabled)) {
     return { ok: false, error: "QRIS belum aktif. Pilih pembayaran tunai." };
   }
   if (parsed.data.paymentMethod === "cash") {

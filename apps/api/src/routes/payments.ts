@@ -1,4 +1,4 @@
-import {checkout,banks,billingConfig} from "../lib/billing";
+import {checkout,banks,merchantAccess} from "../lib/billing";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { auth } from "../lib/auth/middleware";
@@ -6,7 +6,7 @@ import { AppError } from "../lib/errors";
 import {
   createBinderPayQris,
   createBinderPayReference,
-  getBinderPayConfig,
+
   sha256Hex,
 } from "../lib/binderpay";
 import { sendData } from "../lib/respond";
@@ -56,46 +56,6 @@ export async function paymentRoutes(app: FastifyInstance) {
     write: true,
     branch: true,
   });
-  async function checkBranch(tenantId: string, branchId: unknown) {
-    const { data, error } = await app.supabase
-      .from("pos_branch_qris")
-      .select("enabled")
-      .eq("tenant_id", tenantId)
-      .eq("branch_id", branchId)
-      .maybeSingle();
-    if (error)
-      throw new AppError(
-        "DATABASE_ERROR",
-        "Pengaturan QRIS cabang belum tersedia. Hubungi Admin OMZETARA.",
-        503,
-      );
-    if (data?.enabled !== true)
-      throw new AppError(
-        "QRIS_BRANCH_DISABLED",
-        "QRIS nonaktif di cabang ini. Minta Admin Toko mengaktifkannya di Desktop & tablet.",
-        403,
-      );
-  }
-  function merchant(tenantId: string) {
-    const config = getBinderPayConfig();
-    if (
-      !config ||
-      (process.env.BINDERPAY_MERCHANT_TENANT_ID?.trim() &&
-        process.env.BINDERPAY_MERCHANT_TENANT_ID.trim() !== tenantId) ||
-      config.baseUrl !==
-        (config.environment === "sandbox"
-          ? "https://api-sandbox.binderpay.id"
-          : "https://api.binderpay.id")
-    ) {
-      throw new AppError(
-        "QRIS_DISABLED",
-        "QRIS platform belum tersedia untuk cabang ini. Hubungi Admin OMZETARA.",
-        503,
-      );
-    }
-    return config;
-  }
-
   app.get(
     "/v1/payments/qris/availability",
     { preHandler: authorize },
@@ -106,12 +66,10 @@ export async function paymentRoutes(app: FastifyInstance) {
         request.tenantContext?.role !== "cashier"
       )
         throw new AppError("FORBIDDEN", "Akun kasir diperlukan.", 403);
-      await checkBranch(
-        String(request.tenantContext!.tenant.id),
-        request.tenantContext!.branch!.id,
-      );
-      const config = merchant(String(request.tenantContext!.tenant.id));
-      return { environment: config.environment,va:Boolean(billingConfig(String(request.tenantContext!.tenant.id))) };
+      const ctx=request.tenantContext!
+      const access=await merchantAccess(app.supabase,String(ctx.tenant.id),String(ctx.branch!.id))
+      if(!access||(!access.qris&&!access.va))throw new AppError("QRIS_BRANCH_DISABLED","Online Pay belum diaktifkan untuk cabang ini.",403)
+      return {environment:access.environment,qris:access.qris,va:access.va};
     },
   );
 
@@ -119,11 +77,11 @@ export async function paymentRoutes(app: FastifyInstance) {
  const c=request.tenantContext!,t=String(c.tenant.id)
  if(request.principal?.kind!=="user"||c.role!=="cashier")throw new AppError("FORBIDDEN","Akun kasir diperlukan.",403)
  const body=z.object({id:z.string().uuid(),bank:banks}).strict().parse(request.body)
- await checkBranch(t,c.branch!.id)
+
  const {data:o}=await app.supabase.from("orders").select("id,total_idr").eq("tenant_id",t).eq("branch_id",c.branch!.id).eq("source","pos").eq("id",body.id).maybeSingle()
  if(!o)throw new AppError("NOT_FOUND","Pesanan kasir tidak ditemukan.",404)
  try{
- const x=await checkout(app.supabase,t,null,null,o.id,body.bank,Number(o.total_idr))
+ const x=await checkout(app.supabase,t,null,null,o.id,body.bank,Number(o.total_idr),String(c.branch!.id))
  if(x.state!=="pending")throw Error()
  reply.header("Cache-Control","no-store")
  return {code:x.code,bank:x.channel,expires:x.expires,fee:x.fee,expected:x.expected,live:x.live}
@@ -175,7 +133,9 @@ export async function paymentRoutes(app: FastifyInstance) {
       const total = Number(order.total_idr);
       if (!Number.isSafeInteger(total) || total < 100)
         throw new AppError("INVALID_AMOUNT", "Minimum QRIS Rp100.", 422);
-      const config = merchant(tenantId);
+      const access=await merchantAccess(app.supabase,tenantId,String(context.branch!.id),true)
+      if(!access?.config)throw new AppError("QRIS_BRANCH_DISABLED","Merchant belum terhubung.",403)
+      const config = access.config;
       const environment = config.environment;
       const { data: rows, error: readError } = await app.supabase
         .from("payments")
@@ -209,7 +169,7 @@ export async function paymentRoutes(app: FastifyInstance) {
               active.metadata.platform_partner !==
                 sha256Hex(config.partnerId) ||
               active.metadata.app_tenant_id !== tenantId
-            : process.env.BINDERPAY_MERCHANT_TENANT_ID?.trim() !== tenantId) ||
+            : !access.main) ||
           !Number.isSafeInteger(portion)||portion<0||(cash!==undefined && cash!==portion)||
           Number(active.amount_idr)+portion !== total ||
           !qr?.content ||
@@ -235,7 +195,7 @@ export async function paymentRoutes(app: FastifyInstance) {
       const amountIdr=total-(cash??0);
       if(amountIdr<100 || (cash && order.source==="self_order"))
         throw new AppError("INVALID_AMOUNT","Pembayaran gabungan khusus pesanan kasir. Sisa QRIS minimal Rp100.",422);
-      await checkBranch(tenantId, context.branch!.id);
+      if(!access.qris)throw new AppError("QRIS_BRANCH_DISABLED","QRIS belum diaktifkan untuk cabang ini.",403)
       // Reserve before contacting the provider. The unique active-payment index
       // and attempt key prevent two terminals from issuing different codes.
       const idempotencyKey =

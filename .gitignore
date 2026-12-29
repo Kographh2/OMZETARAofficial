@@ -56,6 +56,7 @@ supabase/.branches/
 !/supabase/migrations/0033_qris_playlist.sql
 !/supabase/migrations/0034_billing.sql
 !/supabase/migrations/0035_manual_transfer.sql
+!/supabase/migrations/0036_merchant_channels.sql
 *.key
 *.key.pub
 

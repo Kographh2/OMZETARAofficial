@@ -95,14 +95,14 @@ export async function POST(request: Request) {
     const db = createAdminClient();
     const { data: x } = await db
       .from("billing_orders")
-      .select("tenant_id,order_id")
+      .select("partner")
       .eq("id", i)
       .maybeSingle();
-    const cfg = x && billingConfig(x.order_id ? x.tenant_id : undefined);
+    const cfg=x?.partner?billingConfig():null;
     if (
       !cfg ||
       cfg.environment !== "production" ||
-      cfg.partnerId !== request.headers.get("x-partner-id") ||
+      x?.partner !== request.headers.get("x-partner-id") ||
       !verifyBinderPayString(
         buildBinderPayStringToSign(
           "POST",
@@ -118,7 +118,7 @@ export async function POST(request: Request) {
     const v = parsed.data;
     const { error } = await db.rpc("billing_finish", {
       i,
-      partner_in: cfg.partnerId,
+      partner_in: x!.partner,
       event_in: event,
       received: v.paidAmount.value,
       contract_in: v.additionalInfo.contractId,
@@ -133,7 +133,7 @@ export async function POST(request: Request) {
         });
   }
   const partnerId = request.headers.get("x-partner-id");
-  if (!partnerId || !safeEqual(partnerId.trim(), config.partnerId)) {
+  if (!partnerId) {
     return NextResponse.json(
       { responseCode: "4015200", responseMessage: "Partner tidak valid." },
       { status: 401 },
@@ -169,6 +169,11 @@ export async function POST(request: Request) {
   }
 
   const admin = createAdminClient();
+  if(!safeEqual(partnerId.trim(),config.partnerId)){
+    if(event.providerReference.startsWith("OML"))return new Response(null,{status:401})
+    const {data:issued}=await admin.from("payments").select("metadata").eq("provider","binderpay").eq("provider_reference",event.providerReference).maybeSingle()
+    if(issued?.metadata?.platform_partner!==createHash("sha256").update(partnerId).digest("hex"))return new Response(null,{status:401})
+  }
   if (event.providerReference.startsWith("OML")) {
     if (event.status !== "paid") return NextResponse.json(SUCCESS_BODY);
     const amt = money.safeParse(
@@ -296,26 +301,20 @@ export async function POST(request: Request) {
 
   const desktop = payment.metadata?.desktop_qris === true;
   // A later switch-off only stops new charges. Verify the binding recorded at issuance.
-  const issuedByPlatform = payment.metadata?.app_branch_id
-    ? payment.metadata.app_tenant_id === payment.tenant_id &&
-      payment.metadata.platform_partner ===
-        createHash("sha256").update(config.partnerId).digest("hex")
-    : payment.tenant_id === process.env.BINDERPAY_MERCHANT_TENANT_ID?.trim();
-  if (
-    desktop &&
-    (payment.metadata?.environment !== "production" ||
-      config.environment !== "production" ||
-      !issuedByPlatform)
-  ) {
-    await finish("ignored", "DESKTOP_SETTLEMENT_DISABLED");
-    return NextResponse.json(SUCCESS_BODY);
+  const issuedHash=payment.metadata?.platform_partner
+  if ((issuedHash && issuedHash!==createHash("sha256").update(partnerId).digest("hex")) ||
+    (desktop && payment.metadata?.app_branch_id && payment.metadata.app_tenant_id!==payment.tenant_id) ||
+    (payment.metadata?.environment && payment.metadata.environment!=="production") ||
+    (desktop && !payment.metadata?.environment) || config.environment!=="production"){
+    await finish("failed","ISSUER_MISMATCH")
+    return new Response(null,{status:409})
   }
   const paymentAmount = Number(payment.amount_idr);
   if (event.status === "paid") {
     if (
       !Number.isFinite(event.amountIdr) ||
       event.amountIdr < paymentAmount ||
-      (desktop &&
+      ((desktop || issuedHash) &&
         event.amountIdr !==
           Number(payment.metadata?.qris?.provider_amount_idr ?? paymentAmount))
     ) {

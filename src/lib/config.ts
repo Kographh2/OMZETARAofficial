@@ -37,6 +37,7 @@ export const RESERVED_SLUGS = [
   "scanner",
   "pricing",
   "lisensi",
+  "pembayaran",
   "features",
   "faq",
   "contact",

@@ -34,7 +34,7 @@ export default async function BranchesPage({
     <>
       <PageHeader
         title="Cabang"
-        actions={<ButtonLink href="/applications#qris" variant="secondary">QRIS aplikasi</ButtonLink>}
+        actions={<ButtonLink href="/pembayaran" variant="secondary">Metode pembayaran</ButtonLink>}
         description="Cabang membantu memisahkan operasional kasir dan perangkat. Minimal satu cabang aktif diperlukan."
       />
 

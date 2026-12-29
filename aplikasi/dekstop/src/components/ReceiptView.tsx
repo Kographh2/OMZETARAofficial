@@ -2,6 +2,8 @@ import {ScreenScan} from "./ScreenScan"
 declare const __MENU_BASE__:string
 import {Advance,usePoints} from "./CustomerTools"
 import {PointTools} from "../../../../src/components/point-tools"
+import {ReceiptLogo} from "../../../../src/components/receipt-logo"
+import {PaidMotion} from "../../../../src/components/paid-motion"
 import logo from "../../../../public/brand/omzetara-wordmark.svg";
 import type { CashierMe, Order } from "../types/api";
 import { formatDateTime } from "../lib/format";
@@ -21,13 +23,13 @@ function printReceipt() {
 }
 
 export function ReceiptView({
-  mid,token,order,
+  mid,token,order,celebrate,
   ticket,
   cashier,
   onNew,
   onHistory,
 }: {
-  mid?:string;token:string;order: Order;
+  celebrate?:boolean;mid?:string;token:string;order: Order;
   ticket?: string;
   cashier: CashierMe;
   onNew: () => void;
@@ -43,13 +45,14 @@ export function ReceiptView({
   const tenant = cashier.tenant.id;
   useEffect(() => {
     if (import.meta.env.MODE === "tablet" || (order.paid_at && ready!==order.id)) return;
-    const frame = requestAnimationFrame(() => {
+    const frame = window.setTimeout(async () => {
       if (shouldPrint(order, lastSettlement(), autoPrintEnabled(tenant))) {
-        setPrintError(printReceipt());
+        await Promise.allSettled(Array.from(document.querySelectorAll<HTMLImageElement>("#receipt-print img")).map(img=>img.decode()))
+        if(document.getElementById("receipt-print"))setPrintError(printReceipt());
       }
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [order, tenant,ready]);
+    },celebrate?2100:0);
+    return () => clearTimeout(frame);
+  }, [order, tenant,ready,celebrate]);
   const cashReceived =
     payment?.metadata && typeof payment.metadata.cash_received_idr === "number"
       ? Number(payment.metadata.cash_received_idr)
@@ -60,6 +63,7 @@ export function ReceiptView({
 
   return (
     <main className="receipt-page">
+      {celebrate&&paid&&<PaidMotion/>}
       <div className="receipt-toolbar no-print">
         <Button variant="secondary" onClick={onHistory}>
           Riwayat
@@ -75,7 +79,7 @@ export function ReceiptView({
       {printError && <p role="alert" className="no-print">{printError}</p>}
       <Card id="receipt-print" className="receipt">
         <div style={{textAlign:"center",paddingBlock:10}}>
-          <img src={logo} width="110" alt="OMZETARA" style={{margin:"0 auto 8px",filter:"grayscale(1) contrast(2)"}}/>
+          <ReceiptLogo url={cashier.logoUrl} fallback={logo} name={cashier.tenant.name}/>
           <h2 style={{margin:0,fontSize:20}}>{cashier.tenant.name}</h2>
           <div>{cashier.branch?.name}</div>
         </div>

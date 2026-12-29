@@ -1,4 +1,5 @@
 "use client";
+import { Star } from "lucide-react";
 import { useEffect, useState } from "react";
 export default function Survey({
   action,
@@ -11,6 +12,7 @@ export default function Survey({
   answered: boolean;
   points: boolean;
 }) {
+  const [rating, rate] = useState(0);
   const [claim, set] = useState(""),
     [done, finish] = useState(answered),
     [busy, wait] = useState(false),
@@ -58,7 +60,7 @@ export default function Survey({
             <div className="flex gap-2">
               {[1, 2, 3, 4, 5].map((n) => (
                 <label
-                  className="flex-1 cursor-pointer rounded-lg border py-3 text-center font-semibold has-[:checked]:bg-accent has-[:checked]:text-white has-[:focus-visible]:outline"
+                  className="flex flex-1 cursor-pointer justify-center rounded-md py-3 has-[:focus-visible]:outline"
                   key={n}
                 >
                   <input
@@ -66,9 +68,20 @@ export default function Survey({
                     required
                     type="radio"
                     name="stars"
+                    aria-label={n + " bintang"}
+                    checked={rating === n}
+                    onChange={() => rate(n)}
                     value={n}
                   />
-                  {n}
+                  <Star
+                    aria-hidden="true"
+                    size={34}
+                    className={
+                      n <= rating
+                        ? "fill-amber-400 text-amber-500"
+                        : "text-slate-300"
+                    }
+                  />
                 </label>
               ))}
             </div>

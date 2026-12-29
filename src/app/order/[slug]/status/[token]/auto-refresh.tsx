@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { chime, PaymentSound } from "@/components/payment-sound";
@@ -13,7 +13,8 @@ export function AutoRefresh({
   initial,
   paid,
   orderId,
-  paidAt,payment,
+  paidAt,
+  payment,
 }: {
   slug: string;
   token: string;
@@ -21,7 +22,8 @@ export function AutoRefresh({
   initial: PublicOrderStatus["queue"];
   paid: boolean;
   orderId: string;
-  payment?:string;paidAt: string | null;
+  payment?: string;
+  paidAt: string | null;
 }) {
   const router = useRouter();
   const [queue, setQueue] = useState(initial);
@@ -40,6 +42,11 @@ export function AutoRefresh({
             : status === "ready"
               ? "Pesanan siap diambil"
               : "";
+  const [pushActive, pushed] = useState(false);
+  const [busy, wait] = useState(false);
+  const [permission, permit] = useState<NotificationPermission | "unsupported">(
+    "default",
+  );
   const previous = useRef(event);
   const done = status === "cancelled" || status === "completed";
   useEffect(() => {
@@ -64,7 +71,12 @@ export function AutoRefresh({
         if (!live) return;
         fail(false);
         setQueue(data.queue);
-        if ((payment!==undefined&&data.payment!==payment)||status !== data.status || (!paid && data.paid)) router.refresh();
+        if (
+          (payment !== undefined && data.payment !== payment) ||
+          status !== data.status ||
+          (!paid && data.paid)
+        )
+          router.refresh();
       } catch {
         if (live) fail(true);
       } finally {
@@ -86,7 +98,7 @@ export function AutoRefresh({
       clearInterval(timer);
       window.removeEventListener("focus", tick);
     };
-  }, [router,payment, done, status, paid, slug, token, queue?.channel]);
+  }, [router, payment, done, status, paid, slug, token, queue?.channel]);
   useEffect(() => {
     if (event && previous.current !== event) {
       void chime().then((ok) => {
@@ -96,7 +108,8 @@ export function AutoRefresh({
       if (
         "Notification" in window &&
         Notification.permission === "granted" &&
-        enabled
+        enabled &&
+        !pushActive
       ) {
         if (navigator.serviceWorker?.controller)
           void navigator.serviceWorker.ready
@@ -111,20 +124,89 @@ export function AutoRefresh({
       }
     }
     previous.current = event;
-  }, [event, enabled]);
+  }, [event, enabled, pushActive]);
+  const register = useCallback(async () => {
+    set(true);
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      warn("Notifikasi latar belakang tidak tersedia. Pantau halaman ini.");
+      return;
+    }
+    wait(true);
+    try {
+      const res = await fetch("/api/customer-push", { cache: "no-store" });
+      if (!res.ok) throw Error();
+      const { key } = await res.json();
+      const reg = await navigator.serviceWorker.register("/sw.js", {
+        scope: "/",
+      });
+      await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise((_, reject) => setTimeout(reject, 10000)),
+      ]);
+      const sub =
+        (await reg.pushManager.getSubscription()) ??
+        (await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: key,
+        }));
+      const result = await fetch("/api/customer-push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug, token, subscription: sub.toJSON() }),
+      });
+      if (!result.ok) throw Error();
+      pushed(true);
+      warn(
+        "Notifikasi aktif. Pesanan berikutnya di browser ini terhubung otomatis.",
+      );
+    } catch {
+      warn(
+        "Notifikasi latar belakang belum terhubung. Pantau halaman ini atau coba lagi.",
+      );
+    } finally {
+      wait(false);
+    }
+  }, [slug, token]);
+  useEffect(() => {
+    if (done) return;
+    const state =
+      "Notification" in window ? Notification.permission : "unsupported";
+    permit(state);
+    try {
+      set(localStorage.getItem("oz:order-alerts") === "yes");
+    } catch {}
+    if (state === "granted") void register();
+    else if (state === "denied")
+      warn("Notifikasi diblokir. Ubah izin situs di pengaturan browser.");
+    else if (state === "unsupported")
+      warn(
+        "Notifikasi tidak tersedia di browser ini. Di iPhone, buka melalui layar utama.",
+      );
+  }, [register, done]);
   async function activate() {
     const sound = chime();
-    if ("Notification" in window && Notification.permission === "default")
-      await Notification.requestPermission().catch(() => {});
-    const ok = await sound;
-    set(ok);
-    warn(
-      !ok
-        ? "Suara diblokir browser. Periksa izin situs."
-        : "Notification" in window && Notification.permission === "granted"
-          ? "Notifikasi aktif selama halaman berjalan."
-          : "Suara aktif. Notifikasi sistem tidak diizinkan atau tidak tersedia.",
-    );
+    const state =
+      "Notification" in window
+        ? Notification.permission === "default"
+          ? await Notification.requestPermission().catch(
+              () => "default" as const,
+            )
+          : Notification.permission
+        : "unsupported";
+    permit(state);
+    if (await sound) {
+      set(true);
+      try {
+        localStorage.setItem("oz:order-alerts", "yes");
+      } catch {}
+    }
+    if (state === "granted") await register();
+    else
+      warn(
+        state === "denied"
+          ? "Izin diblokir. Buka pengaturan situs untuk mengubahnya."
+          : "Pantau halaman ini untuk mendengar pemberitahuan.",
+      );
   }
   return (
     <aside className="mb-4 rounded-lg border border-line bg-white p-5 text-sm leading-6">
@@ -144,16 +226,28 @@ export function AutoRefresh({
       {!done && (
         <>
           <p>
-            Pantau halaman ini hingga pesanan siap. Suara dan pemberitahuan
-            memerlukan halaman tetap berjalan. Browser dapat menjeda pembaruan
-            di latar belakang.
+            {pushActive
+              ? "Kami akan memberi tahu saat pembayaran diterima, antrean dipanggil, atau pesanan siap."
+              : "Izinkan pemberitahuan sekali untuk mengikuti pesanan dari perangkat ini."}
           </p>
-          <button
-            onClick={activate}
-            className="my-2 rounded bg-ink px-3 py-2 text-white"
-          >
-            {enabled ? "Uji suara" : "Aktifkan suara & notifikasi"}
-          </button>
+          {!pushActive && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={activate}
+              className="my-2 rounded bg-ink px-3 py-2 text-white"
+            >
+              {busy
+                ? "Menghubungkan…"
+                : permission === "granted"
+                  ? "Hubungkan kembali"
+                  : permission === "default"
+                    ? "Izinkan notifikasi & suara"
+                    : enabled
+                      ? "Uji suara"
+                      : "Aktifkan suara"}
+            </button>
+          )}
           <p role="status">{note}</p>
           <details>
             <summary className="cursor-pointer font-medium">

@@ -1,5 +1,6 @@
 /* OMZETARA service worker: offline shell for POS, scanner, and customer ordering. */
-const VERSION = "omzetara-v2";
+importScripts("/push-notification.js");
+const VERSION = "omzetara-v3";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [

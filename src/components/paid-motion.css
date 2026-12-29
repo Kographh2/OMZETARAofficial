@@ -1,0 +1,80 @@
+.oz-paid-motion {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  background: #08794d;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+  animation: oz-paid-reveal 2s both;
+  pointer-events: none;
+}
+.oz-paid-motion strong {
+  font: 700 clamp(21px, 4vw, 34px)/1.3 system-ui;
+  color: white;
+  animation: oz-paid-rise 0.34s 0.38s both;
+}
+.oz-paid-motion span {
+  font: 700 12px system-ui;
+  letter-spacing: 0.18em;
+  color: #d1fae5;
+  animation: oz-paid-rise 0.34s 0.48s both;
+}
+.oz-paid-motion svg {
+  transform: rotate(-1deg);
+  color: white;
+}
+.oz-paid-motion circle,
+.oz-paid-motion path {
+  stroke-dasharray: 1;
+  animation: oz-paid-ink 0.46s 0.16s both;
+}
+.oz-paid-motion path {
+  animation-delay: 0.42s;
+}
+@keyframes oz-paid-reveal {
+  0% {
+    clip-path: circle(0 at 50% 50%);
+  }
+  18%,
+  80% {
+    clip-path: circle(75% at 50% 50%);
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes oz-paid-ink {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes oz-paid-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oz-paid-motion,
+  .oz-paid-motion * {
+    animation: none !important;
+  }
+}
+@media print {
+  .oz-paid-motion {
+    display: none !important;
+  }
+}

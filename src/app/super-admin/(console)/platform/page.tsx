@@ -80,9 +80,9 @@ export default async function Platform({
     db.rpc("platform_balance", { a: s.user.id }),
     db.from("platform_settings").select("growth_months").eq("id", 1).single(),
     db
-      .from("platform_finance_entries")
+      .from("verified_platform_income")
       .select(
-        "id,category,description,amount_idr,created_at,platform_cleared(net,proof)",
+        "id,category,description,amount_idr,created_at,net,proof",
       )
       .eq("entry_type", "income")
       .in("category", ["license", "order_fee"])
@@ -186,9 +186,7 @@ export default async function Platform({
         </p>
         {entries.data.length === 0 && <p>Belum ada penerimaan.</p>}
         {entries.data.map((r) => {
-          const cleared = Array.isArray(r.platform_cleared)
-            ? r.platform_cleared[0]
-            : r.platform_cleared;
+          const cleared = r.net != null ? r : null;
           return (
             <div key={r.id} className="space-y-2 border-t pt-3">
               <strong>

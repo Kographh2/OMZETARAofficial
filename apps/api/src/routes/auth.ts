@@ -101,12 +101,16 @@ export async function authRoutes(app: FastifyInstance) {
     if (context.role !== "cashier") {
       throw new AppError("FORBIDDEN", "Aplikasi desktop hanya untuk akun kasir.", 403);
     }
+    const {data:branding}=await app.supabase.from("store_customizations").select("logo_path").eq("tenant_id",context.tenant.id).maybeSingle()
+    const path=branding?.logo_path
+    const logoUrl=typeof path==="string"&&path.startsWith("tenants/"+context.tenant.id+"/logo/")?app.supabase.storage.from("tenant-assets").getPublicUrl(path).data.publicUrl:null
     const principal = request.principal!;
     return {
       user:
         principal.kind === "user"
           ? { id: principal.userId, email: principal.email ?? null }
           : null,
+      logoUrl,
       tenant: context.tenant,
       branch: context.branch ?? null,
       role: context.role,

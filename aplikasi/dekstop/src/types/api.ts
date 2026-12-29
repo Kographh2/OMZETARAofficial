@@ -34,6 +34,7 @@ export interface CashierUser {
 }
 
 export interface CashierMe {
+  logoUrl?:string|null;
   user: CashierUser | null;
   tenant: Tenant;
   branch: Branch | null;

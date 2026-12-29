@@ -1,3 +1,4 @@
+import {ReceiptLogo} from "@/components/receipt-logo"
 import {PointTools} from "@/components/point-tools"
 import {staffPoints} from "@/lib/point-actions"
 import {getAppUrl} from "@/lib/config"
@@ -51,10 +52,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
       <main className="mx-auto max-w-3xl px-4 py-8">
         <div className="receipt-print font-mono mx-auto max-w-[80mm] rounded border border-line bg-white p-4 text-ink shadow-panel">
           <div className="text-center">
-            {logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={logoUrl} alt="" className="mx-auto mb-2 h-12 w-auto object-contain" />
-            ) : null}
+            <ReceiptLogo url={logoUrl} fallback="/brand/omzetara-wordmark.svg" name={context.tenant.name}/>
             <p className="text-sm font-semibold">{context.tenant.name}</p>
             {order.branch?.name ? <p className="text-2xs text-muted">{order.branch.name}</p> : null}
             {order.branch?.address ? <p className="mt-0.5 text-2xs leading-4 text-muted">{order.branch.address}</p> : null}

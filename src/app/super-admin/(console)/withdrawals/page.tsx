@@ -60,6 +60,9 @@ export default async function PlatformWithdrawalsPage({
     admin.from("tenants").select("id, name").order("name"),
     admin.from("withdrawals").select("status, amount_idr"),
   ]);
+  const ids=[...new Set(withdrawals.map(w=>w.tenant_id))]
+  const {data:coverage}=ids.length?await admin.from("withdrawal_coverage").select("tenant_id,balance,reserved").in("tenant_id",ids):{data:[]}
+  const covered=new Set((coverage??[]).filter(r=>Number(r.balance)>=Number(r.reserved)).map(r=>r.tenant_id))
   const tenantNames = new Map((tenantData ?? []).map((tenant) => [tenant.id, tenant.name]));
 
   const requesterIds = Array.from(
@@ -148,6 +151,7 @@ export default async function PlatformWithdrawalsPage({
         ) : (
           <ul className="divide-y divide-line">
             {withdrawals.map((withdrawal) => {
+              const canTransfer=covered.has(withdrawal.tenant_id)
               const actionable =
                 withdrawal.status === "requested" ||
                 withdrawal.status === "approved" ||
@@ -198,7 +202,8 @@ export default async function PlatformWithdrawalsPage({
 
                   {actionable ? (
                     <div className="mt-3 flex flex-wrap items-start gap-2">
-                      {withdrawal.status === "requested" ? (
+                      {!canTransfer&&<p role="alert" className="text-sm text-danger">Jangan transfer. Saldo digital terverifikasi tidak mencukupi atau belum dapat diperiksa. Periksa pengajuan dan mutasi bank.</p>}
+                      {canTransfer&&withdrawal.status === "requested" ? (
                         <form action={reviewWithdrawalAction}>
                           <input type="hidden" name="withdrawalId" value={withdrawal.id} />
                           <input type="hidden" name="action" value="approve" />
@@ -207,7 +212,7 @@ export default async function PlatformWithdrawalsPage({
                           </SubmitButton>
                         </form>
                       ) : null}
-                      {withdrawal.status === "approved" ? (
+                      {canTransfer&&withdrawal.status === "approved" ? (
                         <form action={reviewWithdrawalAction}>
                           <input type="hidden" name="withdrawalId" value={withdrawal.id} />
                           <input type="hidden" name="action" value="processing" />
@@ -216,7 +221,7 @@ export default async function PlatformWithdrawalsPage({
                           </SubmitButton>
                         </form>
                       ) : null}
-                      {withdrawal.status === "processing" ? (
+                      {canTransfer&&withdrawal.status === "processing" ? (
                         <details className="rounded border border-line bg-white">
                           <summary className="cursor-pointer list-none px-3 py-1.5 text-xs font-medium text-ink">
                             Konfirmasi transfer

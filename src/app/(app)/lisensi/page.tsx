@@ -86,6 +86,9 @@ export default async function Page({
       : x.state === "creating" &&
         Date.now() - Date.parse(x.created_at) < 300000);
   const paid = x?.state === "paid" && x.id === q.invoice;
+  const barcode=pending&&["ALFAMART","INDOMARET"].includes(x.channel)&&typeof x.code==="string"&&/^[0-9A-Za-z-]{3,64}$/.test(x.code)
+    ?await import("bwip-js/node").then(async ({default:b})=>"data:image/png;base64,"+(await b.toBuffer({bcid:"code128",text:x.code,scale:4,height:18,paddingwidth:14,paddingheight:3,backgroundcolor:"FFFFFF"})).toString("base64")).catch(()=>undefined)
+    :undefined;
   const img =
     pending && x.channel === "QRIS" && x.code
       ? await brandedQr(x.code)
@@ -131,7 +134,7 @@ export default async function Page({
             <p>Menyiapkan tagihan. Periksa kembali dalam beberapa saat.</p>
           ) : (
             <>
-              <PayTicket channel={x.channel} amount={x.expected} code={x.code} image={img} fee={x.fee} expires={x.expires} live={x.live}/>
+              <PayTicket barcode={barcode} channel={x.channel} amount={x.expected} code={x.code} image={img} fee={x.fee} expires={x.expires} live={x.live}/>
             </>
           )}
           <a

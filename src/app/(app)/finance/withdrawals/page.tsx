@@ -63,7 +63,7 @@ export default async function WithdrawalsPage({
     <>
       <PageHeader
         title="Penarikan dana"
-        description="Admin OMZETARA mentransfer dana secara manual. Minimum Rp50.000, target H+1 hari kerja. Saldo dicadangkan sejak pengajuan hingga selesai atau ditolak."
+        description="Hanya QRIS dan VA terverifikasi yang diterima akun utama, setelah biaya dan penarikan sebelumnya. Tunai, pemasukan manual dan dana yang masuk langsung ke rekening merchant tidak dihitung. Minimum Rp50.000, target H+1 hari kerja. Saldo dicadangkan sejak pengajuan hingga selesai atau ditolak."
         actions={
           <Link
             href="/finance"
@@ -86,7 +86,7 @@ export default async function WithdrawalsPage({
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-lg border border-line bg-white p-3">
-          <p className="text-2xs uppercase tracking-wider text-muted">Saldo tercatat</p>
+          <p className="text-2xs uppercase tracking-wider text-muted">Saldo digital bersih</p>
           <p className="mt-1 text-lg font-semibold tabular-nums text-ink">{formatIDR(balance)}</p>
         </div>
         <div className="rounded-lg border border-line bg-white p-3">
@@ -114,7 +114,7 @@ export default async function WithdrawalsPage({
             <EmptyState
               icon={<Wallet className="h-6 w-6" />}
               title="Belum ada penarikan"
-              description="Ajukan penarikan pertama bila saldo tercatat sudah mencukupi."
+              description="Ajukan penarikan pertama bila saldo digital sudah mencukupi."
             />
           ) : (
             <ul className="divide-y divide-line">

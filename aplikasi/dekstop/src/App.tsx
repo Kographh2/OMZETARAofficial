@@ -815,7 +815,7 @@ export default function App() {
       ) : null}
 
       {screen === "receipt" && receipt && cashier ? (
-        <ReceiptView mid={pairing.mid} key={receipt.id} token={tokens?.accessToken??""}
+        <ReceiptView celebrate={!!thanks} mid={pairing.mid} key={receipt.id} token={tokens?.accessToken??""}
           order={receipt}
           ticket={queue.board?.tickets.find(t=>t.id===receipt.id)?.number}
           cashier={cashier}

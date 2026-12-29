@@ -69,6 +69,7 @@ export function PayTicket({
   amount,
   fee,
   code,
+  barcode,
   image,
   expires,
   live,
@@ -77,6 +78,7 @@ export function PayTicket({
   amount: number;
   fee?: number;
   code?: string;
+  barcode?:string;
   image?: string | null;
   expires?: string | null;
   live?: boolean;
@@ -125,6 +127,7 @@ export function PayTicket({
               <small>
                 {retail ? "Kode pembayaran" : "Nomor Virtual Account"}
               </small>
+              {retail&&barcode&&<img src={barcode} alt="Barcode pembayaran gerai" style={{width:"100%",height:"auto",display:"block",marginBlock:10}}/>}
               <b>{code}</b>
               <button
                 type="button"

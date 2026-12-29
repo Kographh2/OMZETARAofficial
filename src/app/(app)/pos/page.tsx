@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Alert } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/layout";
 import { createAdminClient } from "@/lib/supabase/server";
+import {channelCare} from "@/lib/payments/billing"
 import { getPaymentAvailability } from "@/lib/payments";
 import { getScannerSession } from "@/lib/scanner";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -69,12 +70,12 @@ export default async function PosPage() {
   }));
 
   const payment = getPaymentAvailability();
+  const care=await channelCare(createAdminClient())
   const { data: enabledBranches } = await createAdminClient()
     .from("branch_channels")
-    .select("branch_id,merchant_channels!inner(allow_qris)")
+    .select("branch_id,qris,va")
     .eq("tenant_id", context.tenant.id)
-    .eq("merchant_channels.allow_qris", true)
-    .eq("qris", true);
+;
   const scannerSession = await getScannerSession();
   const ownDisplayKey =
     scannerSession?.tenantId === context.tenant.id ? scannerSession.displayChannelKey : null;
@@ -116,8 +117,10 @@ export default async function PosPage() {
         branches={(branchesResult.data ?? []) as Branch[]}
         settings={context.settings!}
         role={context.membership.role}
-        qrisEnabled={payment.enabled}
-        qrisBranches={(enabledBranches ?? []).map(row => row.branch_id)}
+        care={care}
+        vaBranches={(enabledBranches??[]).filter(row=>row.va).map(row=>row.branch_id)}
+        qrisEnabled={payment.enabled&&!care.qris}
+        qrisBranches={(enabledBranches ?? []).filter(row=>row.qris).map(row => row.branch_id)}
         qrisNotice={payment.notice}
         displayChannels={displayChannels}
         customerDisplayEnabled={context.settings?.customer_display_enabled ?? true}

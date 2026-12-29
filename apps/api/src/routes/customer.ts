@@ -28,7 +28,7 @@ export async function customerRoutes(app: FastifyInstance) {
       })
       .strict()
       .parse(req.body);
-    const { data, error } = await app.supabase.rpc("point_staff", {
+    const { data, error } = await app.supabase.rpc(op==="receipt"?"receipt_info":"point_staff", {
       t: ctx.tenant.id,
       actor: actor.userId,
       branch: ctx.branch!.id,

@@ -653,7 +653,13 @@ p {
     visibility: visible;
   }
 
-  #receipt-print {
+  #receipt-print, #receipt-print * { color:#000!important;font-family:"Courier New",monospace; font-variant-numeric:tabular-nums; }
+  #receipt-print .receipt-table td {padding:3px 0;border:none;font-size:10pt;}
+  #receipt-print .receipt-totals {gap:3px;margin:8px 0;font-size:10pt;}
+  #receipt-print .receipt-total {font-size:13pt;border-block:1px dashed;padding:6px 0;}
+  #receipt-print tr {break-inside:avoid}
+  #receipt-print img {max-width:100%;height:auto}
+  #receipt-print {padding:2mm;max-width:80mm;font-size:10pt;line-height:1.3;
     position: absolute;
     left: 0;
     top: 0;

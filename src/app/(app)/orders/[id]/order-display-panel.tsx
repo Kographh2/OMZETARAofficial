@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ArrowLeft, Banknote, CheckCircle2, QrCode } from "lucide-react";
+import {PayTicket} from "@/components/pay-ticket"
+import { ArrowLeft, Banknote, CheckCircle2 } from "lucide-react";
 import { BrandMark } from "@/components/brand";
-import { cn, formatDateTime, formatIDR } from "@/lib/utils";
+import { cn, formatIDR } from "@/lib/utils";
 
 export interface OrderDisplayItem {
   name: string;
@@ -21,6 +22,7 @@ export function OrderDisplayPanel({
   totals,
   paymentMethod,
   paymentStatus,
+  vaPanel,
   qrisDataUrl,
   qrisExpiresAt,
   orderQrDataUrl,
@@ -42,6 +44,7 @@ export function OrderDisplayPanel({
   };
   paymentMethod: string | null;
   paymentStatus: string | null;
+  vaPanel:React.ReactNode;
   qrisDataUrl: string | null;
   qrisExpiresAt: string | null;
   orderQrDataUrl: string | null;
@@ -137,20 +140,8 @@ export function OrderDisplayPanel({
               <p className="mt-2 text-lg font-semibold text-positive">Pembayaran diterima</p>
               <p className="mt-1 text-xs leading-5 text-positive/80">Terima kasih. Pesanan akan segera disiapkan.</p>
             </section>
-          ) : qrisDataUrl ? (
-            <section className="rounded border border-accent/30 bg-white p-4 text-center">
-              <div className="flex items-center justify-center gap-2 text-sm font-semibold text-ink">
-                <QrCode className="h-4 w-4 text-accent" /> Scan QRIS
-              </div>
-              <p className="mt-1 text-xs text-muted">Nominal sudah terisi.</p>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={qrisDataUrl}
-                alt="Kode QRIS pembayaran pesanan"
-                className="mx-auto mt-3 h-auto w-full max-w-[280px] rounded border border-line bg-white p-2"
-              />
-              {qrisExpiresAt ? <p className="mt-2 text-2xs text-muted">Berlaku sampai {formatDateTime(qrisExpiresAt)}</p> : null}
-            </section>
+          ) : vaPanel ? vaPanel : qrisDataUrl ? (
+            <PayTicket channel="QRIS" amount={totals.totalIdr} image={qrisDataUrl} expires={qrisExpiresAt}/>
           ) : paymentMethod === "cash" ? (
             <section className="rounded border border-line bg-white p-4">
               <div className="flex items-center gap-2 text-sm font-semibold text-ink">

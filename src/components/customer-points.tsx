@@ -379,7 +379,7 @@ export function CustomerPoints({
                                   if (
                                     (url.protocol !== "https:" &&
                                       url.origin !== location.origin) ||
-                                    url.pathname !== "/order/" + slug ||
+                                    !["/order/" + slug, "/order/" + slug + "/survei"].includes(url.pathname) ||
                                     !key ||
                                     !/^([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i.test(
                                       key,

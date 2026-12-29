@@ -1,5 +1,5 @@
 import "server-only";
-import { merchantAccess } from "@/lib/payments/billing";
+import { merchantAccess,banks,checkout } from "@/lib/payments/billing";
 import { getPaymentAvailability } from "@/lib/payments";
 import { logBinderPayFailure, prepareQrisPayment } from "@/lib/payments/qris";
 import { checkOfflineQueueAge, type OfflineQueueRejection } from "@/lib/offline/age";
@@ -84,6 +84,8 @@ export async function submitPosOrder(
       };
     }
   }
+  const va=banks.safeParse(data.payment.method)
+  if(va.success&&(!data.branchId||!(await merchantAccess(createAdminClient(),context.tenant.id,data.branchId))?.va))return {ok:false,error:"Virtual Account tidak tersedia untuk cabang ini."}
   if (data.payment.method === "qris" && (!getPaymentAvailability().enabled || !data.branchId || !(await merchantAccess(createAdminClient(),context.tenant.id,data.branchId))?.qris)) {
     return { ok: false, error: "QRIS belum aktif. Gunakan tunai atau bayar belakangan." };
   }
@@ -102,7 +104,7 @@ export async function submitPosOrder(
     p_actor_user_id: context.user.id,
     p_actor_role: context.membership.role,
     p_idempotency_key: data.idempotencyKey,
-    p_payment_method: data.payment.method === "qris" ? null : data.payment.method,
+    p_payment_method: va.success||data.payment.method === "qris" ? null : data.payment.method,
     p_payment_provider: null,
     p_payment_reference: null,
   });
@@ -113,6 +115,13 @@ export async function submitPosOrder(
   const order = result as RpcOrderResult;
   let warning: string | null = null;
 
+  if(va.success&&data.branchId&&!order.paid){
+    try{
+      const {data:verified}=await admin.from("orders").select("total_idr").eq("tenant_id",context.tenant.id).eq("branch_id",data.branchId).eq("source","pos").eq("id",order.order_id).single()
+      if(!verified)throw Error("ORDER_SCOPE")
+      await checkout(admin,context.tenant.id,null,null,order.order_id,va.data,Number(verified.total_idr),data.branchId)
+    }catch{warning="Pesanan tersimpan. VA belum dapat diterbitkan. Periksa status sebelum membayar."}
+  }
   if (data.payment.method === "qris" && !order.paid) {
     try {
       await prepareQrisPayment({

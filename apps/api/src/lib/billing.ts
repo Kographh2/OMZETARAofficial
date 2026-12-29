@@ -33,12 +33,18 @@ export function billingConfig() {
   return base;
 }
 
+export async function channelCare(db:SupabaseClient){
+ const {data,error}=await db.from("channel_maintenance").select("qris,va,retail").single()
+ return error||!data?{qris:true,va:true,retail:true}:{qris:!!data.qris,va:!!data.va,retail:!!data.retail}
+}
+
 export async function merchantAccess(db:SupabaseClient,t:string,b:string|null=null,withKey=false){
  const base=billingConfig()
  if(!base || !z.string().uuid().safeParse(t).success)return null
  const {data,error}=await db.rpc("payment_channels",{t,b,with_key:withKey})
  if(error||!data||(!data.main&&(!data.partner||(withKey&&!data.key)||data.partner===base.partnerId)))return null
- const flags={qris:data.qris===true,va:data.va===true,main:data.main===true}
+ const care=await channelCare(db)
+ const flags={qris:data.qris===true&&!care.qris,va:data.va===true&&!care.va,main:data.main===true,care}
  const config=withKey?(data.main?base:{...base,partnerId:String(data.partner),privateKey:normalizePem(data.key,"PRIVATE")}):null
  return {...flags,config,environment:base.environment}
 }
@@ -67,6 +73,10 @@ export async function checkout(
   branch:string|null=null,
 ) {
   const ch = order ? banks.parse(channel) : channels.parse(channel);
+  if(!order&&ch!=="FREE"){
+    const care=await channelCare(db)
+    if(care[ch==="QRIS"?"qris":banks.safeParse(ch).success?"va":"retail"])throw Error("CHANNEL_MAINTENANCE")
+  }
   const access=order?await merchantAccess(db,t,branch,true):null
   const config = order?(access?.va?access.config:null):billingConfig();
   if (ch !== "FREE" && !config) throw Error("UNAVAILABLE");

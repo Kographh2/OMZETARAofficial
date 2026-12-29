@@ -5,7 +5,7 @@ import { Camera } from "@/components/qr-camera";
 import { QueueBoard, type Board } from "@/components/queue-live";
 import { chime } from "@/components/payment-sound";
 import { useEffect, useState } from "react";
-import QRCode from "qrcode";
+import {brandedQr} from "@/lib/branded-qr";
 import { CircleCheck } from "lucide-react";
 
 type View = {
@@ -75,11 +75,7 @@ export default function Screen({ platform }: { platform: View["platform"] }) {
           )
             throw Error();
           if (previous !== data.content) {
-            image = await QRCode.toDataURL(data.content, {
-              width: 720,
-              margin: 4,
-              errorCorrectionLevel: "M",
-            });
+            image = await brandedQr(data.content);
             previous = data.content;
           }
           data.image = image;

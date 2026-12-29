@@ -1,12 +1,14 @@
 import Link from "next/link";
-import QRCode from "qrcode";
+import {brandedQr} from "@/lib/branded-qr";
 import { redirect } from "next/navigation";
 
 import { requireTenantAdmin } from "@/lib/tenant";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getPublicPlans } from "@/lib/public-data";
 import { formatIDR, formatDateTime } from "@/lib/utils";
-import { checkout } from "@/lib/payments/billing";
+import {CheckInvoice} from "./check-invoice"
+import {PayTicket,PayChoices} from "@/components/pay-ticket"
+import { checkout,channelCare } from "@/lib/payments/billing";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { rateLimit } from "@/lib/rate-limit";
 
@@ -39,6 +41,7 @@ export default async function Page({
   if (c.user.id !== c.tenant.owner_user_id)
     return <p>Hanya pemilik toko yang dapat memesan lisensi.</p>;
   const db = createAdminClient();
+  const care=await channelCare(db)
   const [plans, s, claim, last] = await Promise.all([
     getPublicPlans(),
     db
@@ -85,7 +88,7 @@ export default async function Page({
   const paid = x?.state === "paid" && x.id === q.invoice;
   const img =
     pending && x.channel === "QRIS" && x.code
-      ? await QRCode.toDataURL(x.code, { width: 320, margin: 4 })
+      ? await brandedQr(x.code)
       : null;
   return (
     <div className="mx-auto max-w-4xl space-y-5 py-4">
@@ -104,6 +107,7 @@ export default async function Page({
           Tagihan belum dapat dikonfirmasi. Periksa status sebelum mencoba lagi.
         </p>
       )}
+      {!paid&&!pending&&x?.id===q.invoice&&x?.expires&&Date.parse(x.expires)<=Date.now()&&<p role="status" className="rounded border p-4">Tagihan kedaluwarsa. Jika sudah membayar, periksa status sebelum memesan ulang.</p>}
       {paid ? (
         <div className="card-base space-y-4 p-6">
           <p>
@@ -119,6 +123,7 @@ export default async function Page({
         </div>
       ) : pending ? (
         <div className="card-base space-y-4 p-6">
+          <CheckInvoice/>
           <strong>
             {list.find((p) => p.id === x.plan_id)?.name} · {x.channel}
           </strong>
@@ -126,37 +131,7 @@ export default async function Page({
             <p>Menyiapkan tagihan. Periksa kembali dalam beberapa saat.</p>
           ) : (
             <>
-              {!x.live && (
-                <p role="alert">
-                  SANDBOX · Jangan gunakan uang asli. Lisensi tidak akan
-                  diaktifkan.
-                </p>
-              )}
-              <h2 className="text-2xl font-semibold">
-                {formatIDR(x.expected)}
-              </h2>
-              {img ? (
-                <img src={img} width={280} height={280} alt="QRIS lisensi" />
-              ) : (
-                <>
-                  <p>
-                    {["INDOMARET", "ALFAMART"].includes(x.channel)
-                      ? "Tunjukkan kode ini kepada kasir gerai"
-                      : "Transfer ke nomor Virtual Account berikut"}
-                  </p>
-                  <strong className="block break-all text-xl tracking-wide">
-                    {x.code}
-                  </strong>
-                  <p>
-                    Biaya kanal {formatIDR(x.fee)}. Cocokkan total akhir di bank
-                    atau gerai.
-                  </p>
-                </>
-              )}
-              <p>
-                Berlaku hingga {formatDateTime(x.expires)}. Jika sudah membayar,
-                jangan bayar ulang.
-              </p>
+              <PayTicket channel={x.channel} amount={x.expected} code={x.code} image={img} fee={x.fee} expires={x.expires} live={x.live}/>
             </>
           )}
           <a
@@ -210,23 +185,7 @@ export default async function Page({
                 <input type="hidden" name="channel" value="FREE" />
               </>
             ) : (
-              <label className="block">
-                Metode pembayaran
-                <select name="channel" className="input-base mt-2">
-                  <option>QRIS</option>
-                  <optgroup label="Virtual Account">
-                    {["PERMATA", "BRI", "MANDIRI", "BNI", "BNC"].map((b) => (
-                      <option key={b} value={b}>
-                        {b === "BNC" ? "NeoBank" : b} VA
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Gerai ritel">
-                    <option>ALFAMART</option>
-                    <option>INDOMARET</option>
-                  </optgroup>
-                </select>
-              </label>
+              <PayChoices care={care}/>
             )}
             <div className="flex justify-between border-t border-line pt-4 font-semibold">
               Total lisensi<span>{formatIDR(free ? 0 : p.price_idr)}</span>
@@ -241,7 +200,7 @@ export default async function Page({
                 ? "Sekali per pemilik. Tidak ada perpanjangan otomatis."
                 : "Biaya VA atau gerai mengikuti kanal pembayaran. Lisensi aktif setelah pembayaran terverifikasi."}
             </p>
-            <SubmitButton className="w-full" pendingLabel="Memproses…">
+            <SubmitButton disabled={!free&&care.va&&care.qris&&care.retail} className="w-full" pendingLabel="Memproses…">
               {free ? "Aktifkan Growth Rp0" : "Buat tagihan"}
             </SubmitButton>
           </form>

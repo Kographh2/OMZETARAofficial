@@ -547,7 +547,7 @@ export interface PosOrderInput {
   }[];
   idempotencyKey: string;
   payment: {
-    method: "cash" | "qris" | "unpaid";
+    method: Exclude<PublicPaymentMethod,"counter_qris"> | "unpaid";
     cashReceivedIdr?: number;
   };
 }

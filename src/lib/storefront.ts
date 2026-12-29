@@ -65,6 +65,7 @@ export interface PublicStore {
   estimatedNotice: string | null;
   pointsEnabled?: boolean;
   vaAvailable?:boolean;
+  care?:{va:boolean;qris:boolean};
   qrisAvailable: boolean;
 }
 
@@ -228,6 +229,7 @@ export async function getPublicStore(slugInput: string): Promise<PublicStoreResu
       closedReason,
       estimatedNotice: null,
       pointsEnabled: points?.enabled===true,
+      care:accessPay?.care,
       vaAvailable:!!accessPay?.va,
       qrisAvailable: !!accessPay?.qris,
     },

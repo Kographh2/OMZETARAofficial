@@ -22,7 +22,7 @@ export async function staffPoints(input: PointRequest): Promise<PointResult> {
     .strict()
     .parse(input);
   if (!rateLimit("passes:" + ctx.user.id, 60, 60000).ok) throw Error("Limit");
-  const { data, error } = await createAdminClient().rpc("point_staff", {
+  const { data, error } = await createAdminClient().rpc(op==="receipt"?"receipt_info":"point_staff", {
     t: ctx.tenant.id,
     actor: ctx.user.id,
     branch: null,

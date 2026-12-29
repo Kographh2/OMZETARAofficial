@@ -5,6 +5,7 @@ import { Card, CardHeader, Field, PageHeader } from "@/components/ui/layout";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireSuperAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
+import {ChannelCare} from "./channel-care"
 import { Progress } from "./progress";
 import { progressSchema } from "@/lib/maintenance";
 import { configureMaintenance, publishNews } from "./actions";
@@ -45,10 +46,10 @@ async function readSettings() {
 export default async function MaintenancePage({
   searchParams,
 }: {
-  searchParams: Promise<{ result?: string }>;
+  searchParams: Promise<{ result?: string;care?:string }>;
 }) {
   await requireSuperAdmin();
-  const [row, { result }] = await Promise.all([readSettings(), searchParams]);
+  const [row, { result,care }] = await Promise.all([readSettings(), searchParams]);
   const header = (
     <PageHeader
       title="Pemeliharaan platform"
@@ -127,6 +128,7 @@ export default async function MaintenancePage({
                       : "Penyimpanan belum dapat dikonfirmasi. Periksa pengaturan tersimpan sebelum mencoba lagi."}
         </Alert>
       )}
+      <ChannelCare result={care}/>
       <form
         action={configureMaintenance}
         key={row.maintenance_revision}

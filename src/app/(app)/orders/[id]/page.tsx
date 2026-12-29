@@ -6,6 +6,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CreditCard, ExternalLink, MonitorSmartphone, Printer, ReceiptText } from "lucide-react";
+import {PayTicket} from "@/components/pay-ticket"
+import {channelCare} from "@/lib/payments/billing"
+import {brandedQr} from "@/lib/branded-qr";
 import QRCode from "qrcode";
 import { Alert, Badge } from "@/components/ui/feedback";
 import { ButtonLink } from "@/components/ui/button";
@@ -95,8 +98,11 @@ export default async function OrderDetailPage({
     Number.isFinite(latestQrisExpiry) &&
     latestQrisExpiry > Date.now() + 30_000;
   const {data:counter}=order.source==="self_order"?await createAdminClient().from("counter_orders").select("order_id").eq("tenant_id",context.tenant.id).eq("order_id",order.id).maybeSingle():{data:null};
-  const counterQris=Boolean(counter)&&settlementCalendar().paused&&getPaymentAvailability().enabled;
-  const canRetryQris = (!counter||counterQris)&&
+  const va=latestPayment?.payment_method==="va"&&latestPayment.status==="awaiting_customer"&&!isPaid&&order.status!=="cancelled"?latestPayment.metadata?.va as {expected:number;code:string;fee:number;live:boolean;expires:string}|undefined:null
+  const vaPanel=va?<PayTicket channel={String(latestPayment?.metadata?.channel)} amount={va.expected} code={va.code} fee={va.fee} expires={va.expires} live={va.live}/>:null
+  const care=await channelCare(createAdminClient())
+  const counterQris=!care.qris&&!va&&Boolean(counter)&&settlementCalendar().paused&&getPaymentAvailability().enabled;
+  const canRetryQris = !care.qris&&!va&&(!counter||counterQris)&&
     !isPaid &&
     context.access.canWrite &&
     order.status !== "cancelled" &&
@@ -109,11 +115,7 @@ export default async function OrderDetailPage({
         ? qrisDetailsFromMetadata(latestPayment.metadata)
         : null;
     const qrisDataUrl = qris?.content
-      ? await QRCode.toDataURL(qris.content, {
-          width: 420,
-          margin: 1,
-          color: { dark: "#1D1B18", light: "#FFFFFF" },
-        }).catch(() => null)
+      ? await brandedQr(qris.content).catch(() => null)
       : null;
     const orderQrDataUrl =
       !isPaid && latestPayment?.payment_method === "cash"
@@ -217,6 +219,7 @@ export default async function OrderDetailPage({
           }}
           paymentMethod={latestPayment?.payment_method ?? null}
           paymentStatus={latestPayment?.status ?? null}
+          vaPanel={vaPanel}
           qrisDataUrl={qrisDataUrl}
           qrisExpiresAt={qris?.expiresAt ?? null}
           orderQrDataUrl={orderQrDataUrl}
@@ -229,7 +232,8 @@ export default async function OrderDetailPage({
 
   return (
     <>
-      <PaymentSound id={order.id} paid={isPaid} paidAt={order.paid_at??paidPayment?.paid_at} watch={order.status!=="cancelled"&&latestPayment?.payment_method==="qris"}/>
+      <PaymentSound id={order.id} paid={isPaid} paidAt={order.paid_at??paidPayment?.paid_at} watch={order.status!=="cancelled"&&(!!va||latestPayment?.payment_method==="qris")}/>
+      {vaPanel}
       <PageHeader
         title={queueNumber?order.order_number+" · Antrean "+queueNumber:order.order_number}
         breadcrumb={

@@ -44,6 +44,7 @@ const NAV: NavGroup[] = [
     items: [
       { href: "/dashboard", label: "Ringkasan", icon: LayoutDashboard },
       { href: "/pos", label: "Kasir", icon: ShoppingCart, cashierHidden: false },
+      { href: "/survei",label:"Survei pelanggan",icon: Gift,adminOnly:true },
       { href: "/points", label: "Poin pelanggan", icon: Gift },
       { href: "/orders", label: "Pesanan", icon: ClipboardList },
       { href: "/scanner", label: "Pemindai", icon: QrCode },

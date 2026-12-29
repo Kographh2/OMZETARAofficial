@@ -38,6 +38,7 @@ export const RESERVED_SLUGS = [
   "pricing",
   "lisensi",
   "pembayaran",
+  "survei",
   "features",
   "faq",
   "contact",

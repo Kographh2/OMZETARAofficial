@@ -31,7 +31,7 @@ describe("Metode pembayaran OMZETARA", () => {
       .mockResolvedValueOnce({
         data: { main: false, partner: "other", va: true },
       });
-    const db = { rpc } as unknown as Parameters<typeof merchantAccess>[0];
+    const db = { rpc,from:()=>({select:()=>({single:async()=>({data:{qris:false,va:false}})})}) } as unknown as Parameters<typeof merchantAccess>[0];
     expect(billingConfig()).toBe(cfg);
     expect(await merchantAccess(db, id, null, true)).toMatchObject({
       config: cfg,
@@ -41,6 +41,11 @@ describe("Metode pembayaran OMZETARA", () => {
     expect(await merchantAccess(db, id)).toBeNull();
     expect(await merchantAccess(db, id, null, true)).toBeNull();
   });
+  it.each([[true,false],[false,true],[true,true]])("menjeda QRIS %s dan VA %s secara terpisah",async(qris,va)=>{
+    vi.spyOn(provider,"getBinderPayConfig").mockReturnValue({partnerId:"owner",baseUrl:"https://api-sandbox.binderpay.id",channelId:"QRIS",privateKey:"test",publicKey:"test",environment:"sandbox"})
+    const db={rpc:async()=>({data:{main:true,va:true,qris:true}}),from:()=>({select:()=>({single:async()=>({data:{qris,va,retail:false}})})})} as unknown as Parameters<typeof merchantAccess>[0]
+    expect(await merchantAccess(db,"ab190def-1789-485a-ac4e-29a5db058cd7")).toMatchObject({qris:!qris,va:!va})
+  })
   it.each(["ALFAMART", "INDOMARET"])(
     "menyediakan %s hanya untuk lisensi",
     (name) => {

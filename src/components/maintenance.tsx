@@ -200,11 +200,7 @@ export function StatusPage({
                 Opsi akun
               </a>
             )
-          ) : (
-            <a href="/login" className="text-sm underline">
-              Masuk sebagai Admin OMZETARA
-            </a>
-          )}
+          ) : null}
           {state && !state.web && (
             <Link prefetch={false} href="/" className="text-sm underline">
               Buka beranda

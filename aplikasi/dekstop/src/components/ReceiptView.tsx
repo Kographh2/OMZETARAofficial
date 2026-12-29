@@ -38,17 +38,18 @@ export function ReceiptView({
   const payments = order.payments ?? [];
   const payment = payments.find((row) => row.status === "paid") ?? payments[0];
   const split = order.paid_at ? splitAmounts(payment) : null;
+  const [ready,prepared]=useState("")
   const [printError, setPrintError] = useState("");
   const tenant = cashier.tenant.id;
   useEffect(() => {
-    if (import.meta.env.MODE === "tablet") return;
+    if (import.meta.env.MODE === "tablet" || (order.paid_at && ready!==order.id)) return;
     const frame = requestAnimationFrame(() => {
       if (shouldPrint(order, lastSettlement(), autoPrintEnabled(tenant))) {
         setPrintError(printReceipt());
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [order, tenant]);
+  }, [order, tenant,ready]);
   const cashReceived =
     payment?.metadata && typeof payment.metadata.cash_received_idr === "number"
       ? Number(payment.metadata.cash_received_idr)
@@ -66,37 +67,32 @@ export function ReceiptView({
         <Button variant="primary" onClick={onNew}>
           Transaksi baru
         </Button>
-        <Button variant="ghost" onClick={() => setPrintError(printReceipt())}>
+        <Button variant="ghost" disabled={paid&&ready!==order.id} onClick={() => setPrintError(printReceipt())}>
           Cetak struk
         </Button>
       </div>
 
       {printError && <p role="alert" className="no-print">{printError}</p>}
       <Card id="receipt-print" className="receipt">
-        <div className="receipt-head">
-          <div>
-            <img src={logo} width="136" alt="OMZETARA"/>
-            <small>{cashier.tenant.name}</small>
-          </div>
-          <div>
-            <strong>Struk</strong>
-            <small>{cashier.branch?.name ?? "-"}</small>
-          </div>
+        <div style={{textAlign:"center",paddingBlock:10}}>
+          <img src={logo} width="110" alt="OMZETARA" style={{margin:"0 auto 8px",filter:"grayscale(1) contrast(2)"}}/>
+          <h2 style={{margin:0,fontSize:20}}>{cashier.tenant.name}</h2>
+          <div>{cashier.branch?.name}</div>
         </div>
-
-        <h2 style={{borderBlock:"1px dashed currentColor",paddingBlock:10,letterSpacing:1}}>{order.order_number}</h2>
-        {paid&&<strong style={{display:"inline-block",padding:"4px 10px",border:"2px solid currentColor",letterSpacing:2}}>LUNAS · {method.toUpperCase()}</strong>}
+        <div style={{borderBlock:"1px dashed",paddingBlock:10}}>
+        <b>{order.order_number}</b>
+        <div>{order.source==="self_order"?"Pesanan online":"Kasir"} · {method.toUpperCase()}</div>
+        <div>{formatDateTime(order.created_at)} · {paid?"LUNAS":order.status}</div>
+        </div>
         {ticket&&<h2>Antrean {ticket}</h2>}
-        <p className="muted">
-          {formatDateTime(order.created_at)} • {paid ? "Lunas" : order.status}
-        </p>
+
 
         <table className="receipt-table">
           <tbody>
             {items.map((item) => (
               <tr key={item.id}>
-                <td>
-                  {item.quantity} x {item.product_name ?? item.product_id}
+                <td style={{width:"3ch",verticalAlign:"top"}}>{item.quantity}×</td><td style={{textAlign:"left",overflowWrap:"anywhere"}}>
+                  {item.product_name ?? "Produk"}
                 </td>
                 <td>
                   <Rupiah value={item.total_idr} />
@@ -106,6 +102,7 @@ export function ReceiptView({
           </tbody>
         </table>
 
+        <p style={{borderBlock:"1px dashed",paddingBlock:6}}>{items.reduce((n,i)=>n+Number(i.quantity),0)} item</p>
         <div className="receipt-totals">
           <div>
             <span>Subtotal</span>
@@ -166,14 +163,12 @@ export function ReceiptView({
           ) : null}
         </div>
 
-        <p>
-          Metode pembayaran: <strong>{method}</strong>
-        </p>
+        <p style={{textAlign:"center",marginTop:12}}>Terima kasih atas kunjungan Anda.</p>
         {payment?.paid_at ? <p>Dibayar pada: {formatDateTime(payment.paid_at)}</p> : null}
 
-        {paid&&<PointTools scanner={read=><ScreenScan auth={{mid,token,tenantId:cashier.tenant.id}} kind="member" read={read}/>} call={call} base={__MENU_BASE__} oid={order.id}/>}
+        {paid&&<PointTools key={order.id} onReady={prepared} scanner={read=><ScreenScan auth={{mid,token,tenantId:cashier.tenant.id}} kind="member" read={read}/>} call={call} base={__MENU_BASE__} oid={order.id}/>}
         {paid&&order.source==="self_order"&&payment?.metadata?.counter_only===true&&<Advance auth={{token,tenantId:cashier.tenant.id}} num={order.order_number} id={order.id} initial={order.status}/>}
-        <p className="fineprint">Terima kasih sudah berbelanja. Sampai jumpa lagi!</p>
+        <p className="fineprint" style={{textAlign:"center"}}>Urusan jualan, beres. · OMZETARA</p>
       </Card>
     </main>
   );

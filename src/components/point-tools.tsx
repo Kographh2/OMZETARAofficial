@@ -9,6 +9,7 @@ export type PointRequest = {
 export type PointResult = {
   ok?: boolean;
   enabled?: boolean;
+  survey?: string;
   claim?: string;
   points?: number;
   credited?: boolean;
@@ -20,10 +21,11 @@ export type PointCall = (input: PointRequest) => Promise<PointResult>;
 export function PointTools({
   call,
   oid,
-  scanner,base = "",
+  scanner,base = "",onReady,
 }: {
   call: PointCall;
   oid?: string;
+  onReady?:(id:string)=>void;
   scanner?:(read:(pass:string)=>void)=>React.ReactNode; base?: string;
 }) {
   const [data, set] = useState<PointResult>(),
@@ -36,32 +38,30 @@ export function PointTools({
     let alive = true;
     call({ op: "receipt", oid })
       .then(async (result) => {
-        const url = result.claim
+        const target=base.replace(/\/$/,"")+"/order/"+result.slug
+        const url = result.survey||result.claim
           ? await QRCode.toDataURL(
-              base.replace(/\/$/, "") +
-                "/order/" +
-                result.slug +
-                "#claim=" +
-                result.claim,
+              target+(result.survey?"/survei?t="+result.survey:"")+(result.claim?"#claim="+result.claim:""),
               { width: 300, margin: 4 },
             )
           : "";
         if (alive) {
           set(result);
           image(url);
+          if(!url)onReady?.(oid);
         }
       })
       .catch(() => {
-        if (alive) say("Poin struk tidak tersedia.");
+        if (alive){say("QR struk tidak tersedia. Muat ulang sebelum mencetak.");onReady?.(oid)}
       });
     return () => {
       alive = false;
     };
-  }, [oid, base, call]);
+  }, [oid, base, call,onReady]);
   if (oid && !data?.credited && !qr)
     return (
-      <small className="no-print">
-        {message || (!data ? "Memuat poin…" : "")}
+      <small className="no-print" data-preparing-receipt={!message&&!data?"true":undefined}>
+        {message || (!data ? "Menyiapkan struk…" : "")}
       </small>
     );
   return (
@@ -76,9 +76,8 @@ export function PointTools({
     >
       {oid ? (
         <>
-          <b style={{ letterSpacing: 1 }}>
-            {data?.credited ? "POIN MASUK" : "KLAIM POIN"} · +{data?.points}
-          </b>
+          {data?.credited&&<b>POIN MASUK · +{data.points}</b>}
+          {qr&&<div style={{fontWeight:700,fontSize:13}}>{data?.survey?"Survei kepuasan":""}{data?.claim?(data?.survey?" & ":"")+"Klaim "+data.points+" poin":""}</div>}
           {qr && (
             <>
               <img
@@ -89,12 +88,12 @@ export function PointTools({
                   margin: "auto",
                 }}
                 src={qr}
-                alt="QR klaim poin"
+                alt="QR layanan struk" onLoad={()=>onReady?.(oid)} onError={()=>onReady?.(oid)}
               />
               <small>
                 Pindai dengan kamera HP
                 <br />
-                Sekali pakai · 7 hari sejak lunas<br/><span style={{overflowWrap:"anywhere"}}>Kode klaim {data?.claim}</span>
+                Berlaku 7 hari sejak lunas{data?.claim&&<><br/><span style={{overflowWrap:"anywhere"}}>Kode klaim {data.claim}</span></>}
               </small>
             </>
           )}
@@ -102,7 +101,7 @@ export function PointTools({
       ) : (
         <b>Tukar hadiah pelanggan</b>
       )}
-      {(!oid || qr) && (
+      {(!oid || data?.claim) && (
         <form
           className="no-print"
           style={{
@@ -128,8 +127,8 @@ export function PointTools({
               }
               if (!v.ok && !v.title) throw Error();
               if (oid) {
-                set({ ...v, credited: true });
-                image("");
+                set({ ...data,...v,claim:undefined,credited:true });
+                image(data?.survey?await QRCode.toDataURL(base.replace(/\/$/,"")+"/order/"+data.slug+"/survei?t="+data.survey,{width:300,margin:4}):"");
               } else if (v.ok) {
                 set(undefined);
                 code("");

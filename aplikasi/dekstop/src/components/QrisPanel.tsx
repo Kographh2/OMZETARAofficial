@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import QRCode from "qrcode";
+import {brandedQr} from "../../../../src/lib/branded-qr";
 import { api } from "../lib/api/api";
 import { paymentState, validateTicket } from "../lib/pos/qris";
 import { formatRupiah } from "../lib/format";
@@ -53,11 +53,7 @@ export function QrisPanel({
         if (stopped) return;
         validateTicket(ticket, order, cashPortion);
         setCash(ticket.cashPortionIdr ?? 0);
-        const image = await QRCode.toDataURL(ticket.content, {
-          width: 640,
-          margin: 4,
-          errorCorrectionLevel: "M",
-        });
+        const image = await brandedQr(ticket.content);
         if (stopped) return;
         const expires = Date.parse(ticket.expiresAt);
         show({

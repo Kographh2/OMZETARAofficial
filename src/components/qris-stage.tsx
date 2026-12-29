@@ -1,5 +1,6 @@
 "use client";
 import { Promotion } from "./queue-board";
+import {PayLogo} from "./pay-ticket"
 import { QrisItems, type DisplayLine } from "./qris-items";
 import "./qris-stage.css";
 
@@ -32,7 +33,7 @@ export function QrisStage({ playlist, promo, sale }: {
           {timedOut ? <strong>Kode kedaluwarsa. Tunggu konfirmasi kasir.</strong>
           : !sale.image || sale.amount == null ? <strong>Menyiapkan QRIS…</strong>
           : <>
-            <span>Bayar dengan QRIS</span>
+            <PayLogo code="QRIS"/>
             <h1>Rp{sale.amount.toLocaleString("id-ID")}</h1>
             {sale.sandbox && <b>SANDBOX · Jangan bayar dengan uang asli</b>}
             <img src={sale.image} alt="QRIS pembayaran" />

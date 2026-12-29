@@ -49,7 +49,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         </div>
       </div>
       <main className="mx-auto max-w-3xl px-4 py-8">
-        <div className="receipt-print mx-auto max-w-[80mm] rounded border border-line bg-white p-4 text-ink shadow-panel">
+        <div className="receipt-print font-mono mx-auto max-w-[80mm] rounded border border-line bg-white p-4 text-ink shadow-panel">
           <div className="text-center">
             {logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -75,7 +75,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
               return (
                 <div key={item.id}>
                   <div className="flex justify-between gap-3">
-                    <span className="min-w-0">{item.product_name_snapshot} × {Number(item.quantity)}</span>
+                    <span className="w-6 shrink-0">{Number(item.quantity)}×</span><span className="min-w-0 flex-1 break-words">{item.product_name_snapshot}</span>
                     <span className="shrink-0 tabular-nums">{formatIDR(item.line_total_idr)}</span>
                   </div>
                   {options.length > 0 ? (
@@ -89,12 +89,12 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           </div>
 
           <div className="mt-3 space-y-1 border-t border-dashed border-line pt-2 text-2xs">
-            <div className="flex justify-between"><span className="text-muted">Subtotal</span><span className="tabular-nums">{formatIDR(order.subtotal_idr)}</span></div>
+            <div className="flex justify-between"><span className="text-muted">Subtotal · {items.reduce((n,i)=>n+Number(i.quantity),0)} item</span><span className="tabular-nums">{formatIDR(order.subtotal_idr)}</span></div>
             {order.discount_idr > 0 ? <div className="flex justify-between"><span className="text-muted">Diskon</span><span className="tabular-nums">−{formatIDR(order.discount_idr)}</span></div> : null}
             {order.service_charge_idr > 0 ? <div className="flex justify-between"><span className="text-muted">Service</span><span className="tabular-nums">{formatIDR(order.service_charge_idr)}</span></div> : null}
-            {order.tax_idr > 0 ? <div className="flex justify-between"><span className="text-muted">Pajak (1%)</span><span className="tabular-nums">{formatIDR(order.tax_idr)}</span></div> : null}
+            {order.tax_idr > 0 ? <div className="flex justify-between"><span className="text-muted">Pajak</span><span className="tabular-nums">{formatIDR(order.tax_idr)}</span></div> : null}
             {order.platform_fee_idr > 0 ? <div className="flex justify-between"><span className="text-muted">Biaya platform</span><span className="tabular-nums">{formatIDR(order.platform_fee_idr)}</span></div> : null}
-            <div className="flex justify-between border-y-2 border-current py-2 text-base font-bold"><span>TOTAL</span><span className="tabular-nums">{formatIDR(order.total_idr)}</span></div>
+            <div className="flex justify-between border-y-2 border-current py-2 text-base font-bold"><span>Total akhir</span><span className="tabular-nums">{formatIDR(order.total_idr)}</span></div>
           </div>
 
           <div className="mt-2 border-t border-dashed border-line pt-2 text-2xs">
@@ -105,11 +105,12 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
             )}
           </div>
 
-          {paid&&order.paid_at&&<PointTools call={staffPoints} oid={order.id} base={getAppUrl()}/>}
+
           {order.notes ? <p className="mt-2 text-[10px] leading-4 text-muted">Catatan: {order.notes}</p> : null}
           <p className="mt-3 text-center text-[10px] leading-4 text-muted">
             {context.settings?.receipt_footer || "Terima kasih telah berbelanja."}
           </p>
+          {paid&&order.paid_at&&<PointTools call={staffPoints} oid={order.id} base={getAppUrl()}/>}
           <p className="mt-1 text-center text-[9px] text-muted">Dicetak dari OMZETARA · {formatDateTime(new Date())}</p>
         </div>
         <div className="no-print mt-4 flex justify-center opacity-60">

@@ -57,6 +57,7 @@ supabase/.branches/
 !/supabase/migrations/0034_billing.sql
 !/supabase/migrations/0035_manual_transfer.sql
 !/supabase/migrations/0036_merchant_channels.sql
+!/supabase/migrations/0037_payment_care.sql
 *.key
 *.key.pub
 

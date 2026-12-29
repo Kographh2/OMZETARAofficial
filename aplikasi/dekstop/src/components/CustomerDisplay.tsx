@@ -1,3 +1,4 @@
+import {PayLogo} from "../../../../src/components/pay-ticket"
 import {QrisStage} from "../../../../src/components/qris-stage";
 import {QueueBoard,type Board} from "../../../../src/components/queue-live";
 import { useEffect, useRef, useState } from "react";
@@ -132,7 +133,7 @@ export function QrImage({ qr, now }: { qr: QrView; now: number }) {
       )}
       {seconds > 0 ? (
         <>
-          <img src={qr.image} alt="QRIS pembayaran pesanan" />
+          <PayLogo code="QRIS"/><img src={qr.image} alt="QRIS pembayaran pesanan" />
           <p>Pindai QRIS dengan aplikasi pembayaran</p>
           <small>
             Berlaku {Math.floor(seconds / 60)}:

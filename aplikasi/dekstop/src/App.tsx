@@ -461,7 +461,7 @@ export default function App() {
     setScreen("receipt");
   };
 
-  const [picker,setPicker]=useState<{va:boolean;qris:boolean}|null>(null)
+  const [picker,setPicker]=useState<{va:boolean;qris:boolean;care?:{va:boolean;qris:boolean}}|null>(null)
   const startCheckout = async (choice:"cash"|"qris",selected?:string) => {
     if (!cashier?.branch || cart.length === 0 || busy) return;
     setNotice(null);
@@ -482,10 +482,10 @@ export default function App() {
     if(choice==="qris"){
       try{
         const available=await api.qrisAvailability(token,cashier.tenant.id);
-        if(selected===undefined){setPicker({va:!!available.va,qris:available.qris!==false});setBusy(false);return}
+        if(selected===undefined){setPicker({care:available.care,va:!!available.va,qris:available.qris!==false});setBusy(false);return}
         if(!selected&&available.qris===false){setCheckoutError("QRIS tidak tersedia.");setBusy(false);return}
         if(selected&&!available.va){setCheckoutError("VA tidak tersedia.");setBusy(false);return}
-        if(available.environment==="sandbox" && !window.confirm("Mode sandbox. QRIS hanya untuk pengujian, tanpa uang asli. Lanjutkan?")) {
+        if(available.environment==="sandbox" && !window.confirm("Mode sandbox. Pembayaran ini hanya untuk pengujian, tanpa uang asli. Lanjutkan?")) {
           setBusy(false);
           return;
         }
@@ -732,7 +732,7 @@ export default function App() {
   </>;
   return (
     <div className="app-shell">
-      {picker&&<OnlinePicker qris={picker.qris} va={picker.va} close={()=>setPicker(null)} select={b=>{setPicker(null);void startCheckout("qris",b)}}/>}
+      {picker&&<OnlinePicker care={picker.care} qris={picker.qris} va={picker.va} close={()=>setPicker(null)} select={b=>{setPicker(null);void startCheckout("qris",b)}}/>}
       <MaintenanceNotice accessToken={tokens?.accessToken} />
       {(screen!=="cashier"||pendingOrder)&&<Release compact blocked={Boolean(pendingOrder)||busy||loginBusy||paying||cart.length>0}/>}
       {pairing.popup}{queuePair.popup}

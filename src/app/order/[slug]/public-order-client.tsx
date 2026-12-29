@@ -1,4 +1,5 @@
 "use client";
+import {PayLogo,bankNames} from "@/components/pay-ticket"
 import {CustomerPoints} from "@/components/customer-points";
 import {OrderLayer} from "./order-layer";
 
@@ -142,6 +143,8 @@ function CartPanel({
   onSubmit,
   onQuantityChange,
 }: CartPanelProps) {
+  const [editingMethod,editMethod]=useState(true)
+  const choose=(method:PublicPaymentMethod)=>{onChoosePayment(method);editMethod(false)}
   const orderTypes = [
     store.settings.allow_dine_in ? { value: "dine_in" as const, label: "Makan di tempat" } : null,
     store.settings.allow_takeaway ? { value: "takeaway" as const, label: "Bawa pulang" } : null,
@@ -210,23 +213,26 @@ function CartPanel({
 
           <div>
             <p className="mb-1.5 text-2xs font-medium uppercase tracking-wider text-muted">Pembayaran</p>
+            {!editingMethod&&online?<div className="flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm">
+              {paymentMethod==="cash"?"Tunai":paymentMethod in bankNames?<span className="flex items-center gap-1"><PayLogo code={paymentMethod}/> VA</span>:<span className="flex items-center gap-1"><PayLogo code="QRIS"/>{paymentMethod==="counter_qris"?"di kasir":""}</span>}
+              <button type="button" className="text-xs font-semibold text-blue-700" onClick={()=>editMethod(true)}>Ganti metode</button></div>:<>
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
-                onClick={() => onChoosePayment("qris")}
+                onClick={() => choose("qris")}
                 disabled={paused || !store.qrisAvailable || !online}
                 className={cn(
                   "flex items-center justify-center gap-1.5 rounded border px-2 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50",
                   paymentMethod === "qris"
-                    ? "store-chip-active border-transparent"
+                    ? "border-blue-600 bg-blue-50"
                     : "border-line bg-white text-ink",
                 )}
               >
-                <QrCode className="h-3.5 w-3.5" /> {paused?<span className="line-through decoration-red-600 decoration-2">QRIS online</span>:"QRIS"}
+                <PayLogo code="QRIS"/>
               </button>
               <button
                 type="button"
-                onClick={() => onChoosePayment("cash")}
+                onClick={() => choose("cash")}
                 disabled={!store.settings.cash_orders_enabled}
                 className={cn(
                   "flex items-center justify-center gap-1.5 rounded border px-2 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50",
@@ -238,18 +244,20 @@ function CartPanel({
                 <Banknote className="h-3.5 w-3.5" /> {paused?"Tunai di kasir":"Tunai"}
               </button>
             </div>
-            {store.vaAvailable&&<label className="mt-3 block text-xs font-medium">Virtual Account
-<select disabled={!online} className="input-base mt-1" value={["PERMATA","BRI","MANDIRI","BNI","BNC"].includes(paymentMethod)?paymentMethod:""} onChange={e=>onChoosePayment(e.target.value as PublicPaymentMethod)}><option disabled value="">Pilih bank</option>{["PERMATA","BRI","MANDIRI","BNI","BNC"].map(b=><option key={b} value={b}>{b==="BNC"?"NeoBank":b} VA</option>)}</select></label>}
-            {paused&&<>
-              {store.qrisAvailable&&<button type="button" disabled={!online} aria-pressed={paymentMethod==="counter_qris"} onClick={()=>onChoosePayment("counter_qris")} className={cn("mt-2 flex w-full items-center justify-center gap-2 rounded border px-2 py-2 text-xs font-medium disabled:opacity-50",paymentMethod==="counter_qris"?"store-chip-active border-transparent":"border-line bg-white text-ink")}><QrCode className="h-4 w-4"/>QRIS di kasir</button>}
+            {store.care?.qris&&<p className="mt-2 text-xs text-amber-800">QRIS sedang dalam perbaikan.</p>}
+            {(store.vaAvailable||store.care?.va)&&<fieldset className="oz-field" disabled={!online||!store.vaAvailable}><legend>Virtual Account{store.care?.va?" · Sedang dalam perbaikan":""}</legend>
+            <div className="oz-options">{Object.keys(bankNames).map(b=><button type="button" key={b} aria-pressed={paymentMethod===b} onClick={()=>choose(b as PublicPaymentMethod)}><PayLogo code={b}/></button>)}</div></fieldset>}
+            {paused&&!store.care?.qris&&<>
+              {store.qrisAvailable&&<button type="button" disabled={!online} aria-pressed={paymentMethod==="counter_qris"} onClick={()=>choose("counter_qris")} className={cn("mt-2 flex w-full items-center justify-center gap-2 rounded border px-2 py-2 text-xs font-medium disabled:opacity-50",paymentMethod==="counter_qris"?"store-chip-active border-transparent":"border-line bg-white text-ink")}><QrCode className="h-4 w-4"/>QRIS di kasir</button>}
               <p role="status" className="mt-2 rounded border-l-2 border-red-600 bg-red-50 px-3 py-2 text-xs leading-5 text-red-900">QRIS online dijeda karena perubahan jadwal pencairan selama libur Natal dan Tahun Baru. {store.qrisAvailable?"Tunjukkan nomor pesanan di kasir untuk memindai QRIS.":store.settings.cash_orders_enabled?"Pilih pembayaran tunai di kasir.":"Silakan pesan langsung di kasir."}</p>
+            </>}
             </>}
             {!online ? (
               <p className="mt-1.5 flex items-start gap-1 rounded border border-warning/25 bg-warningSoft px-2 py-1.5 text-2xs leading-4 text-warning">
                 <WifiOff className="mt-0.5 h-3 w-3 shrink-0" />
                 QRIS tidak tersedia saat offline. Pesanan tunai disimpan di perangkat dan dikirim setelah koneksi kembali.
               </p>
-            ) : !paused && !store.qrisAvailable && store.settings.cash_orders_enabled ? (
+            ) : !paused && !store.care?.qris && !store.vaAvailable && !store.qrisAvailable && store.settings.cash_orders_enabled ? (
               <p className="mt-1.5 text-2xs leading-4 text-muted">QRIS belum tersedia. Pembayaran tunai dapat dipilih bila lokasi terverifikasi.</p>
             ) : null}
             {!paused && online && paymentMethod === "qris" && store.qrisAvailable ? (
@@ -472,8 +480,9 @@ export function PublicOrderClient({ store,initialTime }: { store: PublicStore;in
   const [customerPage,setCustomerPage]=useState(false);
   const storeSlug = store.tenant.slug;
   useEffect(()=>{
-    if(online&&paymentMethod!=="cash"&&paymentMethod!==defaultPayment)setPaymentMethod(defaultPayment);
-  },[defaultPayment,online,paymentMethod]);
+    if(online && paymentMethod in bankNames && !store.vaAvailable)setPaymentMethod(defaultPayment)
+    if(online && (paymentMethod==="qris"||paymentMethod==="counter_qris")&&paymentMethod!==defaultPayment)setPaymentMethod(defaultPayment)
+  },[defaultPayment,online,paymentMethod,store.vaAvailable]);
 
   useEffect(() => {
     function refresh() {
@@ -663,7 +672,7 @@ export function PublicOrderClient({ store,initialTime }: { store: PublicStore;in
           : null,
       );
       setLocationPromptOpen(false);
-      if (store.qrisAvailable) return;
+      if (store.qrisAvailable || store.vaAvailable) return;
       setPaymentMethod("cash");
     } catch (error) {
       const failure = describeLocationError(error);

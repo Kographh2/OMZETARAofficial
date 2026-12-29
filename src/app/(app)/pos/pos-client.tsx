@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/feedback";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { SALES_TAX_PERCENT, calculateOrderTotals, computeChange } from "@/lib/orders/totals";
+import {PayLogo,bankNames} from "@/components/pay-ticket"
 import { cn, formatIDR } from "@/lib/utils";
 import type { CustomerDisplayState } from "@/lib/customer-display";
 import type {
@@ -82,6 +83,7 @@ interface PosClientProps {
   settings: TenantSettings;
   role: "tenant_admin" | "cashier";
   qrisEnabled: boolean;
+  vaBranches:string[];care:{va:boolean;qris:boolean};
   qrisBranches: string[];
   qrisNotice: string;
   displayChannels: { branchId: string | null; channelKey: string }[];
@@ -105,6 +107,7 @@ export function PosClient({
   branches,
   settings,
   role,
+  vaBranches,care,
   qrisEnabled: configured,
   qrisBranches,
   qrisNotice: notice,
@@ -122,6 +125,7 @@ export function PosClient({
   const [cart, setCart] = useState<CartLine[]>([]);
   const [orderType, setOrderType] = useState<OrderType>(enabledTypes[0]?.value ?? "takeaway");
   const [branchId, setBranchId] = useState(branches[0]?.id ?? "");
+  const vaEnabled=vaBranches.includes(branchId)&&!care.va
   const qrisEnabled = configured && qrisBranches.includes(branchId);
   const qrisNotice = configured && !qrisEnabled ? "QRIS belum aktif untuk cabang ini." : notice;
   const queue=useQueue(tenantId+cashierId+branchId,(action,id)=>runQueue({action,id,branch:branchId||null}));
@@ -130,7 +134,7 @@ export function PosClient({
   const [notes, setNotes] = useState("");
   const [discountType, setDiscountType] = useState<"amount" | "percent">("amount");
   const [discountValue, setDiscountValue] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"cash" | "qris" | "unpaid">("cash");
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "qris" | "unpaid" | keyof typeof bankNames>("cash");
   const [cashReceived, setCashReceived] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<PosProduct | null>(null);
   const [selectedValues, setSelectedValues] = useState<string[]>([]);
@@ -281,7 +285,7 @@ export function PosClient({
       serviceChargeIdr: totals.serviceChargeIdr,
       platformFeeIdr: totals.platformFeeIdr,
       totalIdr: totals.totalIdr,
-      paymentMethod,
+      paymentMethod:paymentMethod==="cash"||paymentMethod==="qris"?paymentMethod:"unpaid",
       paymentStatus: null,
       orderStatus: null,
       qrisDataUrl: null,
@@ -418,6 +422,7 @@ export function PosClient({
   const canSubmit =
     cart.length > 0 &&
     !cashInsufficient &&
+    !(paymentMethod in bankNames&&!vaEnabled)&&
     !(paymentMethod === "qris" && (!qrisEnabled || !online)) &&
     enabledTypes.length > 0 &&
     (online || paymentMethod === "cash");
@@ -880,10 +885,12 @@ export function PosClient({
                           : "",
                       )}
                     >
-                      {method.label}
+                      {method.value==="qris"?<span className="inline-block rounded bg-white px-1"><PayLogo code="QRIS"/></span>:method.label}
                     </button>
                   ))}
                 </div>
+                {care.qris&&<p className="mt-1 text-xs text-amber-800">QRIS sedang dalam perbaikan.</p>}
+                {(vaEnabled||care.va)&&<fieldset className="oz-field" disabled={!online||!vaEnabled}><legend>Virtual Account{care.va?" · Sedang dalam perbaikan":""}</legend><div className="oz-options">{(Object.keys(bankNames) as (keyof typeof bankNames)[]).map(code=><button key={code} type="button" aria-pressed={paymentMethod===code} onClick={()=>setPaymentMethod(code)}><PayLogo code={code}/></button>)}</div></fieldset>}
                 {!online ? (
                   <p className="mt-1 flex items-start gap-1 rounded border border-warning/25 bg-warningSoft px-2 py-1.5 text-2xs leading-4 text-warning">
                     <WifiOff className="mt-0.5 h-3 w-3 shrink-0" />
@@ -929,7 +936,7 @@ export function PosClient({
                     ? "Tunai langsung dicatat lunas setelah transaksi disimpan."
                     : paymentMethod === "qris"
                       ? "QRIS tampil di layar pelanggan. Lunas hanya setelah webhook BinderPay terverifikasi."
-                      : "Pesanan disimpan tanpa pembayaran."}
+                      : paymentMethod in bankNames?"Nomor VA akan muncul setelah pesanan tersimpan.":"Pesanan disimpan tanpa pembayaran."}
               </p>
               {customerDisplayEnabled && activeDisplayChannelKey ? (
                 <p className="mt-1.5 flex items-center justify-center gap-1 text-center text-2xs leading-4 text-muted">

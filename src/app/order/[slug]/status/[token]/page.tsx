@@ -1,6 +1,8 @@
 import {HolidayNotice} from "@/components/holiday-notice";
 import type { Metadata } from "next";
 import Link from "next/link";
+import {PayTicket} from "@/components/pay-ticket"
+import {brandedQr} from "@/lib/branded-qr";
 import QRCode from "qrcode";
 import { CheckCircle2, Clock, ExternalLink, QrCode, RefreshCw, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/feedback";
@@ -70,9 +72,9 @@ export default async function PublicOrderStatusPage({
   const currentIndex = STEPS.indexOf(order.status);
   const cancelled = order.status === "cancelled";
   const paid = order.paid_at !== null || payment?.status === "paid";
-  const va=payment?.metadata?.va as {expected:number;code:string;fee:number;live:boolean;expires:string}|undefined
-  const counterOnly=data.counter||payment?.metadata?.counter_only===true;
-  const qris = payment&&(!counterOnly||(data.phone&&payment.metadata?.environment==="production"&&payment.metadata?.desktop_qris===true)) ? qrisDetailsFromMetadata(payment.metadata) : null;
+  const va=(payment?.payment_method==="va"?payment.metadata?.va:undefined) as {expected:number;code:string;fee:number;live:boolean;expires:string}|undefined
+  const counterOnly=payment?.payment_method!=="va"&&(data.counter||payment?.metadata?.counter_only===true);
+  const qris = payment?.payment_method==="qris"&&(!counterOnly||(data.phone&&payment.metadata?.environment==="production"&&payment.metadata?.desktop_qris===true)) ? qrisDetailsFromMetadata(payment.metadata) : null;
   const matchImage=counterOnly&&!paid&&!cancelled&&!payment?.metadata?.qris?await QRCode.toDataURL("OMZ:ORDER:"+order.order_number,{width:280,margin:4}):null;
   const showQris = (!counterOnly||!!qris?.expiresAt&&Date.parse(qris.expiresAt)>Date.now())&&!paid && payment?.status === "awaiting_customer" && Boolean(qris?.content);
   const showCashQr =
@@ -83,10 +85,9 @@ export default async function PublicOrderStatusPage({
     Boolean(cashToken);
   const cashQrUrl = cashToken ? cashStatusUrl(tenantSlug, token, cashToken.token) : null;
   const [qrisImage, cashQrImage] = await Promise.all([
-    showQris && qris ? QRCode.toDataURL(qris.content, { width: 320, margin: 1 }) : Promise.resolve(null),
+    showQris && qris ? brandedQr(qris.content) : Promise.resolve(null),
     showCashQr && cashQrUrl ? QRCode.toDataURL(cashQrUrl, { width: 320, margin: 1 }) : Promise.resolve(null),
   ]);
-  const qrisExpiry = qris?.expiresAt ? formatDateTime(qris.expiresAt) : null;
   const cashExpiry = cashToken ? formatDateTime(cashToken.expiresAt) : null;
 
   return (
@@ -193,34 +194,8 @@ export default async function PublicOrderStatusPage({
           </div>
         </div>
 
-        {!paid&&!cancelled&&va&&payment?.status==="awaiting_customer"&&<section className="card-base space-y-2 p-5">
-<h2 className="font-semibold">Virtual Account · {String(payment.metadata?.channel)}</h2>
-{!va.live&&<strong>SANDBOX · Jangan bayar dengan uang asli</strong>}
-{Date.parse(va.expires)>Date.now()?<><strong className="block break-all text-xl tracking-wide">{va.code}</strong><p>{formatIDR(va.expected)} · Biaya bank {formatIDR(va.fee)}</p><p>Periksa nominal akhir di bank. Berlaku sampai {formatDateTime(va.expires)}.</p></>:<p>Kode kedaluwarsa. Periksa status di kasir.</p>}</section>}
-        {!paid && showQris && qrisImage ? (
-          <div className="mt-4 rounded border border-line bg-white p-4">
-            <div className="flex items-center gap-2">
-              <QrCode className="h-4 w-4 text-accent" />
-              <h2 className="text-sm font-semibold text-ink">Pembayaran QRIS</h2>
-            </div>
-            <p className="mt-1 text-xs leading-5 text-muted">
-              Pindai QR ini dengan aplikasi bank atau dompet digital. Nominal{" "}
-              <span className="font-semibold text-ink">{formatIDR(payment?.amount_idr ?? order.total_idr)}</span>.
-            </p>
-            <div className="mt-3 flex justify-center rounded border border-line bg-white p-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={qrisImage} alt="QRIS pembayaran" width={280} height={280} className="h-auto w-full max-w-[280px]" />
-            </div>
-            {qrisExpiry ? (
-              <p className="mt-2 text-2xs text-muted">QR berlaku sampai {qrisExpiry} WIB.</p>
-            ) : null}
-            <p className="mt-2 rounded border border-positive/20 bg-positiveSoft px-2.5 py-2 text-2xs leading-4 text-positive">
-              Status lunas hanya dicatat setelah BinderPay mengirim konfirmasi pembayaran yang terverifikasi.
-              Jangan tutup halaman ini sampai status berubah.
-            </p>
-          </div>
-        ) : null}
-
+        {!paid&&!cancelled&&va&&payment?.status==="awaiting_customer"&&<PayTicket channel={String(payment.metadata?.channel)} amount={va.expected} code={va.code} fee={va.fee} expires={va.expires} live={va.live}/>}
+        {!cancelled && showQris && qrisImage && <PayTicket channel="QRIS" image={qrisImage} amount={payment?.amount_idr??order.total_idr} expires={qris?.expiresAt} live={payment?.metadata?.environment!=="sandbox"}/>}
         {!paid && showCashQr && cashQrImage ? (
           <div className="mt-4 rounded border border-line bg-white p-4">
             <div className="flex items-center gap-2">

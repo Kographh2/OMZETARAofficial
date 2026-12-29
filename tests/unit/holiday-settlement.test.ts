@@ -6,7 +6,8 @@ import {
 } from "@/lib/holiday-settlement";
 import { submitPublicOrder } from "@/lib/orders/public-order";
 
-const { rpc, prepare } = vi.hoisted(() => ({ rpc: vi.fn(), prepare: vi.fn() }));
+const { rpc, prepare,va } = vi.hoisted(() => ({ rpc: vi.fn(), prepare: vi.fn(),va:vi.fn() }));
+vi.mock("@/lib/payments/billing",async importOriginal=>({...await importOriginal<typeof import("@/lib/payments/billing")>(),checkout:va}))
 vi.mock("@/lib/supabase/server", () => ({
   createAdminClient: () => ({ rpc }),
 }));
@@ -16,6 +17,8 @@ vi.mock("@/lib/storefront", () => ({
     store: {
       tenant: { id: "store" },
       orderingOpen: true,
+      qrisAvailable:true,
+      vaAvailable:true,
       settings: { cash_orders_enabled: true },
     },
   }),
@@ -76,6 +79,14 @@ describe("Jadwal settlement WIB", () => {
     expect(settlementCalendar(new Date("2028-01-02")).confirmed).toBe(false);
     expect(settlementCalendar(new Date("2027-01-06")).visible).toBe(false);
   });
+  it("mempertahankan VA pilihan pelanggan tanpa menerbitkan QRIS",async()=>{
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-12-25"))
+    rpc.mockResolvedValueOnce({data:{order_id:"o",total_idr:25000,paid:false}})
+    expect(await submit("BRI")).toMatchObject({ok:true,va:true})
+    expect(va).toHaveBeenCalledWith(expect.anything(),"store",null,null,"o","BRI",25000)
+    expect(prepare).not.toHaveBeenCalled()
+  })
   it("menolak QRIS online sebelum order ditulis", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-25"));

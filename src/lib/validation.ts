@@ -256,7 +256,7 @@ export const posOrderSchema = z.object({
   discount: discountSchema,
   idempotencyKey: z.string().uuid(),
   payment: z.object({
-    method: z.enum(["cash", "qris", "unpaid"]),
+    method: z.enum(["cash", "qris", "unpaid","BRI","BNI","BNC","MANDIRI","PERMATA"]),
     cashReceivedIdr: z.number().int().min(0).max(1_000_000_000).optional(),
   }),
 });

@@ -68,8 +68,8 @@ export async function paymentRoutes(app: FastifyInstance) {
         throw new AppError("FORBIDDEN", "Akun kasir diperlukan.", 403);
       const ctx=request.tenantContext!
       const access=await merchantAccess(app.supabase,String(ctx.tenant.id),String(ctx.branch!.id))
-      if(!access||(!access.qris&&!access.va))throw new AppError("QRIS_BRANCH_DISABLED","Online Pay belum diaktifkan untuk cabang ini.",403)
-      return {environment:access.environment,qris:access.qris,va:access.va};
+      if(!access||(!access.qris&&!access.va&&!access.care.qris&&!access.care.va))throw new AppError("QRIS_BRANCH_DISABLED","Online Pay belum diaktifkan untuk cabang ini.",403)
+      return {environment:access.environment,qris:access.qris,va:access.va,care:access.care};
     },
   );
 

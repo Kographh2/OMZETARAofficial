@@ -15,8 +15,8 @@ export const metadata: Metadata = { title: "Penarikan dana" };
 const STATUS_LABELS: Record<WithdrawalStatus, string> = {
   requested: "Diajukan",
   approved: "Disetujui",
-  processing: "Diproses",
-  paid: "Dibayar",
+  processing: "Sedang ditransfer",
+  paid: "Transfer berhasil",
   rejected: "Ditolak",
   cancelled: "Dibatalkan",
 };
@@ -30,7 +30,6 @@ const STATUS_TONES: Record<WithdrawalStatus, "warning" | "info" | "accent" | "po
   cancelled: "neutral",
 };
 
-const RESERVED: WithdrawalStatus[] = ["requested", "approved", "processing"];
 
 export default async function WithdrawalsPage({
   searchParams,
@@ -43,7 +42,7 @@ export default async function WithdrawalsPage({
 
   const admin = createAdminClient();
   const [{ data: balanceData }, { data: withdrawalData, error }] = await Promise.all([
-    admin.rpc("tenant_ledger_balance", { p_tenant_id: context.tenant.id }),
+    admin.rpc("withdrawal_totals", { t: context.tenant.id, a: context.user.id }),
     admin
       .from("withdrawals")
       .select("*")
@@ -52,11 +51,10 @@ export default async function WithdrawalsPage({
       .limit(100),
   ]);
 
-  const balance = Number(balanceData ?? 0);
+  if (!balanceData) return <p role="alert">Saldo belum bisa diperiksa. Muat ulang sebelum mengajukan pencairan.</p>;
+  const balance = Number(balanceData.balance);
   const withdrawals = (withdrawalData ?? []) as Withdrawal[];
-  const reserved = withdrawals
-    .filter((withdrawal) => RESERVED.includes(withdrawal.status))
-    .reduce((sum, withdrawal) => sum + Number(withdrawal.amount_idr), 0);
+  const reserved = Number(balanceData.reserved);
   const available = Math.max(0, balance - reserved);
   const canRequest = context.access.canWrite && available >= 50_000;
   const idempotencyKey = crypto.randomUUID();
@@ -65,7 +63,7 @@ export default async function WithdrawalsPage({
     <>
       <PageHeader
         title="Penarikan dana"
-        description="Ajukan pencairan dari saldo buku kas toko. Minimum Rp50.000, target proses H+1 hari kerja."
+        description="Admin OMZETARA mentransfer dana secara manual. Minimum Rp50.000, target H+1 hari kerja. Saldo dicadangkan sejak pengajuan hingga selesai atau ditolak."
         actions={
           <Link
             href="/finance"
@@ -137,6 +135,7 @@ export default async function WithdrawalsPage({
                         Diajukan {formatDateTime(withdrawal.requested_at)} · target {formatDate(withdrawal.due_date)}
                         {withdrawal.paid_at ? ` · dibayar ${formatDateTime(withdrawal.paid_at)}` : ""}
                       </p>
+                      {withdrawal.proof_available && <a className="text-xs font-semibold text-accent underline" target="_blank" rel="noopener noreferrer" href={`/api/withdrawals/${withdrawal.id}/receipt`}>Lihat bukti transfer</a>}
                       {withdrawal.payout_reference ? (
                         <p className="mt-0.5 text-2xs text-muted">Referensi: {withdrawal.payout_reference}</p>
                       ) : null}

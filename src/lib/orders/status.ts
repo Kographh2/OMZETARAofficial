@@ -70,6 +70,7 @@ export function paymentStatusTone(status: string): "warning" | "info" | "positiv
 export function paymentMethodLabel(method: string | null | undefined): string {
   const labels: Record<string, string> = {
     cash: "Tunai",
+    va: "Virtual Account",
     qris: "QRIS",
     transfer: "Transfer manual (lama)",
     qris_sandbox: "QRIS lama",

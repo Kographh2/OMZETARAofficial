@@ -157,7 +157,7 @@ export default async function PlatformDashboardPage() {
       <div className="mt-4 rounded-lg border border-line bg-white p-4 text-2xs leading-5 text-muted">
         <p className="text-xs font-medium text-ink">Batas produk</p>
         <p className="mt-1">
-          Aktivasi lisensi adalah aksi manual setelah pembayaran diverifikasi. Platform tidak memiliki data rekening
+          Lisensi online aktif setelah pembayaran terverifikasi. Platform tidak memiliki data rekening
           provider palsu dan tidak menandai pembayaran tenant secara otomatis dari halaman ini.
         </p>
       </div>

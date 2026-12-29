@@ -208,7 +208,7 @@ export const legalDocuments: Record<string, LegalDocument> = {
     title: "Kebijakan Lisensi dan Langganan",
     version: "1.1",
     summary:
-      "Ketentuan paket, uji coba, bonus, aktivasi manual, masa tenggang, dan pembaruan lisensi OMZETARA.",
+      "Ketentuan paket, uji coba, bonus, aktivasi lisensi, masa tenggang, dan pembaruan lisensi OMZETARA.",
     sections: [
       {
         title: "1. Paket dan harga",
@@ -231,10 +231,10 @@ export const legalDocuments: Record<string, LegalDocument> = {
         ],
       },
       {
-        title: "4. Pembelian melalui WhatsApp",
+        title: "4. Pembelian lisensi daring",
         paragraphs: [
-          "Pembelian lisensi dilakukan secara manual melalui WhatsApp. Tautan hanya memuat paket dan referensi lead non-sensitif. Jangan mengirim kredensial pembayaran atau data pribadi yang tidak diperlukan.",
-          "Pengelola platform memverifikasi pembayaran di luar aplikasi, lalu mengaktifkan atau memperpanjang lisensi. Bukti pembayaran dan catatan aktivasi dapat disimpan sesuai kebijakan internal.",
+          "Pemilik toko memesan melalui halaman Paket lisensi. Tagihan berbayar aktif setelah konfirmasi penyedia pembayaran. Biaya bank atau gerai dapat berlaku. Untuk promo Growth Rp0, aktivasi dilakukan tanpa pembayaran setelah pemeriksaan kelayakan.",
+          "Masa perpanjangan dihitung setelah masa aktif yang masih tersisa. Bukti pembayaran dan catatan aktivasi dapat disimpan sesuai kebijakan internal.",
         ],
       },
       {

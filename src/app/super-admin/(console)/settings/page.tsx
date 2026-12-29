@@ -33,8 +33,8 @@ export default async function PlatformSettingsPage({
           <CardHeader title="Kebijakan global" description="Perubahan berlaku untuk tenant baru dan perhitungan akses berikutnya." />
           <form action={updatePlatformSettingsAction} className="space-y-4 p-4">
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Uji coba (hari)" htmlFor="trialDays">
-                <input id="trialDays" name="trialDays" type="number" min={0} max={365} required defaultValue={settings?.trial_days ?? 90} className="input-base" />
+              <Field label="Uji coba Growth (atur di Dana & promo platform)" htmlFor="trialDays">
+                <input readOnly id="trialDays" name="trialDays" type="number" min={0} max={365} required defaultValue={settings?.trial_days ?? 90} className="input-base" />
               </Field>
               <Field label="Masa tenggang (hari)" htmlFor="graceDays">
                 <input id="graceDays" name="graceDays" type="number" min={0} max={365} required defaultValue={settings?.grace_days ?? 7} className="input-base" />

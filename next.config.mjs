@@ -50,6 +50,9 @@ if (process.env.NODE_ENV === "production") {
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  ...(process.env.OMZETARA_LOW_DISK === "1" ? {
+    webpack(config) { config.cache = false; return config; },
+  } : {}),
   experimental: {
     ...(process.env.OMZETARA_LOW_MEMORY === "1"
       ? { cpus: 1, webpackMemoryOptimizations: true }

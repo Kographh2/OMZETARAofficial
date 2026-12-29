@@ -3,7 +3,7 @@
   "license": "UNLICENSED",
   "name": "omzetara-desktop",
   "private": true,
-  "version": "0.10.2",
+  "version": "0.11.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

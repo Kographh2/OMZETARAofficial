@@ -36,6 +36,7 @@ export const RESERVED_SLUGS = [
   "super-admin",
   "scanner",
   "pricing",
+  "lisensi",
   "features",
   "faq",
   "contact",

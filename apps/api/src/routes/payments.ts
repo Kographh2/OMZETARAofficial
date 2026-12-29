@@ -1,3 +1,4 @@
+import {checkout,banks,billingConfig} from "../lib/billing";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { auth } from "../lib/auth/middleware";
@@ -110,10 +111,24 @@ export async function paymentRoutes(app: FastifyInstance) {
         request.tenantContext!.branch!.id,
       );
       const config = merchant(String(request.tenantContext!.tenant.id));
-      return { environment: config.environment };
+      return { environment: config.environment,va:Boolean(billingConfig(String(request.tenantContext!.tenant.id))) };
     },
   );
 
+  app.post("/v1/payments/va",{preHandler:authorize,config:{rateLimit:{max:15,timeWindow:60000}}},async(request,reply)=>{
+ const c=request.tenantContext!,t=String(c.tenant.id)
+ if(request.principal?.kind!=="user"||c.role!=="cashier")throw new AppError("FORBIDDEN","Akun kasir diperlukan.",403)
+ const body=z.object({id:z.string().uuid(),bank:banks}).strict().parse(request.body)
+ await checkBranch(t,c.branch!.id)
+ const {data:o}=await app.supabase.from("orders").select("id,total_idr").eq("tenant_id",t).eq("branch_id",c.branch!.id).eq("source","pos").eq("id",body.id).maybeSingle()
+ if(!o)throw new AppError("NOT_FOUND","Pesanan kasir tidak ditemukan.",404)
+ try{
+ const x=await checkout(app.supabase,t,null,null,o.id,body.bank,Number(o.total_idr))
+ if(x.state!=="pending")throw Error()
+ reply.header("Cache-Control","no-store")
+ return {code:x.code,bank:x.channel,expires:x.expires,fee:x.fee,expected:x.expected,live:x.live}
+ }catch{throw new AppError("CONFLICT","VA belum dapat dibuat. Periksa status dan konfigurasi merchant.",409)}
+ })
   app.post(
     "/v1/payments/qris",
     {

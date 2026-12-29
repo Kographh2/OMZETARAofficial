@@ -52,7 +52,7 @@ export function planLeadMessage(planCode: string, planName: string): string {
 }
 
 export function planPriceLabel(plan: Pick<Plan, "price_idr" | "code">): string {
-  if (plan.code === "enterprise" || plan.price_idr === 0) return "Hubungi kami";
+  if (plan.price_idr === 0) return "Belum tersedia";
   return new Intl.NumberFormat("id-ID", {
     style: "currency",
     currency: "IDR",

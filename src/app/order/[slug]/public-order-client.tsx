@@ -238,6 +238,8 @@ function CartPanel({
                 <Banknote className="h-3.5 w-3.5" /> {paused?"Tunai di kasir":"Tunai"}
               </button>
             </div>
+            {store.vaAvailable&&<label className="mt-3 block text-xs font-medium">Virtual Account
+<select disabled={!online} className="input-base mt-1" value={["PERMATA","BRI","MANDIRI","BNI","BNC"].includes(paymentMethod)?paymentMethod:""} onChange={e=>onChoosePayment(e.target.value as PublicPaymentMethod)}><option disabled value="">Pilih bank</option>{["PERMATA","BRI","MANDIRI","BNI","BNC"].map(b=><option key={b} value={b}>{b==="BNC"?"NeoBank":b} VA</option>)}</select></label>}
             {paused&&<>
               {store.qrisAvailable&&<button type="button" disabled={!online} aria-pressed={paymentMethod==="counter_qris"} onClick={()=>onChoosePayment("counter_qris")} className={cn("mt-2 flex w-full items-center justify-center gap-2 rounded border px-2 py-2 text-xs font-medium disabled:opacity-50",paymentMethod==="counter_qris"?"store-chip-active border-transparent":"border-line bg-white text-ink")}><QrCode className="h-4 w-4"/>QRIS di kasir</button>}
               <p role="status" className="mt-2 rounded border-l-2 border-red-600 bg-red-50 px-3 py-2 text-xs leading-5 text-red-900">QRIS online dijeda karena perubahan jadwal pencairan selama libur Natal dan Tahun Baru. {store.qrisAvailable?"Tunjukkan nomor pesanan di kasir untuk memindai QRIS.":store.settings.cash_orders_enabled?"Pilih pembayaran tunai di kasir.":"Silakan pesan langsung di kasir."}</p>
@@ -321,7 +323,7 @@ function CartPanel({
         <p className="mt-1.5 text-center text-2xs leading-4 text-muted">
           {!online
             ? "Pesanan offline memakai pembayaran tunai. Pembayaran tetap dikonfirmasi kasir setelah pesanan diterima."
-            : paymentMethod === "qris"
+            : ["PERMATA","BRI","MANDIRI","BNI","BNC"].includes(paymentMethod)?"Nomor VA dan biaya bank tampil setelah pesanan dibuat.": paymentMethod === "qris"
               ? "Pesanan baru dianggap lunas setelah pembayaran QRIS terverifikasi."
               : paymentMethod==="counter_qris"?"Pesanan dikirim tanpa pembayaran online. Pindai QRIS di kasir."
               : "Tunai dibayar dan dikonfirmasi di kasir. Tunjukkan kode pesanan setelah dikirim."}
@@ -464,7 +466,7 @@ export function PublicOrderClient({ store,initialTime }: { store: PublicStore;in
                   : null;
   const selectedPaymentAvailable = online
     ? paymentMethod !== "cash"
-      ? store.qrisAvailable && (paused?paymentMethod==="counter_qris":paymentMethod==="qris")
+      ? ["PERMATA","BRI","MANDIRI","BNI","BNC"].includes(paymentMethod)?Boolean(store.vaAvailable):store.qrisAvailable && (paused?paymentMethod==="counter_qris":paymentMethod==="qris")
       : cashEligible
     : paymentMethod === "cash" && cashEligible;
   const [customerPage,setCustomerPage]=useState(false);

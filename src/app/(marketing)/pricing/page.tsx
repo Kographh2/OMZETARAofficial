@@ -1,14 +1,14 @@
 import {MarketingTrail} from "@/components/marketing-trail";
 import { pageMetadata } from "@/lib/public-search";
 import Link from "next/link";
-import { ArrowRight, Check, MessageCircle } from "lucide-react";
-import { Alert, Badge } from "@/components/ui/feedback";
+import { ArrowRight, Check } from "lucide-react";
+import { Alert,Badge } from "@/components/ui/feedback";
 import { ButtonLink } from "@/components/ui/button";
 import {
-  buildWhatsAppHref,
+
   getMarketingSettings,
   getPublicPlans,
-  planLeadMessage,
+
   planPriceLabel,
   planQuotaSummary,
 } from "@/lib/public-data";
@@ -35,15 +35,12 @@ export default async function PricingPage() {
           Paket yang jelas, sesuai kebutuhan toko.
         </h1>
         <p className="mt-4 text-sm leading-7 text-muted">
-          Harga di halaman ini dibaca dari konfigurasi paket pengelola platform. Pembelian
-          lisensi dilakukan manual melalui WhatsApp; tidak ada penagihan otomatis di dalam
-          aplikasi. Pengelola memverifikasi pembayaran lalu mengaktifkan lisensi.
+          Pesan lisensi langsung dari akun pemilik toko. Bayar dengan QRIS, Virtual Account, Alfamart atau Indomaret.
         </p>
       </div>
 
       <div className="mt-6 rounded border border-line bg-white px-4 py-3 text-[13px] leading-6 text-ink/80">
-        Uji coba <strong>{Math.round(trialDays / 30)} bulan</strong> untuk pendaftaran baru
-        yang memenuhi syarat.
+        {trialDays>0&&`Uji coba Growth ${Math.round(trialDays/30)} bulan untuk pendaftaran baru yang memenuhi syarat.`}
         {bonusEnabled ? (
           <>
             {" "}Pembelian paket yang memenuhi syarat mendapat bonus{" "}
@@ -59,19 +56,14 @@ export default async function PricingPage() {
         .
       </div>
 
-      {plans.length === 0 ? (
+      {!plans.some(p=>p.price_idr>0) ? (
         <Alert tone="info" className="mt-8" title="Daftar paket belum dapat dimuat">
-          Pratinjau ini belum terhubung ke data paket. Hubungi OMZETARA untuk mendapatkan
-          penawaran terbaru. Jangan menganggap daftar harga pada kode sebagai harga final.
+          Paket belum tersedia. Silakan periksa kembali beberapa saat lagi.
         </Alert>
       ) : (
         <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {plans.map((plan) => {
-            const href =
-              buildWhatsAppHref(
-                settings?.sales_whatsapp,
-                planLeadMessage(plan.code, plan.name),
-              ) || "/contact";
+          {plans.filter(p=>p.price_idr>0).map((plan) => {
+            const href="/lisensi?plan="+plan.code;
             const popular = plan.code === "growth";
             return (
               <div
@@ -114,19 +106,12 @@ export default async function PricingPage() {
                 <div className="mt-5">
                   <ButtonLink
                     href={href}
-                    external={Boolean(settings?.sales_whatsapp)}
+
                     variant={popular ? "primary" : "secondary"}
                     className="w-full"
                     size="sm"
                   >
-                    {settings?.sales_whatsapp ? (
-                      <>
-                        <MessageCircle className="h-3.5 w-3.5" aria-hidden />
-                        Tanya paket
-                      </>
-                    ) : (
-                      "Hubungi kami"
-                    )}
+                    Pesan paket
                   </ButtonLink>
                 </div>
               </div>
@@ -154,7 +139,7 @@ export default async function PricingPage() {
                 <tr key={plan.id}>
                   <td className="font-medium">{plan.name}</td>
                   <td className="tabular-nums">
-                    {plan.code === "enterprise" ? "Penawaran" : `${formatIDR(plan.price_idr)}/bln`}
+                    {plan.price_idr===0 ? "Belum tersedia" : `${formatIDR(plan.price_idr)}/bln`}
                   </td>
                   <td>{quota(plan.max_branches, "outlet")}</td>
                   <td>{quota(plan.max_cashiers, "akun")}</td>
@@ -175,9 +160,7 @@ export default async function PricingPage() {
         <div className="card-base p-5">
           <h2 className="text-sm font-semibold text-ink">Bagaimana pembelian bekerja?</h2>
           <ol className="mt-3 space-y-2 text-sm leading-6 text-muted">
-            <li>1. Pilih paket dan hubungi kami lewat WhatsApp.</li>
-            <li>2. Verifikasi pembayaran dilakukan di luar aplikasi.</li>
-            <li>3. Pengelola mengaktifkan lisensi dan tanggal berakhir tampil di dashboard.</li>
+            <li>1. Pilih paket dan masuk sebagai pemilik.</li><li>2. Periksa promo dan total tagihan.</li><li>3. Selesaikan pembayaran untuk mengaktifkan lisensi.</li>
           </ol>
         </div>
         <div className="card-base p-5">
@@ -200,14 +183,7 @@ export default async function PricingPage() {
         </div>
       </div>
 
-      {!settings?.sales_whatsapp ? (
-        <div className="mt-8">
-          <Alert tone="warning" title="Nomor WhatsApp penjualan belum diatur">
-            Pengelola platform perlu mengisi nomor WhatsApp penjualan pada pengaturan
-            platform. Sementara itu, gunakan halaman kontak.
-          </Alert>
-        </div>
-      ) : null}
+
     </div>
   );
 }

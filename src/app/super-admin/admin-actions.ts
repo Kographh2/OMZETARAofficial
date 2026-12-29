@@ -48,7 +48,6 @@ export async function updatePlatformSettingsAction(formData: FormData): Promise<
     const { error } = await admin
       .from("platform_settings")
       .update({
-        trial_days: parsed.data.trialDays,
         grace_days: parsed.data.graceDays,
         bonus_days: parsed.data.bonusDays,
         bonus_enabled: parsed.data.bonusEnabled,
@@ -65,7 +64,6 @@ export async function updatePlatformSettingsAction(formData: FormData): Promise<
       targetType: "platform_settings",
       targetId: "1",
       metadata: {
-        trial_days: parsed.data.trialDays,
         grace_days: parsed.data.graceDays,
         bonus_days: parsed.data.bonusDays,
       },

@@ -55,7 +55,7 @@ export async function submitPublicOrderAction(formData: FormData): Promise<void>
   revalidatePath(`/order/${slug}/status/${order.public_token}`);
   const message =
     paymentWarning ??
-    (result.counterQris
+    (result.va?"Pesanan diterima. Bayar melalui Virtual Account di bawah.":result.counterQris
       ? `Pesanan ${order.order_number} diterima. Tunjukkan nomor pesanan dan pindai QRIS di kasir.`
       : offline
       ? `Pesanan offline ${order.order_number} terkirim dan diterima toko. Bayar tunai di kasir.`

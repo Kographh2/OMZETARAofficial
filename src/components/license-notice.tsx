@@ -7,7 +7,6 @@ import { licenseStatusLabel } from "@/lib/licensing";
 
 export function LicenseNotice({
   access,
-  license,
   planName,
 }: {
   access: TenantAccess;
@@ -29,8 +28,8 @@ export function LicenseNotice({
       title={`Lisensi ${planName ?? "toko"} · ${licenseStatusLabel(access.licenseStatus)}`}
       className="mb-4"
       action={
-        <Link href="/contact" className="whitespace-nowrap text-xs font-semibold underline underline-offset-2">
-          Hubungi kami
+        <Link href="/lisensi" className="whitespace-nowrap text-xs font-semibold underline underline-offset-2">
+          Pilih paket
         </Link>
       }
     >
@@ -41,7 +40,7 @@ export function LicenseNotice({
           Berlaku sampai {formatDate(access.expiresAt)}.
         </span>
       ) : null}
-      {license?.status === "trial" ? " Aktivasi lisensi dilakukan manual melalui WhatsApp setelah verifikasi." : null}
+
     </Alert>
   );
 }

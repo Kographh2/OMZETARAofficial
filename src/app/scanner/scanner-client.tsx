@@ -109,6 +109,7 @@ function paymentMethodLabel(method: string | null): string {
 function paymentStatusLabel(status: string | null, method: string | null): string {
   if (status === "paid") return "Lunas";
   if (status === "awaiting_customer" && method === "cash") return "Menunggu konfirmasi tunai";
+  if (status === "awaiting_customer" && method === "va") return "Menunggu pembayaran VA";
   if (status === "awaiting_customer") return "Menunggu pembayaran QRIS";
   if (status === "awaiting_payment") return "Menunggu pembayaran";
   if (status === "failed") return "Pembayaran gagal";

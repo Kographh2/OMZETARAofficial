@@ -70,6 +70,7 @@ export default async function PublicOrderStatusPage({
   const currentIndex = STEPS.indexOf(order.status);
   const cancelled = order.status === "cancelled";
   const paid = order.paid_at !== null || payment?.status === "paid";
+  const va=payment?.metadata?.va as {expected:number;code:string;fee:number;live:boolean;expires:string}|undefined
   const counterOnly=data.counter||payment?.metadata?.counter_only===true;
   const qris = payment&&(!counterOnly||(data.phone&&payment.metadata?.environment==="production"&&payment.metadata?.desktop_qris===true)) ? qrisDetailsFromMetadata(payment.metadata) : null;
   const matchImage=counterOnly&&!paid&&!cancelled&&!payment?.metadata?.qris?await QRCode.toDataURL("OMZ:ORDER:"+order.order_number,{width:280,margin:4}):null;
@@ -192,6 +193,10 @@ export default async function PublicOrderStatusPage({
           </div>
         </div>
 
+        {!paid&&!cancelled&&va&&payment?.status==="awaiting_customer"&&<section className="card-base space-y-2 p-5">
+<h2 className="font-semibold">Virtual Account · {String(payment.metadata?.channel)}</h2>
+{!va.live&&<strong>SANDBOX · Jangan bayar dengan uang asli</strong>}
+{Date.parse(va.expires)>Date.now()?<><strong className="block break-all text-xl tracking-wide">{va.code}</strong><p>{formatIDR(va.expected)} · Biaya bank {formatIDR(va.fee)}</p><p>Periksa nominal akhir di bank. Berlaku sampai {formatDateTime(va.expires)}.</p></>:<p>Kode kedaluwarsa. Periksa status di kasir.</p>}</section>}
         {!paid && showQris && qrisImage ? (
           <div className="mt-4 rounded border border-line bg-white p-4">
             <div className="flex items-center gap-2">
@@ -263,7 +268,7 @@ export default async function PublicOrderStatusPage({
           </div>
         ) : null}
 
-        {!paid && !cancelled && !showQris && !showCashQr ? (
+        {!paid && !cancelled && !va && !showQris && !showCashQr ? (
           <div className="mt-4 rounded border border-line bg-white p-4 text-xs leading-5 text-muted">
             {matchImage&&<div className="text-center"><b>QR pesanan · Tunjukkan ke kasir</b><img className="mx-auto w-56" alt="QR nomor pesanan" src={matchImage}/><p>QR ini hanya untuk mencocokkan pesanan.</p></div>}
             <p className="font-medium text-ink">Pembayaran</p>

@@ -1,3 +1,9 @@
+import { z } from "zod";
+import { billingConfig, money } from "@/lib/payments/billing";
+import {
+  verifyBinderPayString,
+  buildBinderPayStringToSign,
+} from "@/lib/payments/binderpay";
 import { NextResponse } from "next/server";
 import { createHash, timingSafeEqual } from "node:crypto";
 import {
@@ -29,7 +35,10 @@ export async function POST(request: Request) {
   const config = getBinderPayConfig();
   if (!config) {
     return NextResponse.json(
-      { responseCode: "5035200", responseMessage: "BinderPay belum dikonfigurasi." },
+      {
+        responseCode: "5035200",
+        responseMessage: "BinderPay belum dikonfigurasi.",
+      },
       { status: 503 },
     );
   }
@@ -54,6 +63,75 @@ export async function POST(request: Request) {
     );
   }
 
+  let payload;
+  try {
+    payload = JSON.parse(rawBody);
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+  const ref = payload?.trxId;
+  if (typeof ref === "string" && ref.startsWith("OMV")) {
+    const parsed = z
+      .object({
+        trxId: z.string(),
+        virtualAccountNo: z.string(),
+        paidAmount: money,
+        additionalInfo: z.object({
+          channel: z.string(),
+          contractId: z.string(),
+        }),
+      })
+      .safeParse(payload);
+    const i = ref.slice(3),
+      ts = request.headers.get("x-timestamp") || "",
+      event = request.headers.get("x-external-id")?.trim();
+    if (
+      !parsed.success ||
+      !z.string().uuid().safeParse(i).success ||
+      !event ||
+      !(Math.abs(Date.now() - Date.parse(ts)) <= 300000)
+    )
+      return new Response(null, { status: 400 });
+    const db = createAdminClient();
+    const { data: x } = await db
+      .from("billing_orders")
+      .select("tenant_id,order_id")
+      .eq("id", i)
+      .maybeSingle();
+    const cfg = x && billingConfig(x.order_id ? x.tenant_id : undefined);
+    if (
+      !cfg ||
+      cfg.environment !== "production" ||
+      cfg.partnerId !== request.headers.get("x-partner-id") ||
+      !verifyBinderPayString(
+        buildBinderPayStringToSign(
+          "POST",
+          "/v1.0/transfer-va/payment",
+          rawBody,
+          ts,
+        ),
+        request.headers.get("x-signature") || "",
+        cfg,
+      )
+    )
+      return new Response(null, { status: 401 });
+    const v = parsed.data;
+    const { error } = await db.rpc("billing_finish", {
+      i,
+      partner_in: cfg.partnerId,
+      event_in: event,
+      received: v.paidAmount.value,
+      contract_in: v.additionalInfo.contractId,
+      code_in: v.virtualAccountNo,
+      channel_in: v.additionalInfo.channel,
+    });
+    return error
+      ? new Response(null, { status: 409 })
+      : NextResponse.json({
+          responseCode: "2002500",
+          responseMessage: "Successful",
+        });
+  }
   const partnerId = request.headers.get("x-partner-id");
   if (!partnerId || !safeEqual(partnerId.trim(), config.partnerId)) {
     return NextResponse.json(
@@ -72,7 +150,9 @@ export async function POST(request: Request) {
   }
 
   const suppliedEventId = request.headers.get("x-external-id")?.trim();
-  const providerEventId = suppliedEventId || `body:${Buffer.from(rawBody).toString("base64url").slice(0, 96)}`;
+  const providerEventId =
+    suppliedEventId ||
+    `body:${Buffer.from(rawBody).toString("base64url").slice(0, 96)}`;
 
   let event;
   try {
@@ -89,6 +169,31 @@ export async function POST(request: Request) {
   }
 
   const admin = createAdminClient();
+  if (event.providerReference.startsWith("OML")) {
+    if (event.status !== "paid") return NextResponse.json(SUCCESS_BODY);
+    const amt = money.safeParse(
+      payload.paidAmount ?? payload.totalAmount ?? payload.amount,
+    );
+    if (
+      !suppliedEventId ||
+      config.environment !== "production" ||
+      !amt.success ||
+      amt.data.value !== event.amountIdr
+    )
+      return new Response(null, { status: 400 });
+    const { error } = await admin.rpc("billing_finish", {
+      i: event.providerReference.slice(3),
+      partner_in: partnerId,
+      event_in: suppliedEventId,
+      received: event.amountIdr,
+      contract_in: null,
+      code_in: null,
+      channel_in: "QRIS",
+    });
+    return error
+      ? new Response(null, { status: 409 })
+      : NextResponse.json(SUCCESS_BODY);
+  }
   const redacted = {
     event_id: event.providerEventId,
     provider_reference: event.providerReference,
@@ -125,19 +230,28 @@ export async function POST(request: Request) {
         { status: 500 },
       );
     }
-    if (existing.processing_status === "processed" || existing.processing_status === "ignored") {
+    if (
+      existing.processing_status === "processed" ||
+      existing.processing_status === "ignored"
+    ) {
       return NextResponse.json(SUCCESS_BODY);
     }
     webhookId = existing.id;
   } else if (insertError || !inserted) {
-    console.error("[binderpay] webhook insert gagal:", insertError?.message ?? "unknown");
+    console.error(
+      "[binderpay] webhook insert gagal:",
+      insertError?.message ?? "unknown",
+    );
     return NextResponse.json(
       { responseCode: "5005200", responseMessage: "Webhook gagal dicatat." },
       { status: 500 },
     );
   }
 
-  async function finish(status: "processed" | "ignored" | "failed", note: string) {
+  async function finish(
+    status: "processed" | "ignored" | "failed",
+    note: string,
+  ) {
     if (!webhookId) return;
     await admin
       .from("payment_webhook_events")
@@ -159,7 +273,10 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   if (!payment) {
-    console.warn("[binderpay] pembayaran tidak ditemukan:", event.providerReference);
+    console.warn(
+      "[binderpay] pembayaran tidak ditemukan:",
+      event.providerReference,
+    );
     await finish("ignored", "PAYMENT_NOT_FOUND");
     return NextResponse.json(SUCCESS_BODY);
   }
@@ -181,17 +298,27 @@ export async function POST(request: Request) {
   // A later switch-off only stops new charges. Verify the binding recorded at issuance.
   const issuedByPlatform = payment.metadata?.app_branch_id
     ? payment.metadata.app_tenant_id === payment.tenant_id &&
-      payment.metadata.platform_partner === createHash("sha256").update(config.partnerId).digest("hex")
+      payment.metadata.platform_partner ===
+        createHash("sha256").update(config.partnerId).digest("hex")
     : payment.tenant_id === process.env.BINDERPAY_MERCHANT_TENANT_ID?.trim();
-  if (desktop && (payment.metadata?.environment !== "production" || config.environment !== "production" ||
-    !issuedByPlatform)) {
+  if (
+    desktop &&
+    (payment.metadata?.environment !== "production" ||
+      config.environment !== "production" ||
+      !issuedByPlatform)
+  ) {
     await finish("ignored", "DESKTOP_SETTLEMENT_DISABLED");
     return NextResponse.json(SUCCESS_BODY);
   }
   const paymentAmount = Number(payment.amount_idr);
   if (event.status === "paid") {
-    if (!Number.isFinite(event.amountIdr) || event.amountIdr < paymentAmount ||
-        (desktop && event.amountIdr !== Number(payment.metadata?.qris?.provider_amount_idr ?? paymentAmount))) {
+    if (
+      !Number.isFinite(event.amountIdr) ||
+      event.amountIdr < paymentAmount ||
+      (desktop &&
+        event.amountIdr !==
+          Number(payment.metadata?.qris?.provider_amount_idr ?? paymentAmount))
+    ) {
       await finish("failed", "AMOUNT_MISMATCH");
       return NextResponse.json(
         { responseCode: "4095200", responseMessage: "Nominal tidak cocok." },
@@ -230,7 +357,10 @@ export async function POST(request: Request) {
       console.error("[binderpay] settle gagal:", error.message);
       await finish("failed", error.message.slice(0, 120));
       return NextResponse.json(
-        { responseCode: "5005200", responseMessage: "Gagal memproses pembayaran." },
+        {
+          responseCode: "5005200",
+          responseMessage: "Gagal memproses pembayaran.",
+        },
         { status: 500 },
       );
     }
@@ -249,7 +379,9 @@ export async function POST(request: Request) {
   }
 
   const metadata =
-    payment.metadata && typeof payment.metadata === "object" ? payment.metadata : {};
+    payment.metadata && typeof payment.metadata === "object"
+      ? payment.metadata
+      : {};
   const updatePayload = {
     status: event.status,
     metadata: {
@@ -270,7 +402,10 @@ export async function POST(request: Request) {
   if (updateError) {
     await finish("failed", "PAYMENT_UPDATE_FAILED");
     return NextResponse.json(
-      { responseCode: "5005200", responseMessage: "Gagal memperbarui pembayaran." },
+      {
+        responseCode: "5005200",
+        responseMessage: "Gagal memperbarui pembayaran.",
+      },
       { status: 500 },
     );
   }

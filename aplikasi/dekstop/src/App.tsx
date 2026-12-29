@@ -1,3 +1,4 @@
+import {OnlinePicker,VaPanel} from "./components/OnlinePay";
 import { Operations } from "./Operations";
 import { PendingCash, RegisterTools, temporary, useRegister } from "./RegisterTools";
 import { cartSubtotal } from "./lib/pos/cart";
@@ -85,6 +86,7 @@ export default function App() {
   const [loginBusy, setLoginBusy] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [bank,setBank]=useState("")
   const [method,setMethod]=useState<"cash"|"qris">("cash");
   const [qr,setQr]=useState<QrView|null>(null);
   const [confirmed,setConfirmed]=useState<Order|null>(null);
@@ -106,7 +108,7 @@ export default function App() {
   const wired=useDisplay(cashier?{
     playlist:queue.board?.playlist,promo:queue.board?.promo,
     store:displayStore,lines:visibleOrder?.items?.map(item=>({name:item.product_name||"Produk",count:item.quantity,amount:item.total_idr}))??[],total:visibleOrder?.total_idr??thanks?.total_idr??0,
-    state:thanks?.payments?.some(p=>p.payment_method==="qris"&&p.status==="paid")?"paid":visibleOrder&&(method==="qris"||!!qr)?"qris":"cart",
+    state:bank&&visibleOrder?"cart":thanks?.payments?.some(p=>p.payment_method==="qris"&&p.status==="paid")?"paid":visibleOrder&&(method==="qris"||!!qr)?"qris":"cart",
     qr:visibleOrder&&(method==="qris"||!!qr)?qr:null,
   }:null,"qris");
   const remotePayment=thanks?.payments?.find(p=>p.payment_method==="qris"&&p.status==="paid")?.id ??
@@ -457,7 +459,8 @@ export default function App() {
     setScreen("receipt");
   };
 
-  const startCheckout = async (choice:"cash"|"qris") => {
+  const [picker,setPicker]=useState<{va:boolean}|null>(null)
+  const startCheckout = async (choice:"cash"|"qris",selected?:string) => {
     if (!cashier?.branch || cart.length === 0 || busy) return;
     setNotice(null);
     if (cart.length > 50) {
@@ -477,6 +480,8 @@ export default function App() {
     if(choice==="qris"){
       try{
         const available=await api.qrisAvailability(token,cashier.tenant.id);
+        if(selected===undefined){setPicker({va:!!available.va});setBusy(false);return}
+        if(selected&&!available.va){setCheckoutError("VA tidak tersedia.");setBusy(false);return}
         if(available.environment==="sandbox" && !window.confirm("Mode sandbox. QRIS hanya untuk pengujian, tanpa uang asli. Lanjutkan?")) {
           setBusy(false);
           return;
@@ -489,6 +494,7 @@ export default function App() {
         return;
       }
     }
+    setBank(selected??"");
     setMethod(choice);
     let last: unknown = null;
 
@@ -606,6 +612,7 @@ export default function App() {
         const available=await api.qrisAvailability(token,cashier.tenant.id);
         if(available.environment==="sandbox"&&!window.confirm("Mode sandbox. QRIS hanya untuk pengujian, tanpa uang asli. Lanjutkan?"))return;
       }
+      setBank("");
       setMethod(target);
       keysRef.current.payment = "pay-" + order.id;
       setPendingOrder(current);
@@ -721,6 +728,7 @@ export default function App() {
   </>;
   return (
     <div className="app-shell">
+      {picker&&<OnlinePicker va={picker.va} close={()=>setPicker(null)} select={b=>{setPicker(null);void startCheckout("qris",b)}}/>}
       <MaintenanceNotice accessToken={tokens?.accessToken} />
       {(screen!=="cashier"||pendingOrder)&&<Release compact blocked={Boolean(pendingOrder)||busy||loginBusy||paying||cart.length>0}/>}
       {pairing.popup}{queuePair.popup}
@@ -749,6 +757,7 @@ export default function App() {
           <PendingCash total={cartSubtotal(cart)} error={checkoutError}
             save={amount=>deferCash(amount)} cancel={()=>{setOfflineCash(false);setCheckoutError(null)}} />
         ) : pendingOrder ? (
+          method==="qris"&&bank ? <VaPanel order={pendingOrder} bank={bank} token={tokens?.accessToken??""} tenantId={cashier.tenant.id} onPaid={finishOrder} leave={handleCancelPayment}/> :
           method==="qris" ? <QrisPanel order={pendingOrder} token={tokens?.accessToken??""}
             tenantId={cashier.tenant.id} monitor={pairing.button} onPaid={finishOrder}
             onLeave={handleCancelPayment} onQr={setQr}/> :

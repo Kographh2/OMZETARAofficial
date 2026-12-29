@@ -53,7 +53,7 @@ export class BinderPayError extends Error {
   }
 }
 
-function normalizePem(raw: string, kind: "PRIVATE" | "PUBLIC"): string {
+export function normalizePem(raw: string, kind: "PRIVATE" | "PUBLIC"): string {
   const value = raw.trim().replace(/\\n/g, "\n");
   if (value.includes("-----BEGIN")) return value;
   try {
@@ -227,14 +227,15 @@ function parseMoney(value: unknown): number | null {
   return null;
 }
 
-async function binderPayRequest(
+export async function binderPayRequest(
   path: string,
   body: Record<string, unknown>,
   config: BinderPayConfig,
+  externalId:string=randomUUID(),
 ): Promise<BinderPayQrisResponse> {
   const rawBody = JSON.stringify(body);
   const timestamp = formatJakartaIso(new Date());
-  const externalId = randomUUID();
+
   const startedAt = Date.now();
   const signature = signBinderPayString(
     buildBinderPayStringToSign("POST", path, rawBody, timestamp),

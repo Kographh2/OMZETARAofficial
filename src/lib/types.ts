@@ -23,7 +23,7 @@ export type PaymentStatus =
 export type OrderType = "dine_in" | "takeaway" | "pickup";
 export type OrderSource = "pos" | "self_order";
 export type DeviceType = "phone_camera" | "hid_scanner" | "customer_display";
-export type PublicPaymentMethod = "qris" | "cash" | "counter_qris";
+export type PublicPaymentMethod = "qris" | "cash" | "counter_qris" | "PERMATA"|"BRI"|"MANDIRI"|"BNI"|"BNC";
 
 export interface Profile {
   id: string;
@@ -203,7 +203,7 @@ export interface License {
   tenant_id: string;
   plan_id: string | null;
   status: LicenseStatus;
-  source: "trial" | "manual_payment";
+  source: "trial" | "manual_payment" | "online";
   trial_started_at: string | null;
   paid_period_start: string | null;
   paid_period_end: string | null;
@@ -419,6 +419,7 @@ export interface Withdrawal {
   reviewed_at: string | null;
   paid_at: string | null;
   payout_reference: string | null;
+  proof_available?: boolean;
   review_note: string | null;
   idempotency_key: string | null;
   updated_at: string;

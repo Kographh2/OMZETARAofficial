@@ -70,7 +70,7 @@ const faqs = [
   {
     question: "Bagaimana cara membeli lisensi?",
     answer:
-      "Pembelian dilakukan manual melalui WhatsApp. Pengelola platform memverifikasi pembayaran di luar aplikasi, lalu mengaktifkan atau memperpanjang lisensi. Tidak ada checkout otomatis untuk lisensi OMZETARA.",
+      "Buka Paket lisensi sebagai pemilik toko. Pilih paket lalu bayar lewat QRIS, Virtual Account, Alfamart, atau Indomaret. Growth Rp0 bisa diaktifkan langsung jika memenuhi syarat promo.",
   },
   {
     question: "Apakah ada uji coba dan bonus?",

@@ -69,6 +69,7 @@ const NAV: NavGroup[] = [
       { href: "/devices", label: "Perangkat", icon: MonitorSmartphone, adminOnly: true },
       { href: "/reports", label: "Laporan", icon: BarChart3, adminOnly: true },
       { href: "/finance", label: "Keuangan", icon: CreditCard, adminOnly: true },
+      { href: "/lisensi", label: "Paket lisensi", icon: CreditCard, adminOnly: true },
     ],
   },
   {

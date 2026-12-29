@@ -367,7 +367,7 @@ export default async function SettingsPage() {
             </dl>
             <div className="border-t border-line p-4">
               <p className="text-xs leading-5 text-muted">{context.access.message}</p>
-              <ButtonLink href="/contact" variant="secondary" size="sm" className="mt-2">Ajukan perpanjangan</ButtonLink>
+              <ButtonLink href="/lisensi" variant="secondary" size="sm" className="mt-2">Beli atau perpanjang lisensi</ButtonLink>
             </div>
           </Card>
 

@@ -1,3 +1,4 @@
+import {banks,checkout} from "@/lib/payments/billing";
 import "server-only";
 import {deviceHash} from "@/lib/points";
 import {publicPaymentRestriction} from "@/lib/holiday-settlement";
@@ -27,6 +28,7 @@ export type PublicOrderResult =
       offline: boolean;
       cashToken: string | null;
       counterQris?: boolean;
+      va?:boolean;
     }
   | { ok: false; error: string; code?: OfflineQueueRejection };
 
@@ -112,9 +114,11 @@ export async function submitPublicOrder(input: {
     return { ok: false, error: store.closedReason ?? "Toko sedang tutup." };
   }
 
+  const va=banks.safeParse(parsed.data.paymentMethod).success;
+  if(va&&!store.vaAvailable)return {ok:false,error:"Virtual Account belum aktif untuk toko ini."};
   const restriction=publicPaymentRestriction(parsed.data.paymentMethod);
   if(restriction)return {ok:false,code:"invalid",error:restriction};
-  if (parsed.data.paymentMethod !== "cash" && !getPaymentAvailability().enabled) {
+  if (!va && parsed.data.paymentMethod !== "cash" && !getPaymentAvailability().enabled) {
     return { ok: false, error: "QRIS belum aktif. Pilih pembayaran tunai." };
   }
   if (parsed.data.paymentMethod === "cash") {
@@ -175,6 +179,8 @@ export async function submitPublicOrder(input: {
             "Pesanan dibuat, tetapi QR konfirmasi tunai gagal dibuat. Tunjukkan halaman ini ke kasir atau buka ulang tautan status.";
         }
       }
+    } else if(va){
+       await checkout(admin,store.tenant.id,null,null,order.order_id,parsed.data.paymentMethod,Number(order.total_idr))
     } else {
       await prepareQrisPayment({
         tenantId: store.tenant.id,
@@ -188,7 +194,7 @@ export async function submitPublicOrder(input: {
     paymentWarning =
       parsed.data.paymentMethod === "cash"
         ? "Pesanan dibuat, tetapi data pembayaran tunai gagal disiapkan. Tunjukkan halaman ini ke kasir."
-        : "Pesanan dibuat, tetapi QRIS gagal disiapkan. Tunjukkan halaman ini ke kasir atau hubungi toko.";
+        : va?"VA belum tersedia. Periksa pesanan dengan kasir sebelum membayar.": "Pesanan dibuat, tetapi QRIS gagal disiapkan. Tunjukkan halaman ini ke kasir atau hubungi toko.";
   }
 
   if (offline && parsed.data.offlineQueuedAt) {
@@ -202,5 +208,5 @@ export async function submitPublicOrder(input: {
     }
   }
 
-  return { ok: true, order, paymentWarning, offline, cashToken };
+  return { ok: true, order, paymentWarning, offline, cashToken, va };
 }

@@ -36,8 +36,7 @@ export default async function ContactPage() {
           </h1>
           <p className="mt-4 max-w-xl text-sm leading-7 text-muted">
             Untuk pertanyaan paket, aktivasi lisensi, kendala operasional, permintaan data,
-            atau laporan keamanan. Pembelian lisensi dan aktivasi dilakukan manual setelah
-            verifikasi.
+            atau laporan keamanan. Untuk pembelian lisensi, buka menu Paket lisensi di dashboard toko.
           </p>
 
           <div className="mt-8 space-y-3"><SourcePrice/>

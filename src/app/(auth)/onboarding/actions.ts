@@ -47,5 +47,5 @@ export async function createTenantAction(formData: FormData): Promise<void> {
   }
 
   revalidatePath("/", "layout");
-  redirect("/dashboard?notif=Toko+berhasil+dibuat.+Lengkapi+menu+dan+pengaturan.&kind=success");
+  redirect("/lisensi");
 }

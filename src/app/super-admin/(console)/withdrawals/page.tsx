@@ -15,8 +15,8 @@ export const metadata: Metadata = { title: "Penarikan dana" };
 const STATUS_LABELS: Record<WithdrawalStatus, string> = {
   requested: "Diajukan",
   approved: "Disetujui",
-  processing: "Diproses",
-  paid: "Dibayar",
+  processing: "Sedang ditransfer",
+  paid: "Transfer berhasil",
   rejected: "Ditolak",
   cancelled: "Dibatalkan",
 };
@@ -86,7 +86,7 @@ export default async function PlatformWithdrawalsPage({
     <>
       <PageHeader
         title="Penarikan dana tenant"
-        description="Tinjau pengajuan tenant, proses manual, lalu tandai dibayar. Menandai dibayar membuat pengeluaran di buku kas tenant."
+        description="Setujui pengajuan dan pilih Mulai transfer sebelum membuka aplikasi bank. Transfer dari rekening Anda secara manual. Konfirmasi hanya setelah mutasi bank berhasil."
       />
       {params.notif ? (
         <Alert tone={params.kind === "success" ? "success" : "danger"} className="mb-4">
@@ -179,6 +179,7 @@ export default async function PlatformWithdrawalsPage({
                           {withdrawal.payout_reference ? ` · ${withdrawal.payout_reference}` : ""}
                         </p>
                       ) : null}
+                      {withdrawal.proof_available && <a className="text-xs font-semibold text-accent underline" target="_blank" rel="noopener noreferrer" href={`/api/withdrawals/${withdrawal.id}/receipt`}>Lihat bukti transfer</a>}
                       {withdrawal.review_note ? (
                         <p className="mt-1 rounded border border-line bg-paper px-2 py-1 text-2xs text-muted">
                           Catatan: {withdrawal.review_note}
@@ -211,27 +212,34 @@ export default async function PlatformWithdrawalsPage({
                           <input type="hidden" name="withdrawalId" value={withdrawal.id} />
                           <input type="hidden" name="action" value="processing" />
                           <SubmitButton size="sm" variant="secondary" pendingLabel="…">
-                            Tandai diproses
+                            Mulai transfer
                           </SubmitButton>
                         </form>
                       ) : null}
-                      {withdrawal.status === "approved" || withdrawal.status === "processing" ? (
+                      {withdrawal.status === "processing" ? (
                         <details className="rounded border border-line bg-white">
                           <summary className="cursor-pointer list-none px-3 py-1.5 text-xs font-medium text-ink">
-                            Tandai dibayar
+                            Konfirmasi transfer
                           </summary>
                           <form action={reviewWithdrawalAction} className="w-64 space-y-2 border-t border-line p-2.5">
                             <input type="hidden" name="withdrawalId" value={withdrawal.id} />
                             <input type="hidden" name="action" value="paid" />
-                            <Field label="Referensi transfer" htmlFor={`ref-${withdrawal.id}`} help="Opsional, misalnya nomor transaksi bank.">
+                            <p className="text-xs leading-5">Cek mutasi sebelum transfer. Jika status bank masih tertunda, jangan kirim ulang atau menolak pengajuan.</p>
+                            <Field label="Referensi transfer" htmlFor={`ref-${withdrawal.id}`} help="Gunakan nomor transaksi unik dari bank.">
                               <input
                                 id={`ref-${withdrawal.id}`}
                                 name="payoutReference"
+                                required
+                                minLength={4}
                                 maxLength={120}
                                 className="input-base"
                                 placeholder="TRX-…"
                               />
                             </Field>
+                            <Field label="Bukti transfer" htmlFor={`proof-${withdrawal.id}`} help="JPG atau PNG hingga 4 MB. Sembunyikan saldo pribadi dan transaksi lain.">
+                              <input id={`proof-${withdrawal.id}`} className="w-full text-xs" type="file" name="proof" required accept="image/jpeg,image/png" />
+                            </Field>
+                            <label className="block text-xs leading-5"><input type="checkbox" required name="confirmed"/> Bank sudah mengonfirmasi transfer {formatIDR(withdrawal.amount_idr)} ke rekening tujuan.</label>
                             <SubmitButton size="sm" pendingLabel="Menyimpan…">
                               <Banknote className="h-3.5 w-3.5" /> Konfirmasi dibayar
                             </SubmitButton>
@@ -245,6 +253,7 @@ export default async function PlatformWithdrawalsPage({
                         <form action={reviewWithdrawalAction} className="w-64 space-y-2 border-t border-line p-2.5">
                           <input type="hidden" name="withdrawalId" value={withdrawal.id} />
                           <input type="hidden" name="action" value="reject" />
+                          {withdrawal.status==="processing" && <label className="block text-xs leading-5"><input type="checkbox" required name="confirmed"/> Saya sudah memastikan transfer tidak terkirim dan tidak tertunda di bank.</label>}
                           <Field label="Alasan" htmlFor={`note-${withdrawal.id}`}>
                             <input
                               id={`note-${withdrawal.id}`}

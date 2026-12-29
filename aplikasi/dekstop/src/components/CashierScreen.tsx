@@ -94,7 +94,7 @@ export function CartPanel({
         <Banknote size={20}/>Tunai <kbd>F8</kbd>
       </Button>
       <Button className="btn-block btn-pay" onClick={()=>onCheckout("qris")} disabled={branchQrisOff || !lines.length || busy}>
-        <QrCode size={20}/>{branchQrisOff?"QRIS nonaktif":<>QRIS <kbd>F9</kbd></>}
+        <QrCode size={20}/>{branchQrisOff?"Online Pay nonaktif":<>Online Pay <kbd>F9</kbd></>}
       </Button>
       </div>
     </Card>

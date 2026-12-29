@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import sharp from "sharp";
 import { requireSuperAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { firstIssue, withdrawalReviewSchema } from "@/lib/validation";
@@ -15,6 +16,10 @@ function success(message: string): never {
 }
 
 const RPC_ERRORS: Record<string, string> = {
+  INSUFFICIENT_BALANCE: "Saldo berubah. Periksa kembali sebelum mentransfer.",
+  DUPLICATE_REFERENCE: "Referensi bank sudah digunakan. Jangan transfer ulang.",
+  CHECK_BANK: "Konfirmasikan hasil transfer di bank terlebih dahulu.",
+  INVALID_PROOF: "Bukti transfer tidak dapat dibaca.",
   WITHDRAWAL_NOT_FOUND: "Pengajuan penarikan tidak ditemukan.",
   INVALID_STATUS: "Status penarikan tidak mendukung tindakan ini.",
   REASON_REQUIRED: "Alasan penolakan wajib diisi.",
@@ -35,6 +40,22 @@ export async function reviewWithdrawalAction(formData: FormData): Promise<void> 
       fail("Alasan penolakan wajib diisi.");
     }
 
+    let receipt: string | null = null;
+    if (parsed.data.action === "paid") {
+      const proof=formData.get("proof");
+      if(!(proof instanceof File)||!proof.size||proof.size>4*1024*1024)
+        fail("Pilih bukti transfer JPG atau PNG hingga 4 MB.");
+      try {
+        const img=sharp(Buffer.from(await proof.arrayBuffer()),{limitInputPixels:24000000});
+        const metadata=await img.metadata();
+        if(!["jpeg","png"].includes(metadata.format??"") || (metadata.pages??1)>1) throw Error();
+        const bytes=await img.rotate().resize(1800,1800,{fit:"inside",withoutEnlargement:true}).jpeg({quality:85}).toBuffer();
+        if(bytes.length>1572864) throw Error();
+        receipt=bytes.toString("base64");
+      }catch{
+        fail("Gunakan gambar JPG atau PNG yang jelas dan lebih kecil.");
+      }
+    }
     const admin = createAdminClient();
     const { error } = await admin.rpc("review_withdrawal", {
       p_withdrawal_id: parsed.data.withdrawalId,
@@ -42,11 +63,13 @@ export async function reviewWithdrawalAction(formData: FormData): Promise<void> 
       p_action: parsed.data.action,
       p_note: parsed.data.note ?? null,
       p_payout_reference: parsed.data.payoutReference ?? null,
+      p_receipt: receipt,
+      p_confirmed: formData.get("confirmed")==="on",
     });
     if (error) {
       const message = Object.entries(RPC_ERRORS).find(([code]) => error.message.includes(code))?.[1];
-      console.error("[withdrawal] review gagal:", error.message);
-      fail(message ?? "Peninjauan penarikan gagal disimpan.");
+      if(error.code==="23505") fail(RPC_ERRORS.DUPLICATE_REFERENCE);
+      fail(message ?? "Periksa status dan mutasi bank sebelum mencoba lagi. Jangan transfer ulang.");
     }
 
     revalidatePath("/super-admin/withdrawals");
@@ -64,7 +87,6 @@ export async function reviewWithdrawalAction(formData: FormData): Promise<void> 
     success(message);
   } catch (error) {
     if (error instanceof Error && error.message.includes("NEXT_REDIRECT")) throw error;
-    console.error("[withdrawal] review gagal:", error instanceof Error ? error.message : "unknown");
-    fail("Peninjauan penarikan gagal disimpan.");
+    fail("Periksa status dan mutasi bank sebelum mencoba lagi. Jangan transfer ulang.");
   }
 }

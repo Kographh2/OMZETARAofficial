@@ -219,7 +219,7 @@ export const publicOrderSchema = z
     customerName: z.string().trim().min(1, "Nama wajib diisi.").max(80),
     customerContact: z.string().trim().max(80).optional(),
     notes: z.string().trim().max(300).optional(),
-    paymentMethod: z.enum(["qris", "cash", "counter_qris"]),
+    paymentMethod: z.enum(["qris", "cash", "counter_qris","PERMATA","BRI","MANDIRI","BNI","BNC"]),
     location: z
       .object({
         latitude: z.number().finite().min(-90).max(90),
@@ -394,6 +394,9 @@ export const withdrawalReviewSchema = z.object({
     (value) => (value === null || value === "" ? undefined : value),
     z.string().trim().max(120).optional(),
   ),
+}).superRefine((value,ctx)=>{
+  if(value.action==="paid" && !/^[A-Za-z0-9][A-Za-z0-9./_-]{3,119}$/.test(value.payoutReference??""))
+    ctx.addIssue({code:"custom",path:["payoutReference"],message:"Masukkan referensi bank 4–120 karakter tanpa spasi."})
 });
 
 export const scannerDeviceSchema = z.object({

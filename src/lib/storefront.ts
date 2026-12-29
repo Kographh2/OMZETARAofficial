@@ -1,4 +1,5 @@
 import "server-only";
+import {billingConfig} from "./payments/billing";
 import {getPlatformAdmin} from "./auth";
 import { computeTenantAccess } from "@/lib/licensing";
 import { isBinderPayConfigured } from "@/lib/payments";
@@ -63,6 +64,7 @@ export interface PublicStore {
   closedReason: string | null;
   estimatedNotice: string | null;
   pointsEnabled?: boolean;
+  vaAvailable?:boolean;
   qrisAvailable: boolean;
 }
 
@@ -225,6 +227,7 @@ export async function getPublicStore(slugInput: string): Promise<PublicStoreResu
       closedReason,
       estimatedNotice: null,
       pointsEnabled: points?.enabled===true,
+      vaAvailable:Boolean(billingConfig(tenant.id)),
       qrisAvailable: isBinderPayConfigured(),
     },
   };

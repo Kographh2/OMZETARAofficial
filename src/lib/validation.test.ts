@@ -195,7 +195,10 @@ describe("withdrawalRequestSchema", () => {
 });
 
 describe("withdrawalReviewSchema", () => {
-  it("accepts a paid review with an optional payout reference", () => {
+  it("rejects paid reviews without a bank reference", () => {
+    expect(withdrawalReviewSchema.safeParse({withdrawalId:"00000000-0000-4000-8000-000000000004",action:"paid"}).success).toBe(false);
+  });
+  it("accepts a paid review with a bank reference", () => {
     const parsed = withdrawalReviewSchema.parse({
       withdrawalId: "00000000-0000-4000-8000-000000000004",
       action: "paid",

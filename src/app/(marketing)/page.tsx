@@ -23,7 +23,6 @@ import {
   buildWhatsAppHref,
   getMarketingSettings,
   getPublicPlans,
-  planLeadMessage,
   planPriceLabel,
   planQuotaSummary,
 } from "@/lib/public-data";
@@ -72,7 +71,7 @@ export default async function HomePage() {
   const trialDays = settings?.trial_days ?? 90;
   const bonusEnabled = settings?.bonus_enabled ?? true;
   const bonusDays = settings?.bonus_days ?? 60;
-  const featuredPlans = plans.filter((plan) => plan.is_public).slice(0, 3);
+  const featuredPlans = plans.filter((plan) => plan.is_public && plan.price_idr>0).slice(0, 3);
 
   return (
     <>
@@ -93,7 +92,7 @@ export default async function HomePage() {
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <ButtonLink href="/daftar" variant="primary" size="lg">
-                Mulai uji coba {Math.round(trialDays / 30)} bulan
+                {trialDays ? `Coba Growth ${Math.round(trialDays/30)} bulan` : "Daftar toko"}
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </ButtonLink>
               {whatsapp ? (
@@ -366,7 +365,7 @@ export default async function HomePage() {
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-7 text-muted">
               Harga di bawah adalah data paket yang dapat diubah oleh pengelola platform.
-              Pembelian lisensi dibantu lewat WhatsApp, bukan checkout otomatis.
+              Pesan lisensi langsung dari akun pemilik toko.
             </p>
           </div>
           <Link href="/pricing" className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline">
@@ -377,8 +376,7 @@ export default async function HomePage() {
         {featuredPlans.length > 0 ? (
           <div className="mt-8 grid gap-4 md:grid-cols-3">
             {featuredPlans.map((plan) => {
-              const waived = planLeadMessage(plan.code, plan.name);
-              const href = buildWhatsAppHref(settings?.sales_whatsapp, waived) || "/contact";
+              const href="/lisensi?plan="+plan.code;
               return (
                 <div key={plan.id} className="card-base flex flex-col p-5">
                   <div className="flex items-center justify-between">
@@ -403,8 +401,8 @@ export default async function HomePage() {
                     </li>
                   </ul>
                   <div className="mt-5">
-                    <ButtonLink href={href} external={Boolean(settings?.sales_whatsapp)} variant="secondary" size="sm" className="w-full">
-                      {plan.code === "enterprise" ? "Minta penawaran" : "Tanya paket ini"}
+                    <ButtonLink href={href} variant="secondary" size="sm" className="w-full">
+                      Pesan paket
                     </ButtonLink>
                   </div>
                 </div>
@@ -425,7 +423,7 @@ export default async function HomePage() {
         )}
 
         <div className="mt-5 rounded border border-line bg-white px-4 py-3 text-[13px] leading-6 text-muted">
-          Uji coba {Math.round(trialDays / 30)} bulan untuk pendaftaran baru yang memenuhi syarat.
+          {trialDays>0&&`Uji coba Growth ${Math.round(trialDays/30)} bulan untuk pendaftaran baru yang memenuhi syarat.`}
           {bonusEnabled
             ? ` Pembelian paket yang memenuhi syarat mendapat bonus ${Math.round(bonusDays / 30)} bulan setelah masa berbayar. Syarat dan perhitungan ditampilkan saat aktivasi.`
             : " Promosi bonus sedang tidak aktif."}{" "}

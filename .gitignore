@@ -60,6 +60,7 @@ supabase/.branches/
 !/supabase/migrations/0037_payment_care.sql
 !/supabase/migrations/0038_verified_withdrawals.sql
 !/supabase/migrations/0039_customer_push.sql
+!/supabase/migrations/0040_outreach.sql
 *.key
 *.key.pub
 

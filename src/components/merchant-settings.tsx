@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ReceiverSettings } from "./receiver-settings";
 import { createHash } from "node:crypto";
 import { requireSuperAdmin } from "@/lib/auth";
 import { requireTenantAdmin } from "@/lib/tenant";
@@ -273,6 +274,7 @@ export async function MerchantSettings({
           ) : (
             <>
               <h2 className="break-words text-xl font-semibold">{shop.name}</h2>
+              <ReceiverSettings platform={platform} tenant={shop.id} slug={shop.slug} />
               {platform && !m ? (
                 <>
                   {!owner?.data && (

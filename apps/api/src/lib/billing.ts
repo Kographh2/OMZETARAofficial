@@ -46,7 +46,10 @@ export async function merchantAccess(db:SupabaseClient,t:string,b:string|null=nu
  const care=await channelCare(db)
  const flags={qris:data.qris===true&&!care.qris,va:data.va===true&&!care.va,main:data.main===true,care}
  const config=withKey?(data.main?base:{...base,partnerId:String(data.partner),privateKey:normalizePem(data.key,"PRIVATE")}):null
- return {...flags,config,environment:base.environment}
+ const personal=Boolean(b && data.personal_partner && flags.qris)
+ if(personal && (data.personal_partner===base.partnerId || (withKey&&!data.personal_secret)))return null
+ const qrConfig=personal&&withKey?{...base,partnerId:String(data.personal_partner),privateKey:normalizePem(data.personal_secret,"PRIVATE")}:config
+ return {...flags,config,qrConfig,personal,environment:base.environment}
 }
 export const vaResult = z.object({
   responseCode: z.literal("2002700"),

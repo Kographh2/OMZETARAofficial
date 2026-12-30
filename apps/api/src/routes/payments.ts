@@ -134,8 +134,8 @@ export async function paymentRoutes(app: FastifyInstance) {
       if (!Number.isSafeInteger(total) || total < 100)
         throw new AppError("INVALID_AMOUNT", "Minimum QRIS Rp100.", 422);
       const access=await merchantAccess(app.supabase,tenantId,String(context.branch!.id),true)
-      if(!access?.config)throw new AppError("QRIS_BRANCH_DISABLED","Merchant belum terhubung.",403)
-      const config = access.config;
+      if(!access?.qrConfig)throw new AppError("QRIS_BRANCH_DISABLED","Merchant belum terhubung.",403)
+      const config = access.qrConfig;
       const environment = config.environment;
       const { data: rows, error: readError } = await app.supabase
         .from("payments")
@@ -204,6 +204,7 @@ export async function paymentRoutes(app: FastifyInstance) {
       const meta = {
         source: "desktop",
         desktop_qris: true,
+        personal: access.personal,
         counter_only: order.source==="self_order",
         environment,
         app_branch_id: context.branch!.id,

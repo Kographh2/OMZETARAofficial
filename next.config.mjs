@@ -48,6 +48,7 @@ if (process.env.NODE_ENV === "production") {
 }
 
 const nextConfig = {
+  outputFileTracingIncludes: { "/api/receiver/download": ["./private/receiver.apk"] },
   reactStrictMode: true,
   poweredByHeader: false,
   ...(process.env.OMZETARA_LOW_DISK === "1" ? {

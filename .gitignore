@@ -63,6 +63,7 @@ supabase/.branches/
 !/supabase/migrations/0040_outreach.sql
 !/supabase/migrations/0041_manual_outreach.sql
 !/supabase/migrations/0042_event_themes.sql
+!/supabase/migrations/0043_private_receiver.sql
 *.key
 *.key.pub
 
@@ -85,9 +86,11 @@ aplikasi/dekstop/SS/
 *.dll
 *.msi
 *.apk
+*.apk.idsig
 *.aab
 *.zip
 !public/downloads/OMZETARA-Kasir-Setup-x64.exe
 
 /.omz-local-keys/
 /aplikasi/ios/
+/aplikasi/receiver/

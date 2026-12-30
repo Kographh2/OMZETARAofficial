@@ -129,14 +129,16 @@ export async function prepareQrisPayment(input: {
   const correlationId = randomUUID();
   let stage = "precheck";
   let existing: QrisPaymentRow | null = null;
+  let reservedRef:string|undefined;
+  let issuer:Record<string,unknown>={};
   const admin = createAdminClient();
   const idempotencyKey = `order:${input.orderId}:qris`;
 
   try {
     const {data:scope}=await admin.from("orders").select("branch_id,source").eq("tenant_id",input.tenantId).eq("id",input.orderId).single()
     const access=scope&&(scope.source!=="pos"||scope.branch_id)&&await merchantAccess(admin,input.tenantId,scope.source==="pos"?scope.branch_id:null,true)
-    if(!access?.qris||!access.config)throw Error("QRIS_DISABLED")
-    const config=access.config;
+    if(!access?.qris||!access.qrConfig)throw Error("QRIS_DISABLED")
+    const config=access.qrConfig;
     if (!Number.isInteger(input.amountIdr) || input.amountIdr < 100) {
       throw new BinderPayError(
         "INVALID_AMOUNT",
@@ -200,7 +202,7 @@ export async function prepareQrisPayment(input: {
           amount_idr: input.amountIdr,
           status: "created",
           payment_method: "qris",
-          metadata: { source: input.source },
+          metadata: { source: input.source, personal: access.personal },
         })
         .select("id, provider_reference, amount_idr, status, metadata")
         .single();
@@ -227,20 +229,27 @@ export async function prepareQrisPayment(input: {
 
     stage = "reference_reserve";
     const providerReference = await createBinderPayReference(input.orderId);
-    const { error: reserveError } = await admin
+    if(!["created","awaiting_customer","failed","expired"].includes(existing.status)||
+       (existing.status==="created"&&existing.provider_reference))throw Error("PAYMENT_PENDING")
+    issuer={source:input.source,personal:access.personal,platform_partner:sha256Hex(config.partnerId),environment:config.environment}
+    const reservation = admin
       .from("payments")
       .update({
         provider: BINDERPAY_PROVIDER_ID,
         provider_reference: providerReference,
         status: "created",
+        metadata:issuer,
         updated_at: new Date().toISOString(),
       })
       .eq("id", existing.id)
-      .eq("tenant_id", input.tenantId);
-    if (reserveError) {
+      .eq("tenant_id", input.tenantId).eq("status",existing.status);
+    const {data:reserved,error:reserveError}=await (existing.provider_reference
+      ?reservation.eq("provider_reference",existing.provider_reference):reservation.is("provider_reference",null)).select("id").maybeSingle()
+    if (reserveError||!reserved) {
       throw new BinderPayError("PAYMENT_WRITE_FAILED", "Pembayaran QRIS gagal disiapkan.");
     }
 
+    reservedRef=providerReference;
     stage = "provider_request";
     const intent = await createBinderPayQris({
       tenantId: input.tenantId,
@@ -260,17 +269,17 @@ export async function prepareQrisPayment(input: {
     };
 
     stage = "payment_persist";
-    const { error: updateError } = await admin
+    const { data:persisted,error: updateError } = await admin
       .from("payments")
       .update({
         provider_reference: providerReference,
         status: "awaiting_customer",
-        metadata: qrisMetadata(qris,input.source,{...(input.counterOnly?{counter_only:true}:{}),platform_partner:sha256Hex(config.partnerId),environment:config.environment}),
+        metadata: qrisMetadata(qris,input.source,{personal:access.personal,...(input.counterOnly?{counter_only:true}:{}),platform_partner:sha256Hex(config.partnerId),environment:config.environment}),
         updated_at: new Date().toISOString(),
       })
       .eq("id", existing.id)
-      .eq("tenant_id", input.tenantId);
-    if (updateError) {
+      .eq("tenant_id", input.tenantId).eq("provider_reference",providerReference).eq("status","created").select("id").maybeSingle();
+    if (updateError||!persisted) {
       throw new BinderPayError("PAYMENT_WRITE_FAILED", "Pembayaran QRIS gagal disimpan.");
     }
 
@@ -286,25 +295,16 @@ export async function prepareQrisPayment(input: {
     const failure = describeBinderPayFailure(error, stage, correlationId);
     const code = typeof failure.code === "string" ? failure.code : "BINDERPAY_UNEXPECTED";
 
-    if (existing && existing.status !== "paid") {
-      const previousMetadata =
-        existing.metadata && typeof existing.metadata === "object"
-          ? (existing.metadata as Record<string, unknown>)
-          : {};
+    if (existing && reservedRef) {
       const { error: metadataError } = await admin
         .from("payments")
         .update({
           status: "failed",
-          metadata: {
-            ...previousMetadata,
-            source: input.source,
-            qris_error: code,
-            ...failure,
-          },
+          metadata:{...issuer,qris_error:code,...failure},
           updated_at: new Date().toISOString(),
         })
         .eq("id", existing.id)
-        .eq("tenant_id", input.tenantId);
+        .eq("tenant_id", input.tenantId).eq("status","created").eq("provider_reference",reservedRef);
       if (metadataError) {
         console.error("[qris] gagal menyimpan metadata error QRIS:", metadataError.message);
       }

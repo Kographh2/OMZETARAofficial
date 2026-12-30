@@ -1,4 +1,5 @@
 import {Opening,MotionLogo} from "./brand-opening";
+import {EventRibbon} from "@/components/event-ribbon";
 import {HolidayNotice} from "@/components/holiday-notice";
 import Link from "next/link";
 import { ArrowRight, Menu } from "lucide-react";
@@ -72,6 +73,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <HolidayNotice/>
+      <EventRibbon />
       <main className="flex-1">{children}</main>
 
       <footer className="border-t border-line bg-white">

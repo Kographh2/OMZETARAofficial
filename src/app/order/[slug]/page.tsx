@@ -1,3 +1,4 @@
+import {EventRibbon} from "@/components/event-ribbon";
 import {HolidayNotice} from "@/components/holiday-notice";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -134,6 +135,7 @@ export default async function PublicStorePage({ params }: { params: Promise<{ sl
       </div>
 
       <HolidayNotice initial={Date.now()}/>
+      <EventRibbon />
       <main className="mx-auto max-w-[1000px] px-4 py-4 sm:py-5">
         <PublicOrderClient store={store} initialTime={Date.now()} />
       </main>

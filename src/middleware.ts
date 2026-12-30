@@ -5,7 +5,7 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   if (["/robots.txt", "/sitemap.xml", "/llms.txt"].includes(path))
     return NextResponse.next();
-  if (path.startsWith("/downloads/")) return NextResponse.next();
+  if (path.startsWith("/downloads/") || path.startsWith("/events/")) return NextResponse.next();
   const response = await updateSession(request);
   if (response.status !== 503) {
     const routed = applyHostRouting(request);

@@ -1,0 +1,99 @@
+.wrap {
+  container-type: inline-size;
+  color: white;
+  text-align: left;
+  overflow: hidden;
+  border-bottom: 2px solid #eec27c;
+}
+.inner {
+  max-width: 1152px;
+  margin: auto;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 92px;
+  padding: 0 38px 0 20px;
+}
+.copy {
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.copy strong {
+  font:
+    600 clamp(19px, 3.4cqw, 28px)/1.14 Georgia,
+    serif;
+  color: #fff1c6;
+  text-wrap: balance;
+}
+.copy p {
+  font: 400 13px/1.4 system-ui;
+  margin: 5px 0 0;
+  color: white;
+}
+.inner img {
+  width: clamp(160px, 33%, 280px);
+  flex: none;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    black 15%,
+    black 85%,
+    transparent
+  );
+  align-self: flex-end;
+}
+.inner button {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #0004;
+  color: white;
+}
+.live {
+  border-top: 3px solid;
+}
+@container (max-width:550px) {
+  .inner {
+    padding: 0 0 0 14px;
+    min-height: 100px;
+  }
+  .inner img {
+    width: 125px;
+    height: 80px;
+    object-fit: cover;
+  }
+  .copy p {
+    font-size: 12px;
+  }
+  .inner button {
+    top: 0;
+    right: 0;
+  }
+}
+@media screen {
+  header:has(~ .live) {
+    background-color: color-mix(in srgb, var(--event-color) 5%, white);
+    box-shadow: inset 0 -2px var(--event-color);
+  }
+  aside:has(~ div > .live) nav a[aria-current="page"] {
+    background: var(--event-color);
+    color: white;
+    box-shadow: inset 3px 0 #eec27c;
+  }
+  .live ~ main {
+    background-color: color-mix(in srgb, var(--event-color) 3%, white);
+  }
+}
+@media print {
+  .wrap,
+  .live {
+    display: none;
+  }
+}

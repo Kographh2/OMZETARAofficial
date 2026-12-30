@@ -1,5 +1,6 @@
 "use client";
 import {Gift} from "lucide-react";
+import {EventRibbon} from "@/components/event-ribbon";
 import {HolidayNotice} from "@/components/holiday-notice";
 
 import Link from "next/link";
@@ -217,6 +218,7 @@ export function AppShell({
         ) : null}
 
       <HolidayNotice staff/>
+      <EventRibbon />
         <main className="min-w-0 flex-1">
           <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:py-8">
             <NoticeFromQuery />

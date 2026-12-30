@@ -1,3 +1,4 @@
+import {EventRibbon} from "@/components/event-ribbon";
 import {HolidayNotice} from "@/components/holiday-notice";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
@@ -10,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   Megaphone,
+  CalendarDays,
   ContactRound,
   Package,
   ServerCog,
@@ -43,6 +45,7 @@ const NAV = [
   { href: "/super-admin/withdrawals", label: "Penarikan toko", icon: Banknote },
   { href: "/super-admin/merchant", label: "Merchant & pembayaran", icon: CreditCard },
   { href: "/super-admin/prospek", label: "Prospek UMKM", icon: ContactRound },
+  { href: "/super-admin/event", label: "Tema event", icon: CalendarDays },
   { href: "/super-admin/platform", label: "Dana & promo platform", icon: Wallet },
   { href: "/super-admin/audit", label: "Audit", icon: ScrollText },
   { href: "/super-admin/maintenance", label: "Pemeliharaan", icon: Wrench },
@@ -91,6 +94,7 @@ export default async function PlatformLayout({ children }: { children: ReactNode
         </nav>
       </header>
       <HolidayNotice staff/>
+      <EventRibbon />
       <main className="mx-auto w-full max-w-6xl px-4 py-6">{children}</main>
     </div>
   );

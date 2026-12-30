@@ -7,7 +7,7 @@ import {
   type Config,
   type Theme,
 } from "@/lib/event-themes";
-import { Ribbon } from "@/components/event-ribbon";
+import { EventPreview } from "@/components/event-skin";
 import { save } from "./actions";
 const field =
   "block mt-1 w-full rounded-lg border border-line p-2 bg-white text-sm font-normal";
@@ -82,7 +82,7 @@ export default function Editor({
             checked={c.motion}
             onChange={() => change({ motion: !c.motion })}
           />{" "}
-          Animasi GIF
+          Gerakan tema
         </label>
         <span className="text-xs">
           Hari ini · {current?.title || "Tampilan standar"}
@@ -171,7 +171,7 @@ export default function Editor({
                 (mobile ? "max-w-[360px]" : "")
               }
             >
-              <Ribbon theme={picked} motion={c.motion} />
+              <EventPreview theme={picked} motion={c.motion} />
             </div>
             <label className="block">
               Ilustrasi

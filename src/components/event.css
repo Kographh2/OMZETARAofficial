@@ -1,0 +1,398 @@
+[data-season="clock"] {
+  --motif: url("/events/clock.svg");
+}
+[data-season="moon"] {
+  --motif: url("/events/moon.svg");
+}
+[data-season="eid"] {
+  --motif: url("/events/eid.svg");
+}
+[data-season="santa"] {
+  --motif: url("/events/santa.svg");
+}
+[data-season="lotus"] {
+  --motif: url("/events/lotus.svg");
+}
+[data-season="lantern"] {
+  --motif: url("/events/lantern.svg");
+}
+[data-season="flag"] {
+  --motif: url("/events/flag.svg");
+}
+[data-season="city"] {
+  --motif: url("/events/city.svg");
+}
+[data-season="bali"] {
+  --motif: url("/events/bali.svg");
+}
+[data-season="candle"] {
+  --motif: url("/events/candle.svg");
+}
+[data-season] {
+  --rule: color-mix(in srgb, var(--night) 16%, white);
+  --action: var(--night);
+  --edge: 6px;
+  --display: Georgia, "Times New Roman", serif;
+  background: var(--leaf);
+  color: var(--night);
+  accent-color: var(--night);
+}
+[data-season="santa"] {
+  --action: #9b302e;
+  --edge: 12px;
+}
+[data-season="clock"] {
+  --edge: 3px;
+}
+[data-season="lotus"],
+[data-season="moon"] {
+  --edge: 14px;
+}
+[data-season="city"],
+[data-season="flag"] {
+  --edge: 2px;
+  --display: inherit;
+}
+[data-season] > header,
+[data-season] > div > header {
+  background: var(--leaf);
+  border-color: var(--rule);
+}
+[data-season] > header nav a:hover,
+[data-season] > header nav a:focus-visible {
+  color: var(--night);
+  border-color: var(--action);
+}
+[data-season] :where(main, footer) :is(h1, h2) {
+  font-family: var(--display);
+  color: var(--night);
+  letter-spacing: -0.025em;
+}
+[data-season] :where(main, footer) :is(.bg-paper, thead.bg-paper-sunken) {
+  background-color: var(--leaf);
+}
+[data-season] :where(main, header, footer) .border-line {
+  border-color: var(--rule);
+}
+[data-season] main .bg-white.border-line {
+  border-radius: var(--edge);
+}
+[data-season] main :is(input, select, textarea):focus {
+  border-color: var(--action);
+  outline-color: var(--action);
+}
+[data-season]
+  :is(a, button, b):is(
+    .bg-ink,
+    .bg-accent,
+    .bg-slate-900,
+    .store-button,
+    .store-chip-active
+  ):not(:disabled) {
+  background-color: var(--action);
+  border-color: var(--action);
+  color: white;
+}
+[data-season]
+  :is(a, button):is(.bg-ink, .bg-accent, .store-button):not(:disabled):hover {
+  background-color: color-mix(in srgb, var(--action), black 20%);
+}
+[data-season] > footer {
+  background: var(--leaf);
+  border-top: 3px double var(--rule);
+}
+[data-season] :is([data-event-hero], [data-store-mast]),
+[data-season] > aside nav,
+[data-season][data-area="admin"] > header > nav {
+  position: relative;
+  isolation: isolate;
+  background: var(--night);
+  color: white;
+  border-color: var(--metal);
+}
+[data-season] :is([data-event-hero], [data-store-mast])::before,
+[data-season] > aside nav::before,
+[data-season][data-area="admin"] > header > nav::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--metal);
+  mask: var(--motif) right -75px bottom -70px / 330px repeat-x;
+  opacity: 0.115;
+}
+[data-season="clock"] [data-event-hero]::before {
+  mask: var(--motif) right -16vw top -18vw / 78vw no-repeat;
+  opacity: 0.16;
+}
+[data-season="santa"][data-moving="true"] [data-event-hero]::before {
+  mask-size: 145px;
+  mask-repeat: repeat;
+  animation: flurry 15s linear infinite;
+}
+@keyframes flurry {
+  to {
+    mask-position: right -75px bottom -215px;
+  }
+}
+[data-season] [data-original-intro] {
+  display: none;
+}
+[data-season]
+  [data-event-hero]
+  > div
+  > div:first-child
+  :is(h1, p, ul, li, li svg) {
+  color: #fff;
+}
+[data-season] [data-event-hero] > div > div:first-child h1 {
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+[data-season] [data-event-hero] > div > div:first-child :is(p, ul, li) {
+  color: color-mix(in srgb, var(--leaf) 85%, var(--night));
+}
+[data-season] [data-event-hero] :is(a, b).bg-ink,
+[data-season] > aside nav a[aria-current="page"] {
+  background: var(--metal);
+  border-color: var(--metal);
+  color: var(--night);
+}
+[data-season] [data-event-hero] > div > div:nth-child(2) {
+  color: var(--night);
+}
+[data-season] [data-event-hero] .bg-ink {
+  background-color: var(--night);
+}
+[data-season] > aside {
+  background: var(--leaf);
+  border-color: var(--rule);
+}
+[data-season] > aside nav {
+  padding-top: 16px;
+}
+[data-season] > aside nav :is(a, p, h3, span),
+[data-season][data-area="admin"] > header > nav a {
+  color: white;
+}
+[data-season] > aside nav a:not([aria-current]):hover,
+[data-season][data-area="admin"] > header > nav a:hover {
+  background: #ffffff17;
+  color: var(--metal);
+}
+[data-season][data-area="admin"] > header > nav {
+  max-width: none;
+  padding-inline: max(12px, calc(50% - 564px));
+}
+[data-season][data-area="admin"] > header > nav::before {
+  mask-size: 110px;
+  mask-position: center;
+}
+[data-season][data-area="store"] {
+  --store-primary: var(--action);
+  --store-accent: var(--action);
+}
+[data-season] [data-store-mast] > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+[data-season] [data-store-mast] :is(h1, p, .text-muted, .store-primary) {
+  color: white;
+}
+[data-season] [data-store-mast] h1 {
+  font-family: var(--display);
+  font-size: 1.5rem;
+}
+.season-sign {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--night);
+}
+.season-sign strong {
+  display: block;
+  font: 600 15px/1.2 var(--display);
+}
+.season-sign small {
+  display: block;
+  font-size: 11px;
+  line-height: 1.5;
+  margin-top: 3px;
+}
+.season-dial {
+  width: 42px;
+  flex: none;
+}
+.season-sign picture {
+  width: 90px;
+  flex: none;
+  background: var(--art);
+  border-radius: 50% 50% 4px 4px;
+  overflow: hidden;
+}
+.season-sign img {
+  width: 100%;
+  height: 50px;
+  object-fit: cover;
+}
+[data-event-hero] .season-sign,
+[data-store-mast] .season-sign {
+  color: var(--metal);
+}
+[data-event-hero] .season-sign strong {
+  font-size: clamp(18px, 2vw, 26px);
+  font-weight: 400;
+}
+[data-event-hero] .season-sign small {
+  max-width: 40ch;
+  font-size: 12px;
+}
+[data-event-hero] .season-dial {
+  width: 60px;
+}
+[data-season] > aside .season-sign,
+[data-area="desk"] .season-sign {
+  padding: 12px 16px;
+}
+[data-season] > aside .season-sign {
+  flex-direction: column;
+  align-items: start;
+}
+[data-season] > footer .season-sign {
+  margin-top: 16px;
+}
+[data-season] > header .season-sign {
+  max-width: 320px;
+}
+[data-season] > header .season-sign small {
+  display: none;
+}
+[data-moving="true"] .second {
+  transform-origin: 50% 50%;
+  animation: season-hand 60s steps(60) infinite;
+}
+@keyframes season-hand {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-season] .second,
+  [data-season] [data-event-hero]::before {
+    animation: none !important;
+  }
+}
+@media (max-width: 640px) {
+  [data-season] > header .season-sign {
+    max-width: 40vw;
+  }
+  [data-season] > header .season-sign :is(picture, svg) {
+    display: none;
+  }
+  [data-season] [data-event-hero] > div {
+    padding-block: 38px;
+    gap: 32px;
+  }
+  [data-season] [data-event-hero]::before {
+    mask-size: 390px;
+    mask-position: right -150px top -145px;
+    mask-repeat: no-repeat;
+  }
+}
+.season-sample {
+  container-type: inline-size;
+  font-size: 11px;
+  pointer-events: none;
+  border: 1px solid var(--rule);
+}
+.season-sample header,
+.season-sample .sample-body div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px;
+}
+.season-sample b {
+  display: inline-block;
+  padding: 6px 11px;
+  border-radius: var(--edge);
+}
+.season-sample [data-event-hero] > div {
+  display: grid;
+  grid-template-columns: 1fr 40%;
+  gap: 20px;
+  align-items: center;
+  padding: 24px;
+}
+.season-sample h1 {
+  font-size: 30px;
+  margin-top: 14px;
+}
+.season-sample p {
+  margin: 10px 0;
+}
+.season-sample [data-event-hero] .season-sign strong {
+  font-size: 14px;
+}
+.season-sample .season-sign small {
+  font-size: 10px;
+}
+.season-sample .season-sign .season-dial {
+  width: 32px;
+}
+.season-sample [data-event-hero] > div > div:nth-child(2),
+.sample-body {
+  padding: 16px;
+}
+.season-sample strong,
+.sample-body h2 {
+  display: block;
+  font-size: 17px;
+}
+.sample-body h2 {
+  margin-bottom: 8px;
+}
+.sample-chart {
+  height: 64px;
+  display: flex;
+  align-items: end;
+  gap: 4px;
+  margin-top: 10px;
+}
+.sample-chart i {
+  flex: 1;
+  background: var(--action);
+}
+@container (max-width:500px) {
+  .season-sample[data-season="clock"] [data-event-hero]::before {
+    mask-position: right -135px top -100px;
+    mask-size: 325px;
+  }
+  .season-sample [data-event-hero] > div {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+  .season-sample header span {
+    display: none;
+  }
+  .season-sample .sample-chart {
+    height: 36px;
+  }
+}
+@media print {
+  .season-sign,
+  [data-season] [data-event-hero]::before {
+    display: none;
+  }
+  [data-season] {
+    background: white;
+  }
+}

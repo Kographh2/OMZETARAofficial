@@ -1,4 +1,4 @@
-import {EventRibbon} from "@/components/event-ribbon";
+import {EventSkin, EventSignature} from "@/components/event-skin";
 import {HolidayNotice} from "@/components/holiday-notice";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -70,7 +70,7 @@ export default async function PublicStorePage({ params }: { params: Promise<{ sl
   const openDays = store.settings.open_days.map((day) => DAY_LABELS[day]).join(", ");
 
   return (
-    <div className="storefront min-h-screen bg-paper">
+    <EventSkin area="store" className="storefront min-h-screen bg-paper">
       <ThemeStyle customization={store.customization} />
       <OfflineStatusIndicator
         label="Mode offline"
@@ -109,7 +109,7 @@ export default async function PublicStorePage({ params }: { params: Promise<{ sl
         <img src={bannerUrl} alt="" className="h-32 w-full object-cover sm:h-44" />
       ) : null}
 
-      <div className="border-b border-line bg-white">
+      <div data-store-mast className="border-b border-line bg-white">
         <div className="mx-auto max-w-[1000px] px-4 py-4">
           <div className="flex items-start gap-3">
             {logoUrl ? (
@@ -131,11 +131,11 @@ export default async function PublicStorePage({ params }: { params: Promise<{ sl
               </div>
             </div>
           </div>
+          <EventSignature />
         </div>
       </div>
 
       <HolidayNotice initial={Date.now()}/>
-      <EventRibbon />
       <main className="mx-auto max-w-[1000px] px-4 py-4 sm:py-5">
         <PublicOrderClient store={store} initialTime={Date.now()} />
       </main>
@@ -157,6 +157,6 @@ export default async function PublicStorePage({ params }: { params: Promise<{ sl
           )}
         </div>
       </footer>
-    </div>
+    </EventSkin>
   );
 }

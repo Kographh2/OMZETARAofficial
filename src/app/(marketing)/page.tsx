@@ -1,3 +1,4 @@
+import {EventSignature} from "@/components/event-skin";
 import { ProductIdentity } from "@/components/search-json";
 import { pageMetadata } from "@/lib/public-search";
 import Link from "next/link";
@@ -76,10 +77,11 @@ export default async function HomePage() {
   return (
     <>
       <ProductIdentity/>
-      <section className="border-b border-line">
+      <section data-event-hero className="border-b border-line">
         <div className="mx-auto grid max-w-content gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:py-24">
           <div>
-            <div className="flex items-center gap-2">
+            <EventSignature />
+            <div data-original-intro className="flex items-center gap-2">
               <Badge tone="accent">Untuk UMKM Indonesia</Badge>
               <span className="text-xs text-muted">Kasir · Pesanan mandiri · Laporan</span>
             </div>

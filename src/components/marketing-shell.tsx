@@ -1,5 +1,5 @@
 import {Opening,MotionLogo} from "./brand-opening";
-import {EventRibbon} from "@/components/event-ribbon";
+import {EventSkin, EventSignature} from "@/components/event-skin";
 import {HolidayNotice} from "@/components/holiday-notice";
 import Link from "next/link";
 import { ArrowRight, Menu } from "lucide-react";
@@ -17,7 +17,7 @@ const navItems = [
 
 export function MarketingShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col">
+    <EventSkin area="site" className="flex min-h-screen flex-col">
       <Opening/>
       <header className="sticky top-0 z-30 border-b border-line/80 bg-paper/95 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-content items-center justify-between gap-4 px-4 sm:px-6">
@@ -73,13 +73,12 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <HolidayNotice/>
-      <EventRibbon />
       <main className="flex-1">{children}</main>
 
       <footer className="border-t border-line bg-white">
         <div className="mx-auto grid max-w-content gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
-            <BrandWordmark />
+            <BrandWordmark /><EventSignature />
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted">
               Aplikasi kasir dan pemesanan mandiri untuk UMKM Indonesia. Urusan jualan,
               beres.
@@ -123,6 +122,6 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </footer>
-    </div>
+    </EventSkin>
   );
 }

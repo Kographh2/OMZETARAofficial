@@ -1,6 +1,6 @@
 "use client";
 import {Gift} from "lucide-react";
-import {EventRibbon} from "@/components/event-ribbon";
+import {EventSkin, EventSignature} from "@/components/event-skin";
 import {HolidayNotice} from "@/components/holiday-notice";
 
 import Link from "next/link";
@@ -123,7 +123,7 @@ export function AppShell({
   })).filter((group) => group.items.length > 0);
 
   return (
-    <div className="min-h-screen bg-paper lg:grid lg:grid-cols-[240px_1fr]">
+    <EventSkin area="desk" className="min-h-screen bg-paper lg:grid lg:grid-cols-[240px_1fr]">
       <Opening/>
       <PosOfflineQueueSync tenantId={tenant.id} cashierId={tenant.userId} />
       <OfflineStatusIndicator hint="Transaksi tunai disimpan di perangkat ini dan dikirim otomatis setelah koneksi kembali. QRIS tidak tersedia saat offline." />
@@ -138,7 +138,7 @@ export function AppShell({
             {tenant.planName ? ` · ${tenant.planName}` : ""}
           </p>
         </div>
-        <nav className="flex-1 overflow-y-auto px-2 py-3" aria-label="Navigasi utama">
+        <EventSignature /><nav className="flex-1 overflow-y-auto px-2 py-3" aria-label="Navigasi utama">
           {groups.map((group) => (
             <div key={group.label} className="mb-4">
               <p className="px-2 pb-1.5 text-2xs font-medium uppercase tracking-wider text-muted">{group.label}</p>
@@ -217,8 +217,7 @@ export function AppShell({
           </div>
         ) : null}
 
-      <HolidayNotice staff/>
-      <EventRibbon />
+      <div className="lg:hidden"><EventSignature /></div><HolidayNotice staff/>
         <main className="min-w-0 flex-1">
           <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:py-8">
             <NoticeFromQuery />
@@ -295,7 +294,7 @@ export function AppShell({
           </div>
         </div>
       ) : null}
-    </div>
+    </EventSkin>
   );
 }
 

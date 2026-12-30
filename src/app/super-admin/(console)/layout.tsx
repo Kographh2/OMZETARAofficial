@@ -1,4 +1,4 @@
-import {EventRibbon} from "@/components/event-ribbon";
+import {EventSkin, EventSignature} from "@/components/event-skin";
 import {HolidayNotice} from "@/components/holiday-notice";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
@@ -55,11 +55,11 @@ const NAV = [
 export default async function PlatformLayout({ children }: { children: ReactNode }) {
   const session = await requireSuperAdmin();
   return (
-    <div className="min-h-dvh bg-paper">
+    <EventSkin area="admin" className="min-h-dvh bg-paper">
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
-            <BrandWordmark compact />
+            <BrandWordmark compact /><EventSignature />
             <span className="rounded border border-line bg-paper px-1.5 py-0.5 text-2xs font-medium uppercase tracking-wider text-muted">
               Platform
             </span>
@@ -94,8 +94,7 @@ export default async function PlatformLayout({ children }: { children: ReactNode
         </nav>
       </header>
       <HolidayNotice staff/>
-      <EventRibbon />
       <main className="mx-auto w-full max-w-6xl px-4 py-6">{children}</main>
-    </div>
+    </EventSkin>
   );
 }

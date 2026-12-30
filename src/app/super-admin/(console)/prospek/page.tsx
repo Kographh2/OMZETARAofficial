@@ -8,11 +8,13 @@ import { formatDateTime } from "@/lib/utils";
 import { details, hosts } from "@/lib/outreach/server";
 import { offer, maps } from "@/lib/outreach/content";
 import { manage } from "./actions";
+import ManualEmail from "./manual-email";
 import Finder from "./finder";
 
 export const metadata = { title: "Prospek UMKM" };
 const states: Record<string, string> = {
-  new: "Belum ada izin",
+  new: "Kontak baru",
+  manual: "Dikirim manual · catatan admin",
   ready: "Siap dikirim",
   queued: "Dalam antrean",
   sending: "Mengirim",
@@ -21,7 +23,8 @@ const states: Record<string, string> = {
   stopped: "Berhenti",
 };
 const notices: Record<string, string> = {
-  add: "Kontak tersimpan. Belum ada email yang dikirim.",
+  add: "Kontak tersimpan. Pilih Email manual untuk menyiapkan penawaran.",
+  manual: "Pengiriman manual dicatat. Kontak ini tidak masuk antrean SMTP.",
   sender: "Koneksi SMTP terverifikasi dan tersimpan di Vault.",
   smtp: "Koneksi SMTP gagal. Periksa server, port dan kredensial pengirim.",
   stop: "Pengiriman berikutnya dihentikan.",
@@ -48,7 +51,9 @@ export default async function Page({
   const page = Math.min(10000, Math.max(1, parseInt(params.page || "1") || 1));
   const filter =
     params.state && Object.hasOwn(states, params.state) ? params.state : "";
-  const term = (params.q || "").replace(/[^\p{L}\p{N} @-]/gu, "").slice(0, 60);
+  const term = (params.q || "")
+    .replace(/[^\p{L}\p{N} @.+_-]/gu, "")
+    .slice(0, 254);
   const url =
     path + "?state=" + filter + "&q=" + encodeURIComponent(term) + "&page=";
   const db = createAdminClient();
@@ -60,7 +65,8 @@ export default async function Page({
     )
     .order("created_at", { ascending: false });
   if (filter) list = list.eq("state", filter);
-  if (term)
+  if (term.includes("@")) list = list.eq("email", term.toLowerCase());
+  else if (term)
     list = list.or(
       "business.ilike.%" +
         term +
@@ -89,17 +95,19 @@ export default async function Page({
     <div className="mx-auto max-w-6xl space-y-5">
       <PageHeader
         title="Prospek UMKM"
-        description="Temukan usaha, catat persetujuan, lalu kirim penawaran yang relevan."
+        description="Simpan usaha ke daftar, tulis email satu per satu, atau siapkan kampanye untuk kontak yang sudah memberi izin."
       />
       {(rows.error || smtp.error) && (
         <Alert tone="danger">
-          Data belum tersedia. Periksa migrasi 0040 dan koneksi Supabase.
+          Data belum tersedia. Periksa migrasi 0040, 0041 dan koneksi Supabase.
         </Alert>
       )}
       {Object.hasOwn(notices, result) && (
         <Alert
           tone={
-            ["add", "consent", "sender", "send", "stop"].includes(result)
+            ["add", "manual", "consent", "sender", "send", "stop"].includes(
+              result,
+            )
               ? "success"
               : "warning"
           }
@@ -199,7 +207,7 @@ export default async function Page({
           </details>
         </div>
       </div>
-      <section className="card-base space-y-4 p-5">
+      <section id="kontak" className="card-base scroll-mt-20 space-y-4 p-5">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold">Daftar kontak ({rows.count ?? 0})</h2>
           <a className="text-sm text-accent" href={url + page}>
@@ -273,10 +281,13 @@ export default async function Page({
                     menindaklanjuti.
                   </small>
                 )}
+              {["new", "ready"].includes(r.state) && (
+                <ManualEmail id={r.id} business={r.business} />
+              )}
               {r.state === "new" && (
                 <details className="mt-1">
                   <summary className="cursor-pointer text-accent">
-                    Catat izin
+                    Catat izin untuk kampanye SMTP
                   </summary>
                   <form action={manage} className="mt-2 grid gap-2">
                     <input type="hidden" name="op" value="consent" />
@@ -341,8 +352,8 @@ export default async function Page({
         >
           <input type="hidden" name="op" value="send" />
           <p>
-            Satu penawaran per alamat. Batas awal 20 email per 24 jam. Pilihan
-            berlaku untuk halaman ini.
+            Kampanye SMTP untuk kontak yang sudah memberi izin. Batas awal 20
+            email per 24 jam. Pilihan berlaku untuk halaman ini.
           </p>
           <label className="block">
             <input type="checkbox" required name="confirm" /> Saya sudah

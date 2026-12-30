@@ -61,6 +61,7 @@ supabase/.branches/
 !/supabase/migrations/0038_verified_withdrawals.sql
 !/supabase/migrations/0039_customer_push.sql
 !/supabase/migrations/0040_outreach.sql
+!/supabase/migrations/0041_manual_outreach.sql
 *.key
 *.key.pub
 

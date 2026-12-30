@@ -7,7 +7,43 @@ import { getAppUrl } from "@/lib/config";
 import { rateLimit } from "@/lib/rate-limit";
 import { leadSchema } from "@/lib/outreach/content";
 import { details, senderSchema, transport } from "@/lib/outreach/server";
+import { manualLetter } from "@/lib/outreach/manual";
 const path = "/super-admin/prospek";
+export async function readDraft(id: string) {
+  const { user } = await requireSuperAdmin();
+  if (
+    !z.string().uuid().safeParse(id).success ||
+    !rateLimit("draft:" + user.id, 30, 60000).ok
+  )
+    return null;
+  const [lead, config] = await Promise.all([
+    createAdminClient().rpc("manual_outreach", {
+      actor: user.id,
+      contact: id,
+      record_sent: false,
+    }),
+    details(),
+  ]);
+  if (!lead.data || !config) return null;
+  return manualLetter(lead.data, config, getAppUrl());
+}
+
+export async function recordManual(f: FormData) {
+  const { user } = await requireSuperAdmin();
+  const contact = z.string().uuid().safeParse(f.get("id"));
+  if (!contact.success || f.get("sent") !== "yes")
+    redirect(path + "?result=invalid");
+  const { data, error } = await createAdminClient().rpc("manual_outreach", {
+    actor: user.id,
+    contact: contact.data,
+    record_sent: true,
+  });
+  redirect(
+    path +
+      "?result=" +
+      (error ? "error" : data?.recorded ? "manual" : "unchanged"),
+  );
+}
 export async function manage(f: FormData) {
   const { user } = await requireSuperAdmin();
   const op = z
@@ -72,6 +108,7 @@ export async function manage(f: FormData) {
     op: action,
     p,
   });
+  if (action === "add" && !error && data) redirect(path + "?result=add#kontak");
   redirect(
     path +
       "?result=" +

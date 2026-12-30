@@ -14,7 +14,13 @@ Akses setelah deploy melalui https://pos.omzetara.biz.id/super-admin/prospek den
 
 Cari nama wilayah administrasi seperti Bandung atau Kota Bandung. Nama wilayah yang sama dapat mencakup kota dan kabupaten. Pencarian menampilkan maksimal 60 objek [OpenStreetMap](https://www.openstreetmap.org/copyright) dari Overpass, diurutkan agar kontak email muncul lebih awal. Jangan menganggap semua hasil sebagai UMKM. Verifikasi kegiatan usaha, kontak dan wilayah. Tautan Google Maps membuka pencarian eksternal. Aplikasi tidak menyalin hasil Google Maps ke database. Kontak dari sumber lain dapat dimasukkan melalui formulir, bersama sumbernya.
 
-## Pengiriman
+## Email manual
+
+Terapkan 0041_manual_outreach.sql setelah 0040. Klik Tambahkan ke daftar lalu Email manual. Periksa subjek dan pesan, pilih Buka aplikasi email dan kirim dari aplikasi tersebut. Jika aplikasi bawaan belum diatur, gunakan Salin isi email. Gunakan penyedia yang mengizinkan jenis pesan tersebut. Alamat publik tidak membuktikan persetujuan.
+
+Setelah benar-benar mengirim, centang Saya sudah mengirim email ini lalu klik Catat sudah dikirim. Pencatatan tidak mengirim email tambahan. Status manual merupakan catatan admin. Kontak yang sudah dicatat, dihentikan, atau masuk antrean tidak lagi menawarkan tombol email manual.
+
+## Pengiriman kampanye SMTP
 
 - Setelah disimpan, alamat belum masuk kampanye. Catat tanggal dan referensi izin yang memang mencakup penawaran email. Jangan menulis password atau data sensitif pada catatan.
 - Pilih kontak berstatus Siap dikirim, periksa pratinjau dan konfirmasi. Pengiriman berjalan di server setelah antrean tersimpan. Batas awal 20 alamat per 24 jam untuk seluruh platform. Tidak ada pengiriman ulang otomatis.

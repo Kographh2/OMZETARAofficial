@@ -67,7 +67,7 @@ export function ContactForm({ item }: { item?: Business }) {
           defaultValue={item?.source}
         />
       </label>
-      <SubmitButton pendingLabel="Menyimpan…">Simpan kontak</SubmitButton>
+      <SubmitButton pendingLabel="Menyimpan…">Tambahkan ke daftar</SubmitButton>
     </form>
   );
 }

@@ -64,6 +64,7 @@ supabase/.branches/
 !/supabase/migrations/0041_manual_outreach.sql
 !/supabase/migrations/0042_event_themes.sql
 !/supabase/migrations/0043_private_receiver.sql
+!/supabase/migrations/0044_omzeshop.sql
 *.key
 *.key.pub
 

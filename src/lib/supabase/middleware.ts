@@ -11,7 +11,9 @@ export async function updateSession(
   const config = getPublicSupabaseConfig();
   if (config) {
     try {
+      const shopSession=isShopHost(request.headers.get("host"))||/^\/omzeshop(?:\/|$)/.test(request.nextUrl.pathname)
       const supabase = createServerClient(config.url, config.anonKey, {
+        ...(shopSession?{cookieOptions:{name:"omzeshop-beta",path:"/",httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax" as const}}:{}),
         cookies: {
           getAll() {
             return request.cookies.getAll();
@@ -66,6 +68,16 @@ export async function updateSession(
 }
 
 export function applyHostRouting(request: NextRequest): NextResponse | null {
+  if (isShopHost(request.headers.get("host"))) {
+    const url=request.nextUrl.clone()
+    if (/^\/(?:_next|brand|icons|api|omzeshop|maintenance|status)(?:\/|$)/.test(url.pathname)||/\.[\w]+$/.test(url.pathname)) return null
+    url.pathname="/omzeshop"+(url.pathname==="/"?"":url.pathname)
+    const forwarded=new Headers(request.headers)
+    forwarded.set("x-omzeshop-surface","store")
+    const shopResponse=NextResponse.rewrite(url,{request:{headers:forwarded}})
+    if(request.nextUrl.pathname==="/kurir")shopResponse.headers.set("Permissions-Policy","camera=(), microphone=(), geolocation=(self), payment=(), usb=()")
+    return shopResponse
+  }
   const rootDomain = getRootDomain();
   if (!rootDomain) return null;
 
@@ -124,4 +136,8 @@ export function applyHostRouting(request: NextRequest): NextResponse | null {
   }
 
   return null;
+}
+
+export function isShopHost(host:string|null){
+  return (host||"").split(":")[0].toLowerCase()==="store.omzetara.biz.id"
 }

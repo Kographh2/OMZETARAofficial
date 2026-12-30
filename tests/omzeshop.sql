@@ -1,0 +1,75 @@
+do $$
+declare a uuid; buyer_id uuid:=gen_random_uuid(); owner_key uuid:=gen_random_uuid(); rider_id uuid:=gen_random_uuid(); st uuid; prod uuid; sale uuid; cashout uuid; cmd jsonb; wallet bigint;
+begin
+ select user_id into a from platform_admins limit 1;
+ insert into auth.users(id,email) values(buyer_id,'buyer@example.test'),(owner_key,'seller@example.test'),(rider_id,'driver@example.test');
+ assert not has_function_privilege('authenticated','shop_run(uuid,text,jsonb)','execute');
+ assert not has_table_privilege('anon','shop_accounts','select');
+ assert shop_next_day('2027-01-08')='2027-01-11' and shop_next_day('2027-01-09')='2027-01-11' and shop_next_day('2027-01-10')='2027-01-11';
+ perform shop_run(buyer_id,'join','{}'); perform shop_run(owner_key,'join','{}'); perform shop_run(rider_id,'join','{}');
+ perform shop_run(buyer_id,'profile','{"name":"Pembeli","city":"Solo","phone":"08123456789","postcode":"57111","address":"Jalan Demo 42"}');
+ st:=shop_run(owner_key,'store','{"slug":"demo","name":"Demo","city":"Solo","description":"Sekadar uji"}');
+ prod:=shop_run(owner_key,'product','{"name":"Kopi","price":20000,"discount":10,"stock":10,"grams":501,"category":"Minuman","image":"test","description":"Contoh","visible":true}');
+ assert shop_state(null)->'products'='null'::jsonb;
+ begin
+ perform shop_run(buyer_id,'approve',jsonb_build_object('id',st,'enabled',true));
+ raise exception 'non-admin'; exception when insufficient_privilege then null;end;
+ perform shop_run(a,'approve',jsonb_build_object('id',st,'enabled',true));
+ perform shop_run(a,'rules','{"jne":12000,"jnt":11000,"local_rate":8000,"budget":50000,"promo":10,"cap":5000,"before":0}');
+ cmd:=jsonb_build_object('key',gen_random_uuid(),'items',jsonb_build_array(jsonb_build_object('id',prod,'qty',2)),'id',st,'carrier','Lokal','expected',48450);
+ begin perform shop_run(buyer_id,'buy',cmd||'{"expected":1}');
+ raise exception 'forged total'; exception when others then if sqlerrm<>'STALE' then raise;end if;end;
+ sale:=shop_run(buyer_id,'buy',cmd);
+ assert shop_run(buyer_id,'buy',cmd)=sale;
+ assert (select stock from shop_products where id=prod)=8;
+ assert (select budget from shop_rules)=46400;
+ perform shop_run(buyer_id,'cancel',jsonb_build_object('id',sale));
+ assert (select stock from shop_products where id=prod)=10;
+ assert (select budget from shop_rules)=50000;
+ sale:=shop_run(buyer_id,'buy',cmd||jsonb_build_object('key',gen_random_uuid()));
+ update shop_orders set created_at=now()-interval '31 minutes' where id=sale;
+ perform shop_state(buyer_id);
+ assert (select stock from shop_products where id=prod)=10;
+ assert (select budget from shop_rules)=50000;
+ assert (select state from shop_orders where id=sale)='cancelled';
+ sale:=shop_run(buyer_id,'buy',cmd||jsonb_build_object('key',gen_random_uuid()));
+ cmd:=jsonb_build_object('id',sale);
+ perform shop_run(buyer_id,'simulate',cmd);
+ begin perform shop_run(rider_id,'ship',cmd);raise exception 'invalid seller';exception when insufficient_privilege then null;end;
+ perform shop_run(owner_key,'ship',cmd);
+ assert shop_state(rider_id)->'orders'='null'::jsonb;
+ perform shop_run(a,'rider',jsonb_build_object('id',rider_id,'enabled',true));
+ perform shop_run(a,'assign',cmd||jsonb_build_object('courier',rider_id));
+ perform shop_run(rider_id,'gps',cmd||'{"lat":-7,"lng":110}');
+ assert shop_state(buyer_id)#>>'{orders,0,id}' is not null;
+ perform shop_run(buyer_id,'finish',cmd);
+ assert (select lat from shop_orders where id=sale) is null;
+ assert (select sum(amount) from shop_ledger where tenant_id=st)=36000;
+ cmd:=jsonb_build_object('amount',30000,'key',gen_random_uuid(),'destination','Bank Demo 1234');
+ cashout:=shop_run(owner_key,'withdraw',cmd);
+ assert shop_run(owner_key,'withdraw',cmd)=cashout;
+ begin perform shop_run(owner_key,'withdraw',cmd||jsonb_build_object('key',gen_random_uuid()));
+ raise exception 'overspend';exception when others then if sqlerrm<>'BALANCE' then raise;end if;end;
+ perform shop_run(a,'reject',jsonb_build_object('id',cashout));
+ assert (select sum(amount) from shop_ledger where tenant_id=st)=36000;
+ cashout:=shop_run(owner_key,'withdraw',cmd||jsonb_build_object('key',gen_random_uuid(),'amount',5000));
+ cmd:=jsonb_build_object('id',shop_run(owner_key,'withdraw',cmd||jsonb_build_object('key',gen_random_uuid(),'amount',5000)));
+ begin
+ perform shop_run(a,'payapprove',cmd);
+ raise exception 'early approval';
+ exception when others then if sqlerrm<>'WORKDAY' then raise;end if;end;
+ update shop_payouts set due=current_date-2;
+ if extract(isodow from now() at time zone 'Asia/Jakarta')<=5 then
+ begin
+ perform shop_run(a,'payapprove',cmd);
+ raise exception 'skipped queue';
+ exception when others then if sqlerrm<>'FIFO' then raise;end if;end;
+ perform shop_run(a,'payapprove',jsonb_build_object('id',cashout));
+ perform shop_run(a,'sent',jsonb_build_object('id',cashout,'ref','test-ref'));
+ begin perform shop_run(a,'sent',jsonb_build_object('id',cashout,'ref','test-ref-2'));
+ raise exception 'duplicate transfer'; exception when insufficient_privilege then null;end;
+ end if;
+ perform shop_run(a,'block',jsonb_build_object('id',owner_key,'enabled',true));
+ assert shop_state(owner_key)='{"blocked":true}'::jsonb;
+ assert shop_state(null)->'products'='null'::jsonb;
+end $$;

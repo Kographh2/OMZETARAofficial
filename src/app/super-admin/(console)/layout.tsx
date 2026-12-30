@@ -14,6 +14,7 @@ import {
   CalendarDays,
   ContactRound,
   Package,
+  ShoppingBag,
   ServerCog,
   Settings,
   ShieldCheck,
@@ -33,6 +34,7 @@ export const metadata: Metadata = {
 };
 
 const NAV = [
+  { href: "/super-admin/omzeshop", label: "OMZESHOP", icon: ShoppingBag },
   { href: "/super-admin/bio", label: "Bio & tautan", icon: Tag },
   { href: "/super-admin", label: "Ringkasan", icon: LayoutDashboard },
   { href: "/super-admin/api", label: "Akses aplikasi", icon: ServerCog },

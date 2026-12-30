@@ -18,7 +18,7 @@ const csp = [
   `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com https://*.supabase.co",
-  "img-src 'self' data: blob: https://*.supabase.co",
+  "img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org",
   "media-src 'self' blob: https://*.supabase.co",
   "worker-src 'self' blob:",
   `connect-src ${connectSources.join(" ")}`,
@@ -68,6 +68,14 @@ const nextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      {
+        source: "/kurir",
+        headers: [{key:"Permissions-Policy",value:"camera=(), microphone=(), geolocation=(self), payment=(), usb=()"}],
+      },
+      {
+        source: "/omzeshop/kurir",
+        headers: [{key:"Permissions-Policy",value:"camera=(), microphone=(), geolocation=(self), payment=(), usb=()"}],
+      },
       {
         source: "/downloads/OMZETARA-Kasir-Setup-x64.exe",
         headers: [

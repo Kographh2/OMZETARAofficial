@@ -1,0 +1,1778 @@
+"use client";
+import { useEffect, useState, useRef, type FormEvent } from "react";
+import {
+  ArrowRight,
+  ShoppingBag,
+  ShoppingCart,
+  Store as ShopIcon,
+  House,
+  UserRound,
+  Heart,
+  Search,
+  Minus,
+  Plus,
+  ChevronRight,
+  Truck,
+  Share2,
+  Package,
+  MapPin,
+  Settings,
+  Wallet,
+  RefreshCw,
+  Boxes,
+  ReceiptText,
+  TicketPercent,
+  Navigation,
+  X,
+} from "lucide-react";
+import { authAction, changeShop, refreshShop } from "./actions";
+import {
+  sections,
+  categories,
+  rupiah,
+  price,
+  quote,
+  date,
+  short,
+  payoutStatus,
+  orderStatus,
+  balance,
+  type Data,
+  type Order,
+  type Product,
+  type Carrier,
+  type Store,
+} from "./model";
+import { CourierMap } from "./map";
+import "./market.css";
+type Run = (
+  p: Record<string, unknown>,
+  message?: string,
+  file?: File,
+) => Promise<boolean>;
+const demo: Data = {
+  orders: [],
+  products: [],
+  ledger: [],
+  payouts: [],
+  accounts: [],
+  stores: [],
+  me: null,
+  mine: null,
+  rules: {
+    promo: 0,
+    cap: 0,
+    budget: 0,
+    jne: 12000,
+    jnt: 11000,
+    local_rate: 8000,
+  },
+};
+function Logo() {
+  return (
+    <span className="os-logo">
+      <Photo src="/brand/omzetara-mark.svg" alt="" />
+      <span>
+        <small>BETA</small>OMZESHOP
+      </span>
+    </span>
+  );
+}
+function Photo({ src, alt }: { src: string; alt: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={src} alt={alt} loading="lazy" />;
+}
+function CarrierLogo({ name }: { name: Carrier }) {
+  return name === "Lokal" ? (
+    <span className="os-row">
+      <Truck size={18} /> Lokal
+    </span>
+  ) : (
+    <Photo
+      src={name === "JNE" ? "/brand/jne.svg" : "/brand/jnt.png"}
+      alt={name}
+    />
+  );
+}
+function field(
+  title: string,
+  key: string,
+  value: string | number = "",
+  type = "text",
+  optional = false,
+) {
+  return (
+    <label>
+      {title}
+      <input
+        name={key}
+        defaultValue={value}
+        type={type}
+        required={!optional}
+        min={type === "number" ? 0 : undefined}
+        maxLength={350}
+      />
+    </label>
+  );
+}
+function collect(e: FormEvent<HTMLFormElement>) {
+  e.preventDefault();
+  const fd = new FormData(e.currentTarget);
+  const result: Record<string, string | number> = {};
+  for (const [key, val] of fd.entries())
+    if (typeof val === "string")
+      result[key] = e.currentTarget.querySelector(
+        'input[type=number][name="' + key + '"]',
+      )
+        ? Number(val)
+        : val.trim();
+  return result;
+}
+function Login({
+  after,
+  notify,
+}: {
+  after: () => void;
+  notify: (s: string) => void;
+}) {
+  const [email, set] = useState(""),
+    [sent, phase] = useState(false),
+    [busy, wait] = useState(false);
+  return (
+    <section className="os-panel os-narrow">
+      <Logo />
+      <h1>{sent ? "Periksa email" : "Masuk atau daftar"}</h1>
+      <p>
+        {sent
+          ? "Masukkan kode yang dikirim ke " + email
+          : "Gunakan email untuk membuat profil belanja khusus OMZESHOP."}
+      </p>
+      <form
+        onSubmit={async (e) => {
+          const f = collect(e);
+          wait(true);
+          try {
+            const res = await authAction(
+              email,
+              String(f.code || ""),
+              sent ? "verify" : "send",
+            );
+            if (res.error) notify(res.error);
+            else if (sent) after();
+            else phase(true);
+          } catch {
+            notify("Gagal menghubungi layanan akun.");
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        {sent ? (
+          <label>
+            Kode email
+            <input
+              name="code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6,10}"
+              required
+            />
+          </label>
+        ) : (
+          <label>
+            Email
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => set(e.target.value.trim())}
+              required
+            />
+          </label>
+        )}
+        <button className="os-primary" disabled={busy}>
+          {busy ? "Memproses…" : sent ? "Masuk" : "Kirim kode"}
+        </button>
+        {sent && (
+          <button type="button" onClick={() => phase(false)}>
+            Ubah email atau kirim ulang
+          </button>
+        )}
+      </form>
+    </section>
+  );
+}
+function Rider({ o, notify }: { o: Order; notify: (s: string) => void }) {
+  const [on, start] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    if (!navigator.geolocation) {
+      notify("GPS tidak didukung.");
+      start(false);
+      return;
+    }
+    let last = 0,
+      live = true;
+    const stop = () => {
+      if (live) {
+        start(false);
+        notify("Lokasi belum dapat dikirim. Periksa izin GPS dan koneksi.");
+      }
+    };
+    const watch = navigator.geolocation.watchPosition(
+      (pos) => {
+        if (!live || Date.now() - last < 5000) return;
+        last = Date.now();
+        void changeShop({
+          op: "gps",
+          id: o.id,
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        })
+          .then((r) => {
+            if (r.error) stop();
+          })
+          .catch(stop);
+      },
+      stop,
+      { enableHighAccuracy: true, maximumAge: 3000, timeout: 30000 },
+    );
+    return () => {
+      live = false;
+      navigator.geolocation.clearWatch(watch);
+    };
+  }, [on, o.id, notify]);
+  return (
+    <div>
+      <p>
+        Lokasi dibagikan kepada pembeli dan toko selama halaman aktif. Hentikan
+        setelah tiba.
+      </p>
+      <button className="os-primary" onClick={() => start(!on)}>
+        <Navigation size={16} />
+        {on ? "Berhenti berbagi" : "Bagikan lokasi"}
+      </button>
+    </div>
+  );
+}
+function Delivery({
+  o,
+  run,
+  role,
+  d,
+  notify,
+}: {
+  o: Order;
+  run: Run;
+  role: "owner" | "buyer" | "admin" | "rider";
+  d: Data;
+  notify: (s: string) => void;
+}) {
+  const buyer = role === "buyer",
+    owner = role === "owner",
+    staff = role === "admin",
+    local = o.carrier === "Lokal";
+  const action = (op: string) => void run({ op, id: o.id });
+  return (
+    <article className="os-panel">
+      <div className="os-row spread">
+        <strong>
+          {d.stores.find((s) => s.id === o.tenant_id)?.name} · #{short(o.id)}
+        </strong>
+        <b className="os-state">{orderStatus[o.state]}</b>
+      </div>
+      <small>{date(o.created_at)}</small>
+      {o.items.map((l) => (
+        <div className="os-line" key={l.id}>
+          <Photo src={l.image} alt="" />
+          <div>
+            {l.name}
+            <small>
+              {l.qty} × {rupiah(l.price)}
+            </small>
+          </div>
+          <strong>{rupiah(l.price * l.qty)}</strong>
+        </div>
+      ))}
+      <div className="os-row spread">
+        <CarrierLogo name={o.carrier} />
+        <small>
+          {o.grams} g · Ongkir {rupiah(o.shipping)}
+        </small>
+      </div>
+      {o.recipient && (
+        <p>
+          {o.recipient.name} · {o.recipient.phone}
+          <br />
+          {o.recipient.address}, {o.recipient.city} {o.recipient.postcode}
+        </p>
+      )}
+      <small>
+        Produk {rupiah(o.goods)} · Subsidi {rupiah(o.subsidy)} · Layanan{" "}
+        {rupiah(o.fee)}
+      </small>
+      <strong>
+        {owner ? "Hak toko " + rupiah(o.goods) : "Total " + rupiah(o.total)}
+      </strong>
+      {o.state === "pending" && (
+        <small>
+          Otomatis batal jika simulasi belum dibayar dalam 30 menit.
+        </small>
+      )}
+      {o.state === "pending" && buyer && (
+        <button className="os-primary" onClick={() => action("simulate")}>
+          Simulasikan bayar · tanpa uang asli
+        </button>
+      )}
+      {["pending", "packing"].includes(o.state) && (buyer || owner) && (
+        <button
+          onClick={() => {
+            if (confirm("Batalkan pesanan dan kembalikan stok?"))
+              action("cancel");
+          }}
+        >
+          Batalkan pesanan
+        </button>
+      )}
+      {o.state === "packing" && owner && (
+        <form
+          onSubmit={(e) => void run({ ...collect(e), op: "ship", id: o.id })}
+        >
+          {!local && field("Nomor resi", "tracking")}
+          <button className="os-primary">
+            {local ? "Minta kurir lokal" : "Simpan resi dan kirim"}
+          </button>
+        </form>
+      )}
+      {o.tracking && (
+        <a
+          target="_blank"
+          rel="noreferrer"
+          href={
+            o.carrier === "JNE"
+              ? "https://www.jne.co.id/"
+              : "https://jet.co.id/"
+          }
+        >
+          Lacak resi {o.tracking} di {o.carrier} ↗
+        </a>
+      )}
+      {o.state === "transit" && (
+        <>
+          {local && staff && (
+            <form
+              onSubmit={(e) =>
+                void run({ ...collect(e), op: "assign", id: o.id })
+              }
+            >
+              <label>
+                Kurir lokal
+                <select name="courier" defaultValue={o.courier || ""} required>
+                  <option value="">Pilih kurir</option>
+                  {d.accounts
+                    .filter((u) => u.courier && !u.blocked && u.id !== o.buyer)
+                    .map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name} · {u.email}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <button>Tugaskan kurir</button>
+            </form>
+          )}
+          {role === "rider" && <Rider o={o} notify={notify} />}
+          {local &&
+            !staff &&
+            (o.located && o.lat != null && o.lng != null ? (
+              <>
+                <CourierMap lat={o.lat} lng={o.lng} />
+                <small>
+                  Lokasi terakhir · {date(o.located)}{" "}
+                  {Date.now() - Date.parse(o.located) > 60000
+                    ? "· Belum diperbarui"
+                    : ""}
+                </small>
+              </>
+            ) : (
+              <p>
+                {o.courier
+                  ? "Menunggu lokasi dari kurir."
+                  : "Menunggu penugasan kurir."}
+              </p>
+            ))}
+          {buyer && (
+            <button
+              className="os-primary"
+              onClick={() => {
+                if (
+                  confirm(
+                    "Barang sudah diterima? Saldo simulasi akan diteruskan ke toko.",
+                  )
+                )
+                  action("finish");
+              }}
+            >
+              Pesanan sudah diterima
+            </button>
+          )}
+        </>
+      )}
+    </article>
+  );
+}
+function Payouts({ d, staff, run }: { d: Data; staff: boolean; run: Run }) {
+  return (
+    <>
+      <p>
+        Antrean diproses berurutan mulai H+1 hari kerja WIB. Sabtu dan Minggu
+        libur. Waktu selesai bergantung pada antrean.
+      </p>
+      {!d.payouts.length && <p>Belum ada penarikan.</p>}
+      {d.payouts.map((w) => (
+        <article key={w.id} className="os-panel">
+          <div className="os-row spread">
+            <strong>
+              #{w.queue} · {d.stores.find((s) => s.id === w.tenant_id)?.name}
+            </strong>
+            <b>{payoutStatus[w.state]}</b>
+          </div>
+          <h3>{rupiah(w.amount)}</h3>
+          <p>
+            {w.destination} · Mulai {w.due}
+          </p>
+          {w.ref && <small>Referensi simulasi · {w.ref}</small>}
+          {staff && ["approved", "queued"].includes(w.state) && (
+            <>
+              {w.state === "queued" ? (
+                <button
+                  className="os-primary"
+                  onClick={() => void run({ op: "payapprove", id: w.id })}
+                >
+                  Setujui penarikan
+                </button>
+              ) : (
+                <form
+                  onSubmit={(e) => {
+                    const f = collect(e);
+                    if (
+                      confirm(
+                        "Selesaikan simulasi antrean #" +
+                          w.queue +
+                          " sebesar " +
+                          rupiah(w.amount) +
+                          "?",
+                      )
+                    )
+                      void run({ ...f, op: "sent", id: w.id });
+                  }}
+                >
+                  {field("Referensi simulasi unik", "ref")}
+                  <button className="os-primary">
+                    Catat simulasi transfer
+                  </button>
+                </form>
+              )}
+              <button
+                onClick={() => {
+                  if (confirm("Tolak dan kembalikan saldo?"))
+                    void run({ op: "reject", id: w.id });
+                }}
+              >
+                Tolak permintaan
+              </button>
+            </>
+          )}
+        </article>
+      ))}
+    </>
+  );
+}
+function BackHandle() {
+  const [leaving, set] = useState(false),
+    x = useRef(0);
+  function go() {
+    if (leaving) return;
+    set(true);
+    setTimeout(() => location.assign("/super-admin"), 270);
+  }
+  return (
+    <button
+      aria-label="Kembali ke OMZETARA"
+      title="Tarik ke kanan untuk kembali ke OMZETARA"
+      className={"os-pull" + (leaving ? " leaving" : "")}
+      onClick={go}
+      onPointerDown={(e) => {
+        x.current = e.clientX;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId))
+          e.currentTarget.style.width =
+            Math.max(32, Math.min(138, 32 + e.clientX - x.current)) + "px";
+      }}
+      onPointerUp={(e) => {
+        if (e.clientX - x.current > 50) go();
+        e.currentTarget.style.width = "";
+      }}
+    >
+      <ChevronRight size={18} />
+    </button>
+  );
+}
+function Console({
+  d,
+  run,
+  notify,
+}: {
+  d: Data;
+  run: Run;
+  notify: (s: string) => void;
+}) {
+  const [tab, select] = useState(0),
+    [q, search] = useState("");
+  const r = d.rules;
+  const completed = d.orders.filter((o) => o.state === "completed");
+  const sum = (key: "fee" | "subsidy" | "goods") =>
+    completed.reduce((n, o) => n + o[key], 0);
+  return (
+    <>
+      <BackHandle />
+      <div className="os-row spread">
+        <h1>Operasional</h1>
+        <a
+          href="https://store.omzetara.biz.id"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Buka etalase ↗
+        </a>
+      </div>
+      <div className="os-tabs">
+        {["Toko", "Pengguna", "Pesanan", "Penarikan", "Promo & ongkir"].map(
+          (name, i) => (
+            <button
+              key={i}
+              aria-current={i === tab ? "page" : undefined}
+              onClick={() => select(i)}
+            >
+              {name}
+            </button>
+          ),
+        )}
+      </div>
+      <div className="os-stats">
+        {[
+          ["Produk terjual", sum("goods")],
+          ["Biaya platform", sum("fee")],
+          ["Subsidi dibayar", sum("subsidy")],
+          ["Saldo toko", balance(d.ledger)],
+        ].map(([k, v]) => (
+          <div key={k}>
+            {k}
+            <strong>{rupiah(Number(v))}</strong>
+          </div>
+        ))}
+      </div>
+      {tab <= 1 && (
+        <input
+          type="search"
+          aria-label="Cari akun atau toko"
+          placeholder="Cari nama, email, atau toko"
+          value={q}
+          onChange={(e) => search(e.target.value.toLowerCase())}
+        />
+      )}
+      {tab === 0 &&
+        d.stores
+          .filter((s) => (s.name + s.slug).toLowerCase().includes(q))
+          .map((s) => (
+            <div className="os-panel" key={s.id}>
+              <div className="os-row spread">
+                <strong>
+                  {s.name} · {s.city}
+                </strong>
+                <small>/{s.slug}</small>
+              </div>
+              <p>{s.description}</p>
+              <p>{d.accounts.find((u) => u.id === s.owner_id)?.email}</p>
+              <strong>
+                Saldo simulasi{" "}
+                {rupiah(balance(d.ledger.filter((l) => l.tenant_id === s.id)))}
+              </strong>
+              <button
+                onClick={() =>
+                  void run({ op: "approve", id: s.id, enabled: !s.approved })
+                }
+              >
+                {s.approved ? "Nonaktifkan toko" : "Setujui toko"}
+              </button>
+            </div>
+          ))}
+      {tab === 1 &&
+        d.accounts
+          .filter((u) => (u.email + u.name).toLowerCase().includes(q))
+          .map((u) => (
+            <div className="os-panel" key={u.id}>
+              <strong>{u.name}</strong>
+              <p>{u.email}</p>
+              <div className="os-row">
+                <button
+                  onClick={() => {
+                    if (confirm("Ubah akses akun " + u.email + "?"))
+                      void run({ op: "block", id: u.id, enabled: !u.blocked });
+                  }}
+                >
+                  {u.blocked ? "Buka blokir" : "Blokir akun"}
+                </button>
+                <button
+                  onClick={() =>
+                    void run({ op: "rider", id: u.id, enabled: !u.courier })
+                  }
+                >
+                  {u.courier ? "Cabut akses kurir" : "Jadikan kurir"}
+                </button>
+              </div>
+            </div>
+          ))}
+      {tab === 2 &&
+        d.orders.map((o) => (
+          <Delivery
+            key={o.id}
+            o={o}
+            run={run}
+            role="admin"
+            d={d}
+            notify={notify}
+          />
+        ))}
+      {tab < 3 && ![d.stores, d.accounts, d.orders][tab].length && (
+        <p>Belum ada data.</p>
+      )}
+      {tab === 3 && <Payouts d={d} staff run={run} />}
+      {tab === 4 && (
+        <form
+          className="os-panel"
+          key={JSON.stringify(r)}
+          onSubmit={(e) =>
+            void run({ ...collect(e), op: "rules", before: r.budget })
+          }
+        >
+          <h2>Anggaran simulasi</h2>
+          <p>
+            Diskon platform dicadangkan saat checkout dan dikembalikan jika
+            batal. Diskon toko mengurangi harga jual.
+          </p>
+          {field("Promo platform (%)", "promo", r.promo, "number")}
+          {field("Maksimum per pesanan (Rp)", "cap", r.cap, "number")}
+          {field("Sisa anggaran (Rp)", "budget", r.budget, "number")}
+          <h2>Estimasi per kg</h2>
+          <p>
+            Tarif beta manual. Setiap bagian kilogram dibulatkan ke atas per
+            toko.
+          </p>
+          {field("JNE (Rp)", "jne", r.jne, "number")}
+          {field("J&T (Rp)", "jnt", r.jnt, "number")}
+          {field("Lokal satu kota (Rp)", "local_rate", r.local_rate, "number")}
+          <button className="os-primary">Simpan pengaturan</button>
+        </form>
+      )}
+    </>
+  );
+}
+function Seller({
+  d,
+  run,
+  notify,
+  link,
+}: {
+  d: Data;
+  run: Run;
+  notify: (s: string) => void;
+  link: (s: string) => string;
+}) {
+  const s = d.stores.find((t) => t.id === d.mine);
+  const [edit, set] = useState<Product | null | undefined>(),
+    [tab, select] = useState(0);
+  const own = d.products.filter((p) => p.tenant_id === d.mine);
+  return (
+    <>
+      <div className="os-row spread">
+        <h1>{s?.name || "Buka toko"}</h1>
+        {s && (
+          <a href={link("saldo")}>
+            <Wallet size={17} /> Saldo
+          </a>
+        )}
+      </div>
+      {s && (
+        <>
+          <p>
+            {s.approved
+              ? "Etalase aktif"
+              : "Menunggu persetujuan Admin OMZETARA"}{" "}
+            · /{s.slug}
+          </p>
+          <div className="os-tabs">
+            {["Produk", "Pesanan masuk", "Profil toko"].map((l, i) => (
+              <button
+                key={l}
+                onClick={() => select(i)}
+                aria-current={tab === i ? "page" : undefined}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {(!s || tab === 2) && (
+        <form
+          className="os-panel"
+          onSubmit={(e) =>
+            void run(
+              { ...collect(e), op: "store", ...(s ? { slug: s.slug } : {}) },
+              "Menunggu persetujuan toko.",
+            )
+          }
+        >
+          {field("Nama toko", "name", s?.name)}
+          {!s && (
+            <label>
+              Alamat tetap · store.omzetara.biz.id/
+              <input
+                name="slug"
+                required
+                pattern="[a-z0-9][a-z0-9\-]{2,48}"
+                placeholder="nama-toko"
+              />
+            </label>
+          )}
+          {field("Kota asal", "city", s?.city || d.me?.city)}
+          <label>
+            Cerita toko
+            <textarea
+              name="description"
+              maxLength={1000}
+              defaultValue={s?.description}
+            />
+          </label>
+          <small>
+            Perubahan profil perlu persetujuan ulang sebelum produk tayang.
+          </small>
+          <button className="os-primary">Ajukan toko</button>
+        </form>
+      )}
+      {s && tab === 0 && (
+        <>
+          {edit === undefined ? (
+            <>
+              <div className="os-row spread">
+                <button className="os-primary" onClick={() => set(null)}>
+                  <Plus size={18} />
+                  Tambah produk
+                </button>
+                {s.approved && <a href={link(s.slug)}>Lihat toko ↗</a>}
+              </div>
+              {!own.length && (
+                <p>Tambahkan foto, berat dan stok produk pertama.</p>
+              )}
+              {own.map((p) => (
+                <button className="os-line" key={p.id} onClick={() => set(p)}>
+                  <Photo src={p.image} alt="" />
+                  <div>
+                    {p.name}
+                    <small>
+                      {rupiah(price(p))} · {p.stock} tersedia ·{" "}
+                      {p.visible ? "Tayang" : "Disembunyikan"}
+                    </small>
+                  </div>
+                  Ubah
+                </button>
+              ))}
+            </>
+          ) : (
+            <form
+              className="os-panel"
+              onSubmit={async (e) => {
+                const el = e.currentTarget,
+                  form = collect(e);
+                const file = new FormData(el).get("photo") as File;
+                if (
+                  await run(
+                    {
+                      ...form,
+                      op: "product",
+                      id: edit?.id,
+                      before: edit?.stock || 0,
+                      visible: !!form.visible,
+                      image: edit?.image || "",
+                    },
+                    "Produk tersimpan.",
+                    file,
+                  )
+                )
+                  set(undefined);
+              }}
+            >
+              <div className="os-row spread">
+                <h2>{edit ? "Ubah produk" : "Produk baru"}</h2>
+                <button type="button" onClick={() => set(undefined)}>
+                  Tutup
+                </button>
+              </div>
+              {field("Nama produk", "name", edit?.name)}
+              <label>
+                Foto produk · hingga 3 MB
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  name="photo"
+                  required={!edit}
+                />
+              </label>
+              <label>
+                Kategori
+                <select name="category" defaultValue={edit?.category}>
+                  {categories.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Deskripsi
+                <textarea
+                  name="description"
+                  defaultValue={edit?.description}
+                  maxLength={1000}
+                />
+              </label>
+              <div className="os-pair">
+                {field("Harga (Rp)", "price", edit?.price, "number")}
+                {field(
+                  "Potongan toko (%)",
+                  "discount",
+                  edit?.discount ?? 0,
+                  "number",
+                )}
+                {field("Berat (gram)", "grams", edit?.grams, "number")}
+                {field("Stok", "stock", edit?.stock, "number")}
+              </div>
+              <label className="os-row">
+                <input
+                  type="checkbox"
+                  name="visible"
+                  defaultChecked={edit?.visible ?? true}
+                />
+                Tampilkan produk
+              </label>
+              <button className="os-primary">Simpan produk</button>
+            </form>
+          )}
+        </>
+      )}
+      {s &&
+        tab === 1 &&
+        (d.orders.some((o) => o.tenant_id === s.id) ? (
+          d.orders
+            .filter((o) => o.tenant_id === s.id)
+            .map((o) => (
+              <Delivery
+                d={d}
+                key={o.id}
+                o={o}
+                run={run}
+                role="owner"
+                notify={notify}
+              />
+            ))
+        ) : (
+          <p>Belum ada pesanan masuk.</p>
+        ))}
+    </>
+  );
+}
+function WalletView({ d, run }: { d: Data; run: Run }) {
+  const key = useRef("");
+  return (
+    <>
+      <h1>Saldo OMZESHOP</h1>
+      <div className="os-wallet">
+        <small>Tersedia · Simulasi</small>
+        <h2>{rupiah(balance(d.ledger))}</h2>
+        <p>
+          Saldo terpisah dari OMZETARA. Penjualan termasuk subsidi platform
+          setelah barang diterima.
+        </p>
+      </div>
+      <form
+        className="os-panel"
+        onSubmit={async (e) => {
+          const form = collect(e);
+          key.current ||= crypto.randomUUID();
+          if (
+            await run(
+              { ...form, op: "withdraw", key: key.current },
+              "Masuk antrean simulasi.",
+            )
+          )
+            key.current = "";
+        }}
+      >
+        {field("Nominal simulasi (Rp)", "amount", "", "number")}
+        <label>
+          Tujuan contoh · nama bank dan 4 digit terakhir
+          <input name="destination" placeholder="Bank Demo 1234" required />
+        </label>
+        <small>Gunakan data fiktif. Tidak ada transfer uang asli.</small>
+        <button className="os-primary">Ajukan penarikan simulasi</button>
+      </form>
+      <Payouts d={d} staff={false} run={run} />
+      <h2>Mutasi</h2>
+      {d.ledger.map((l) => (
+        <div className="os-row spread" key={l.id}>
+          <span>
+            {l.kind === "sale"
+              ? "Penjualan #" + short(l.sale || "")
+              : l.kind === "hold"
+                ? "Dana ditahan"
+                : "Dana dikembalikan"}
+            <small>{date(l.created_at)}</small>
+          </span>
+          <b>{rupiah(l.amount)}</b>
+        </div>
+      ))}
+    </>
+  );
+}
+type Basket = Record<string, number>;
+function CartGroup({
+  s,
+  items,
+  cart,
+  update,
+  d,
+  run,
+  link,
+}: {
+  s: Store;
+  items: Product[];
+  cart: Basket;
+  update: (value: Basket) => void;
+  d: Data;
+  run: Run;
+  link: (s: string) => string;
+}) {
+  const [carrier, choose] = useState<Carrier>("JNE"),
+    [off, omit] = useState<string[]>([]);
+  const selected = items
+    .filter((p) => !off.includes(p.id))
+    .map((product) => ({ product, qty: cart[product.id] }));
+  const cost = quote(selected, carrier, d.rules),
+    key = useRef("");
+  function setQty(id: string, n: number) {
+    const next = { ...cart };
+    if (n < 1) delete next[id];
+    else next[id] = n;
+    update(next);
+  }
+  const local = s.city.toLowerCase() === d.me?.city.toLowerCase();
+  return (
+    <section className="os-panel">
+      <a href={link(s.slug)}>
+        <ShopIcon size={17} />
+        {s.name} · {s.city}
+      </a>
+      {items.map((p) => (
+        <div key={p.id} className="os-line cart">
+          <input
+            type="checkbox"
+            aria-label={"Pilih " + p.name}
+            checked={!off.includes(p.id)}
+            onChange={(e) =>
+              omit(
+                e.target.checked
+                  ? off.filter((id) => id !== p.id)
+                  : [...off, p.id],
+              )
+            }
+          />
+          <Photo src={p.image} alt="" />
+          <div>
+            <a href={link("produk/" + p.id)}>{p.name}</a>
+            <small>
+              {rupiah(price(p))} · {p.grams} g
+            </small>
+            {cart[p.id] > p.stock && <small>Stok tersisa {p.stock}</small>}
+          </div>
+          <div className="os-count">
+            <button
+              aria-label="Kurangi"
+              onClick={() => setQty(p.id, cart[p.id] - 1)}
+            >
+              <Minus size={14} />
+            </button>
+            {cart[p.id]}
+            <button
+              aria-label="Tambah"
+              disabled={cart[p.id] >= Math.min(99, p.stock)}
+              onClick={() => setQty(p.id, cart[p.id] + 1)}
+            >
+              <Plus size={14} />
+            </button>
+          </div>
+        </div>
+      ))}
+      {!!selected.length && (
+        <>
+          <div className="os-tabs">
+            {(["JNE", "J&T", "Lokal"] as const).map((c) => (
+              <button
+                key={c}
+                aria-current={carrier === c ? "page" : undefined}
+                disabled={c === "Lokal" && !local}
+                onClick={() => choose(c)}
+              >
+                <CarrierLogo name={c} />
+              </button>
+            ))}
+          </div>
+          <small>
+            Tarif simulasi per kg. Kurir lokal tersedia dalam kota yang sama.
+          </small>
+          {d.me?.address && (
+            <a href={link("pengaturan")}>
+              <MapPin size={16} />
+              {d.me.address}, {d.me.city} {d.me.postcode}
+            </a>
+          )}
+          {[
+            ["Produk", cost.goods],
+            [
+              "Ongkir · " +
+                cost.grams +
+                " g (" +
+                Math.ceil(cost.grams / 1000) +
+                " kg)",
+              cost.shipping,
+            ],
+            ["Biaya layanan", 50],
+            ["Promo platform", -cost.subsidy],
+          ].map(([k, v]) => (
+            <div key={k} className="os-row spread">
+              <span>{k}</span>
+              <span>{rupiah(Number(v))}</span>
+            </div>
+          ))}
+          {!d.me ? (
+            <a className="os-primary" href={link("masuk?next=keranjang")}>
+              Masuk untuk checkout
+            </a>
+          ) : !d.me.address ? (
+            <a href={link("pengaturan")} className="os-primary">
+              Lengkapi alamat
+            </a>
+          ) : (
+            <button
+              className="os-primary"
+              disabled={selected.some((l) => l.qty > l.product.stock)}
+              onClick={async () => {
+                key.current ||= crypto.randomUUID();
+                if (
+                  await run(
+                    {
+                      op: "buy",
+                      key: key.current,
+                      id: s.id,
+                      carrier,
+                      expected: cost.total,
+                      items: selected.map((l) => ({
+                        id: l.product.id,
+                        qty: l.qty,
+                      })),
+                    },
+                    "Pesanan dibuat. Buka Pesanan untuk simulasi bayar.",
+                  )
+                ) {
+                  const next = { ...cart };
+                  for (const l of selected) delete next[l.product.id];
+                  update(next);
+                  key.current = "";
+                }
+              }}
+            >
+              Checkout simulasi · {rupiah(cost.total)}
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+function Browse({
+  d,
+  store,
+  link,
+  favorites,
+  save,
+  add,
+  only,
+  notify,
+}: {
+  d: Data;
+  store?: Store;
+  link: (s: string) => string;
+  favorites: string[];
+  save: (id: string) => void;
+  add: (p: Product) => void;
+  only: boolean;
+  notify: (s: string) => void;
+}) {
+  const [filter, search] = useState(""),
+    [cat, choose] = useState("Semua"),
+    [sort, order] = useState("");
+  const visible = d.products.filter(
+    (p) =>
+      p.visible &&
+      d.stores.some((s) => s.id === p.tenant_id && s.approved) &&
+      (!store || p.tenant_id === store.id) &&
+      (!only || favorites.includes(p.id)),
+  );
+  const find = (p: Product) => d.stores.find((s) => s.id === p.tenant_id)!;
+  const list = visible.filter(
+    (p) =>
+      (cat === "Semua" || p.category === cat) &&
+      (p.name + " " + find(p).name + " " + find(p).city)
+        .toLowerCase()
+        .includes(filter.toLowerCase()),
+  );
+  if (sort)
+    list.sort((a, b) => (price(a) - price(b)) * (sort === "up" ? 1 : -1));
+  const featured =
+    visible.find((p) => p.stock && p.discount) || visible.find((p) => p.stock);
+  const template = !visible.length && !store && !only;
+  const samples: [string, string, number, string][] = [
+    ["Headphone studio", "1505740420928-5e560c06d30e", 249000, "Elektronik"],
+    ["Sepatu lari", "1542291026-7eec264c27ff", 375000, "Busana"],
+    ["Jam tangan klasik", "1523275335684-37898b6baf30", 145000, "Busana"],
+    ["Tas kanvas", "1544816155-12df9643f363", 89000, "Busana"],
+    ["Ransel harian", "1553062407-98eeb64c6a62", 189000, "Hobi"],
+  ];
+  const templates = samples.filter(
+    ([name, , , category]) =>
+      (cat === "Semua" || category === cat) &&
+      name.toLowerCase().includes(filter.toLowerCase()),
+  );
+  if (sort) templates.sort((a, b) => (a[2] - b[2]) * (sort === "up" ? 1 : -1));
+  const icons = [Boxes, ShoppingBag, TicketPercent, Truck];
+  return (
+    <>
+      {store ? (
+        <section className="os-store">
+          <small>ETALASE TOKO</small>
+          <h1>{store.name}</h1>
+          <p>
+            {store.city} · {store.description}
+          </p>
+          <button
+            onClick={async () => {
+              const url = "https://store.omzetara.biz.id/" + store.slug;
+              try {
+                if (navigator.share)
+                  await navigator.share({ title: store.name, url });
+                else {
+                  await navigator.clipboard.writeText(url);
+                  notify("Tautan disalin.");
+                }
+              } catch {
+                notify(url);
+              }
+            }}
+          >
+            <Share2 size={15} />
+            Bagikan toko
+          </button>
+        </section>
+      ) : only ? (
+        <h1>Tersimpan</h1>
+      ) : (
+        <section className="os-hero">
+          <div>
+            <small>{featured ? "PILIHAN ETALASE" : "OMZESHOP / BETA"}</small>
+            <h1>{featured?.name || "Dari etalase lokal ke depan pintu."}</h1>
+            <p>
+              {featured
+                ? find(featured).name + " · " + rupiah(price(featured))
+                : "Mulai dari satu produk. Buka toko dan bagikan alamatnya."}
+            </p>
+            <a href={link(featured ? "produk/" + featured.id : "jual")}>
+              {featured ? "Lihat produk" : "Buka toko"} <ArrowRight size={17} />
+            </a>
+          </div>
+          {featured ? (
+            <Photo src={featured.image} alt="" />
+          ) : (
+            <div className="os-art" aria-hidden>
+              {icons.map((Icon, i) => (
+                <i key={i}>
+                  <Icon strokeWidth={1.25} />
+                </i>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+      <div className="os-search">
+        <Search size={20} />
+        <input
+          aria-label="Pencarian"
+          placeholder="Cari produk, toko, atau kota"
+          type="search"
+          value={filter}
+          onChange={(e) => search(e.target.value)}
+        />
+      </div>
+      <div className="os-tabs">
+        {["Semua", ...categories].map((c) => (
+          <button
+            key={c}
+            aria-current={cat === c ? "page" : undefined}
+            onClick={() => choose(c)}
+          >
+            {c}
+          </button>
+        ))}
+      </div>
+      <div className="os-row spread">
+        <h2>
+          {template ? "Contoh etalase" : cat === "Semua" ? "Semua produk" : cat}
+        </h2>
+        <select
+          aria-label="Urutkan produk"
+          value={sort}
+          onChange={(e) => order(e.target.value)}
+        >
+          <option value="">Terbaru</option>
+          <option value="up">Termurah</option>
+          <option value="down">Termahal</option>
+        </select>
+      </div>
+      <div className="os-grid">
+        {template &&
+          templates.map(([name, id, value, category]) => (
+            <article key={id} className="os-card os-sample">
+              <Photo src={"/brand/sample-" + id + ".jpg"} alt={name} />
+              <div>
+                {name}
+                <strong>{rupiah(value)}</strong>
+                <small>{category} · Contoh</small>
+              </div>
+            </article>
+          ))}
+        {list.map((p) => (
+          <article key={p.id} className="os-card">
+            <a href={link("produk/" + p.id)}>
+              <Photo src={p.image} alt={p.name} />
+              <span>{p.name}</span>
+            </a>
+            <button
+              className="os-heart"
+              aria-pressed={favorites.includes(p.id)}
+              aria-label="Simpan produk"
+              onClick={() => save(p.id)}
+            >
+              <Heart
+                size={17}
+                fill={favorites.includes(p.id) ? "currentColor" : "none"}
+              />
+            </button>
+            <div>
+              {!!p.discount && (
+                <small>
+                  <s>{rupiah(p.price)}</s>　−{p.discount}%
+                </small>
+              )}
+              <strong>{rupiah(price(p))}</strong>
+              <a href={link(find(p).slug)}>{find(p).name}</a>
+              <small>
+                {find(p).city} · Stok {p.stock}
+              </small>
+            </div>
+            <button
+              disabled={!p.stock || p.tenant_id === d.mine}
+              onClick={() => add(p)}
+            >
+              <Plus size={15} />
+              {!p.stock
+                ? "Habis"
+                : p.tenant_id === d.mine
+                  ? "Milik Anda"
+                  : "Keranjang"}
+            </button>
+          </article>
+        ))}
+      </div>
+      {!list.length && (!template || !templates.length) && (
+        <div className="os-panel">
+          <h3>
+            {visible.length
+              ? "Tidak ada produk yang cocok"
+              : only
+                ? "Belum ada produk tersimpan"
+                : "Belum ada produk terbit"}
+          </h3>
+          <p>
+            {visible.length
+              ? "Coba kata kunci atau kategori lain."
+              : only
+                ? "Ketuk hati pada foto produk untuk menyimpannya."
+                : "Produk akan tampil setelah toko disetujui dan penjual menerbitkan produk."}
+          </p>
+        </div>
+      )}
+    </>
+  );
+}
+export function Market({
+  initial,
+  base,
+  path,
+  staff = false,
+}: {
+  initial: Data | null;
+  base: string;
+  path: string[];
+  staff?: boolean;
+}) {
+  const [d, setData] = useState(initial || demo),
+    [notice, notify] = useState(""),
+    [busy, wait] = useState(false);
+  const [cart, setCart] = useState<Basket>({}),
+    [saved, setSaved] = useState<string[]>([]);
+  const [page = "", pid] = path,
+    me = d.me;
+  const link = (s = "") => base + "/" + s;
+  const uid = me?.id || "guest",
+    cartKey = "shop:bag:" + uid,
+    favKey = "shop:hearts:" + uid;
+  const lock = useRef(false);
+  useEffect(() => {
+    if (staff) return;
+    try {
+      const guest = JSON.parse(localStorage.getItem("shop:bag:guest") || "{}");
+      const own = {
+        ...guest,
+        ...JSON.parse(localStorage.getItem(cartKey) || "{}"),
+      };
+      const hearts: string[] = Array.from(
+        new Set([
+          ...JSON.parse(localStorage.getItem("shop:hearts:guest") || "[]"),
+          ...JSON.parse(localStorage.getItem(favKey) || "[]"),
+        ]),
+      );
+      setCart(own);
+      setSaved(hearts);
+      if (me?.id) {
+        localStorage.setItem(cartKey, JSON.stringify(own));
+        localStorage.setItem(favKey, JSON.stringify(hearts));
+        localStorage.removeItem("shop:bag:guest");
+        localStorage.removeItem("shop:hearts:guest");
+      }
+    } catch {
+      notify("Browser tidak dapat menyimpan keranjang.");
+    }
+  }, [cartKey, favKey, me?.id, staff]);
+  function update(value: Basket) {
+    setCart(value);
+    try {
+      localStorage.setItem(cartKey, JSON.stringify(value));
+    } catch {
+      notify("Keranjang hanya tersimpan selama halaman ini terbuka.");
+    }
+  }
+  function add(p: Product) {
+    const qty = cart[p.id] || 0;
+    if (qty >= Math.min(99, p.stock))
+      return notify("Jumlah sudah mencapai batas stok.");
+    update({ ...cart, [p.id]: qty + 1 });
+    notify("Masuk keranjang · " + p.name);
+  }
+  function save(id: string) {
+    const next = saved.includes(id)
+      ? saved.filter((k) => k !== id)
+      : [...saved, id];
+    setSaved(next);
+    try {
+      localStorage.setItem(favKey, JSON.stringify(next));
+    } catch {
+      notify("Penyimpanan perangkat tidak tersedia.");
+    }
+  }
+  useEffect(() => {
+    if (
+      !initial ||
+      (!staff &&
+        (!me?.id || !["kurir", "pesanan", "jual", "saldo"].includes(page)))
+    )
+      return;
+    let stopped = false,
+      running = false;
+    async function reload() {
+      if (running || document.hidden || lock.current) return;
+      running = true;
+      try {
+        const r = await refreshShop(staff);
+        if (!stopped && !lock.current && r.data) setData(r.data);
+      } catch {
+        if (!stopped) notify("Pembaruan tertunda. Periksa jaringan.");
+      } finally {
+        running = false;
+      }
+    }
+    const timer = setInterval(reload, staff ? 20000 : 7000);
+    window.addEventListener("focus", reload);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      window.removeEventListener("focus", reload);
+    };
+  }, [initial, page, me?.id, staff]);
+  const run: Run = async (p, message, file) => {
+    if (lock.current) return false;
+    lock.current = true;
+    wait(true);
+    notify("");
+    try {
+      const r = await changeShop(p, file);
+      if (r.error) {
+        notify(r.error);
+        return false;
+      }
+      try {
+        const data = (await refreshShop(staff)).data;
+        if (data) setData(data);
+      } catch {
+        notify("Berhasil. Muat ulang untuk melihat data terbaru.");
+        return true;
+      }
+      notify(message || "Perubahan disimpan.");
+      return true;
+    } catch {
+      notify("Koneksi bermasalah. Periksa riwayat sebelum mencoba lagi.");
+      return false;
+    } finally {
+      lock.current = false;
+      wait(false);
+    }
+  };
+  const bag = d.products.filter(
+    (p) =>
+      p.visible &&
+      cart[p.id] > 0 &&
+      d.stores.some((s) => s.id === p.tenant_id && s.approved),
+  );
+  const store = d.stores.find((s) => s.slug === page && s.approved);
+  const product = d.products.find((p) => p.id === pid && p.visible);
+  const seller = d.stores.find(
+    (s) => s.id === product?.tenant_id && s.approved,
+  );
+  const nav = [
+    { key: "", label: "Jelajah", icon: House },
+    { key: "simpan", label: "Favorit", icon: Heart },
+    { key: "keranjang", label: "Keranjang", icon: ShoppingCart },
+    { key: "pesanan", label: "Pesanan", icon: Package },
+    { key: "akun", label: "Akun", icon: UserRound },
+  ];
+  const accountLinks = [
+    { key: "pengaturan", label: "Profil dan alamat", icon: Settings },
+    { key: "pesanan", label: "Riwayat pesanan", icon: ReceiptText },
+    {
+      key: "jual",
+      label: d.mine ? "Kelola toko" : "Buka toko",
+      icon: ShopIcon,
+    },
+    ...(d.mine
+      ? [{ key: "saldo", label: "Saldo dan penarikan", icon: Wallet }]
+      : []),
+    ...(me?.courier
+      ? [{ key: "kurir", label: "Pengantaran saya", icon: Truck }]
+      : []),
+  ];
+  const logout = (
+    <button
+      onClick={async () => {
+        await authAction("", "", "logout");
+        location.assign(link());
+      }}
+    >
+      Keluar dari OMZESHOP
+    </button>
+  );
+  const shopPage = () => {
+    if (!initial && (staff || page))
+      return (
+        <section className="os-panel">
+          <h1>Etalase belum tersedia</h1>
+          <p>Data toko belum dapat dimuat. Coba lagi nanti.</p>
+          <button onClick={() => location.reload()}>Muat ulang</button>
+        </section>
+      );
+    if (staff) return <Console d={d} run={run} notify={notify} />;
+    if (d.blocked)
+      return (
+        <>
+          <h1>Akses akun dibatasi</h1>
+          {logout}
+        </>
+      );
+    if (page === "" || page === "simpan" || store)
+      return (
+        <Browse
+          d={d}
+          store={store}
+          link={link}
+          favorites={saved}
+          save={save}
+          add={add}
+          only={page === "simpan"}
+          notify={notify}
+        />
+      );
+    if (page === "produk" && product && seller)
+      return (
+        <section className="os-detail">
+          <Photo src={product.image} alt={product.name} />
+          <div>
+            <a href={link(seller.slug)}>
+              <ShopIcon size={18} />
+              {seller.name} · {seller.city}
+            </a>
+            <h1>{product.name}</h1>
+            <h2>{rupiah(price(product))}</h2>
+            {!!product.discount && <del>{rupiah(product.price)}</del>}
+            <p>{product.description}</p>
+            <p>
+              {product.grams} gram · Stok {product.stock}
+            </p>
+            <button
+              className="os-primary"
+              disabled={!product.stock || seller.id === d.mine}
+              onClick={() => add(product)}
+            >
+              Tambah ke keranjang
+            </button>
+            <a href={link("keranjang")}>
+              Lihat keranjang <ArrowRight size={16} />
+            </a>
+          </div>
+        </section>
+      );
+    if (page === "keranjang")
+      return (
+        <>
+          <h1>Keranjang</h1>
+          {!bag.length && (
+            <p>
+              Keranjang masih kosong. <a href={link()}>Jelajahi produk</a>
+            </p>
+          )}
+          {Object.keys(cart).length > bag.length && (
+            <button
+              onClick={() =>
+                update(Object.fromEntries(bag.map((p) => [p.id, cart[p.id]])))
+              }
+            >
+              Hapus produk yang tidak tersedia
+            </button>
+          )}
+          {d.stores
+            .filter((s) => bag.some((p) => p.tenant_id === s.id))
+            .map((s) => (
+              <CartGroup
+                key={s.id}
+                s={s}
+                items={bag.filter((p) => p.tenant_id === s.id)}
+                cart={cart}
+                update={update}
+                link={link}
+                d={d}
+                run={run}
+              />
+            ))}
+          <a href={link("pesanan")}>
+            Lihat pesanan <ArrowRight size={15} />
+          </a>
+        </>
+      );
+    if (!sections.includes(page) || page === "produk")
+      return (
+        <>
+          <h1>Halaman tidak tersedia</h1>
+          <a href={link()}>Kembali ke beranda</a>
+        </>
+      );
+    if (!me)
+      return (
+        <Login
+          notify={notify}
+          after={() =>
+            location.assign(
+              link(
+                page === "masuk"
+                  ? new URLSearchParams(location.search).get("next") ===
+                    "keranjang"
+                    ? "keranjang"
+                    : "akun"
+                  : page,
+              ),
+            )
+          }
+        />
+      );
+    if (page === "pesanan" || page === "kurir") {
+      const rider = page === "kurir";
+      const orders = d.orders.filter((o) =>
+        rider
+          ? o.courier === me.id && o.state === "transit"
+          : o.buyer === me.id,
+      );
+      return (
+        <>
+          <h1>{rider ? "Pengantaran" : "Pesanan saya"}</h1>
+          {!orders.length && <p>Belum ada pesanan.</p>}
+          {orders.map((o) => (
+            <Delivery
+              key={o.id}
+              o={o}
+              role={rider ? "rider" : "buyer"}
+              d={d}
+              run={run}
+              notify={notify}
+            />
+          ))}
+        </>
+      );
+    }
+    if (page === "pengaturan")
+      return (
+        <form
+          className="os-panel"
+          onSubmit={(e) =>
+            void run(
+              { ...collect(e), op: "profile" },
+              "Profil dan alamat tersimpan.",
+            )
+          }
+        >
+          <h1>Pengaturan akun</h1>
+          <p>{me.email}</p>
+          {field("Nama penerima", "name", me.name)}
+          {field("Nomor telepon", "phone", me.phone, "tel")}
+          {field("Kota", "city", me.city)}
+          {field("Kode pos", "postcode", me.postcode)}
+          <label>
+            Alamat pengiriman
+            <textarea
+              name="address"
+              required
+              minLength={8}
+              maxLength={350}
+              defaultValue={me.address}
+            />
+          </label>
+          <button className="os-primary">Simpan perubahan</button>
+          <a href={link("keranjang")}>Kembali ke keranjang</a>
+        </form>
+      );
+    if (page === "jual")
+      return <Seller d={d} run={run} notify={notify} link={link} />;
+    if (page === "saldo" && d.mine) return <WalletView run={run} d={d} />;
+    return (
+      <>
+        <div className="os-wallet">
+          <small>Akun belanja</small>
+          <h1>{me.name}</h1>
+          <p>{me.email}</p>
+        </div>
+        {accountLinks.map(({ key, label, icon: Icon }) => (
+          <a className="os-menu" key={key} href={link(key)}>
+            <Icon size={18} />
+            {label}
+            <ChevronRight size={16} />
+          </a>
+        ))}
+        {logout}
+      </>
+    );
+  };
+  const active =
+    page === "produk" || store
+      ? ""
+      : ["jual", "saldo", "pengaturan", "kurir", "masuk"].includes(page)
+        ? "akun"
+        : page;
+  return (
+    <div className="os">
+      <header>
+        <div>
+          <a href={staff ? base : link()}>
+            <Logo />
+          </a>
+          {staff ? (
+            <strong>Admin OMZETARA</strong>
+          ) : (
+            <a href={link("jual")}>
+              <ShopIcon size={17} /> {d.mine ? "Toko saya" : "Buka toko"}
+            </a>
+          )}
+          <button aria-label="Muat ulang" onClick={() => location.reload()}>
+            <RefreshCw size={15} />
+          </button>
+        </div>
+      </header>
+      <main
+        className={
+          staff || !page || store || page === "simpan" || page === "produk"
+            ? ""
+            : "os-small"
+        }
+      >
+        <div className="os-warning">
+          Beta · Semua pembayaran, tarif, saldo dan transfer merupakan simulasi.
+        </div>
+        {!initial && !staff && !page && (
+          <p role="status">
+            Katalog belum tersambung. Berikut contoh kartu produk.
+          </p>
+        )}
+        <fieldset disabled={busy}>{shopPage()}</fieldset>
+      </main>
+      {!staff && (
+        <nav aria-label="Menu OMZESHOP">
+          {nav.map(({ key, label, icon: Icon }) => (
+            <a
+              key={key}
+              href={link(key)}
+              aria-current={key === active ? "page" : undefined}
+            >
+              <Icon size={19} />
+              {label}
+              {key === "keranjang" && !!bag.length && (
+                <b>{bag.reduce((n, p) => n + cart[p.id], 0)}</b>
+              )}
+            </a>
+          ))}
+        </nav>
+      )}
+      {(notice || busy) && (
+        <div className="os-toast" role="status">
+          {busy ? "Memproses…" : notice}
+          {!busy && (
+            <button aria-label="Tutup" onClick={() => notify("")}>
+              <X size={15} />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

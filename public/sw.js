@@ -1,10 +1,13 @@
 /* OMZETARA service worker: offline shell for POS, scanner, and customer ordering. */
 importScripts("/push-notification.js");
+// Serve the same current Wastra recording online and offline.
+const soundPath = "/wastra.wav";
 const VERSION = "omzetara-v3";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const PRECACHE = [
   "/offline",
+  soundPath,
   "/brand/omzetara-mark.svg",
   "/brand/omzetara-app-icon.svg",
   "/icons/icon-192.png",
@@ -107,6 +110,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   const cacheable =
+    url.pathname === soundPath ||
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/brand/") ||
     url.pathname.startsWith("/icons/") ||

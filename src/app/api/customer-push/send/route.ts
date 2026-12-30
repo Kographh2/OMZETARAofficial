@@ -30,6 +30,7 @@ export async function POST(req: Request) {
       s.data,
       JSON.stringify({
         body,
+        kind: j.event,
         url: "/order/" + j.slug + "/status/" + j.token,
         tag: "order-" + j.registration,
       }),

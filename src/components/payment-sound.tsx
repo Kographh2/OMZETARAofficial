@@ -1,6 +1,6 @@
 "use client";
-import {PaidMotion} from "./paid-motion"
-import { useEffect, useRef,useState } from "react";
+import { PaidMotion } from "./paid-motion";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 let audio: HTMLAudioElement | undefined;
 export function chime() {
@@ -16,13 +16,15 @@ export function PaymentSound({
   paid,
   watch = false,
   paidAt,
+  play = chime,
 }: {
   id: string;
   paid: boolean;
   watch?: boolean;
   paidAt?: string | null;
+  play?: () => Promise<boolean>;
 }) {
-  const [celebrate,show]=useState("")
+  const [celebrate, show] = useState("");
   const router = useRouter();
   const previous = useRef<{ id: string; paid: boolean } | null>(null);
   useEffect(() => {
@@ -37,9 +39,9 @@ export function PaymentSound({
     ) {
       sessionStorage.setItem(key, "1");
       show(id);
-      void chime();
+      void play();
     }
-  }, [paid, id, paidAt]);
+  }, [paid, id, paidAt, play]);
   useEffect(() => {
     if (!watch || paid) return;
     const timer = setInterval(() => {
@@ -47,5 +49,5 @@ export function PaymentSound({
     }, 6000);
     return () => clearInterval(timer);
   }, [watch, paid, router]);
-  return celebrate===id&&paid?<PaidMotion key={id}/>:null;
+  return celebrate === id && paid ? <PaidMotion key={id} /> : null;
 }

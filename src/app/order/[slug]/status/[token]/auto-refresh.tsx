@@ -48,6 +48,48 @@ export function AutoRefresh({
     "default",
   );
   const previous = useRef(event);
+  const sounds = useRef(
+    new Map<string, { at: number; result: Promise<boolean> }>(),
+  );
+  const ring = useCallback((kind: string) => {
+    const last = sounds.current.get(kind);
+    if (last && Date.now() - last.at < 30000) return last.result;
+    const result = chime().then((ok) => {
+      if (!ok) {
+        sounds.current.delete(kind);
+        warn("Ketuk Uji suara untuk mengizinkan nada Wastra OMZETARA.");
+      }
+      return ok;
+    });
+    sounds.current.set(kind, { at: Date.now(), result });
+    return result;
+  }, []);
+  const paymentTone = useCallback(() => ring("paid"), [ring]);
+  useEffect(() => {
+    if (!navigator.serviceWorker) return;
+    function receive(e: MessageEvent) {
+      const m = e.data;
+      if (
+        m?.type !== "oz-order-sound" ||
+        !e.ports[0] ||
+        Date.now() >= m.until ||
+        ![
+          "paid",
+          "called",
+          "ready",
+          "finished",
+          "completed",
+          "cancelled",
+        ].includes(m.kind)
+      )
+        return;
+      const port = e.ports[0];
+      void ring(m.kind).then((ok) => port.postMessage(ok));
+    }
+    navigator.serviceWorker.addEventListener("message", receive);
+    return () =>
+      navigator.serviceWorker.removeEventListener("message", receive);
+  }, [ring]);
   const done = status === "cancelled" || status === "completed";
   useEffect(() => {
     if (done) {
@@ -101,30 +143,42 @@ export function AutoRefresh({
   }, [router, payment, done, status, paid, slug, token, queue?.channel]);
   useEffect(() => {
     if (event && previous.current !== event) {
-      void chime().then((ok) => {
-        if (!ok)
-          warn("Suara dibatasi browser. Ketuk tombol untuk mengaktifkannya.");
-      });
+      const kind =
+        status === "completed"
+          ? "completed"
+          : queue?.finished
+            ? "finished"
+            : queue?.called
+              ? "called"
+              : "ready";
+      const played = ring(kind);
       if (
         "Notification" in window &&
         Notification.permission === "granted" &&
         enabled &&
         !pushActive
       ) {
-        if (navigator.serviceWorker?.controller)
-          void navigator.serviceWorker.ready
-            .then((r) => r.showNotification("OMZETARA", { body: event }))
-            .catch(() => {});
-        else
-          try {
-            new Notification("OMZETARA", { body: event });
-          } catch {
-            warn("Pantau halaman ini untuk melihat pembaruan.");
-          }
+        void played
+          .then(async (ok) => {
+            const options = { body: event, ...(ok ? { silent: true } : {}) };
+            if (navigator.serviceWorker?.controller) {
+              const reg = await navigator.serviceWorker.ready;
+              await reg.showNotification("OMZETARA", options);
+            } else new Notification("OMZETARA", options);
+          })
+          .catch(() => warn("Pantau halaman ini untuk melihat pembaruan."));
       }
     }
     previous.current = event;
-  }, [event, enabled, pushActive]);
+  }, [
+    event,
+    enabled,
+    pushActive,
+    queue?.called,
+    queue?.finished,
+    status,
+    ring,
+  ]);
   const register = useCallback(async () => {
     set(true);
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
@@ -210,7 +264,12 @@ export function AutoRefresh({
   }
   return (
     <aside className="mb-4 rounded-lg border border-line bg-white p-5 text-sm leading-6">
-      <PaymentSound id={orderId} paid={paid} paidAt={paidAt} />
+      <PaymentSound
+        id={orderId}
+        paid={paid}
+        paidAt={paidAt}
+        play={paymentTone}
+      />
       <div role="status">
         {queue && (
           <>
@@ -230,6 +289,30 @@ export function AutoRefresh({
               ? "Kami akan memberi tahu saat pembayaran diterima, antrean dipanggil, atau pesanan siap."
               : "Izinkan pemberitahuan sekali untuk mengikuti pesanan dari perangkat ini."}
           </p>
+          <div className="my-3 flex flex-wrap items-center justify-between gap-2 border-y border-line py-3">
+            <div>
+              <strong>Nada Wastra OMZETARA</strong>
+              <p className="text-xs text-muted">
+                Biarkan halaman ini terbuka. Saat terkunci, suara mengikuti
+                pengaturan HP.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="rounded border border-line px-3 py-2 font-medium"
+              onClick={() =>
+                void chime().then((ok) =>
+                  warn(
+                    ok
+                      ? "Nada Wastra siap digunakan."
+                      : "Periksa volume dan izin suara browser.",
+                  ),
+                )
+              }
+            >
+              Uji suara
+            </button>
+          </div>
           {!pushActive && (
             <button
               type="button"
@@ -244,7 +327,7 @@ export function AutoRefresh({
                   : permission === "default"
                     ? "Izinkan notifikasi & suara"
                     : enabled
-                      ? "Uji suara"
+                      ? "Periksa izin"
                       : "Aktifkan suara"}
             </button>
           )}

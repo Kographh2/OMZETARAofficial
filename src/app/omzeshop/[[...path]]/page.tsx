@@ -24,14 +24,14 @@ export async function generateMetadata({
       : undefined;
   const title =
     shop || product
-      ? (shop?.name || product?.name) + " · OMZESHOP Beta"
-      : "OMZESHOP Beta · Belanja dari toko lokal";
+      ? (shop?.name || product?.name) + " · OMZESHOP v1.0"
+      : "OMZESHOP v1.0 · Belanja dari toko lokal";
   const url =
     "https://store.omzetara.biz.id/" +
     (shop?.slug || (product ? "produk/" + product.id : ""));
   return {
     title: { absolute: title },
-    applicationName: "OMZESHOP Beta",
+    applicationName: "OMZESHOP v1.0",
     manifest: "/brand/shop.webmanifest",
     description: "Temukan produk toko lokal dan pantau pengiriman pesanan.",
     alternates: { canonical: url },

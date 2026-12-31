@@ -12,7 +12,7 @@ export async function shopAuth() {
   const jar = await cookies();
   return createServerClient(cfg.url, cfg.anonKey, {
     cookieOptions: {
-      name: "omzeshop-beta",
+      name: "omzeshop-v1",
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
@@ -37,7 +37,7 @@ export async function actor(staff: boolean) {
 }
 export async function readShop(staff: boolean): Promise<Data | null> {
   const a = await actor(staff);
-  const { data, error } = await createAdminClient().rpc("shop_state", {
+  const { data, error } = await createAdminClient().rpc("shop_state_v1", {
     a,
     staff,
   });

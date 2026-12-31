@@ -169,6 +169,19 @@ export async function POST(request: Request) {
   }
 
   const admin = createAdminClient();
+  if (/^OSQ[a-f0-9]{32}$/.test(event.providerReference)) {
+    if (config.environment !== "production" || !billingConfig()) return new Response(null,{status:403});
+    if (!["paid","refunded"].includes(event.status)) return NextResponse.json(SUCCESS_BODY);
+    const body=JSON.parse(rawBody)
+    const amount=money.safeParse(body.paidAmount??body.totalAmount??body.amount)
+    if(!amount.success||amount.data.value!==event.amountIdr)return new Response(null,{status:400})
+    const {data,error}=await admin.rpc("shop_webhook",{
+      reference:event.providerReference,issuer:partnerId.trim(),received:event.amountIdr,
+      event_key:createHash("sha256").update(rawBody).digest("hex"),outcome:event.status
+    })
+    if(error||data!==true)return new Response(null,{status:error?503:409})
+    return NextResponse.json(SUCCESS_BODY)
+  }
   if(!safeEqual(partnerId.trim(),config.partnerId)){
     if(event.providerReference.startsWith("OML"))return new Response(null,{status:401})
     const {data:issued}=await admin.from("payments").select("metadata").eq("provider","binderpay").eq("provider_reference",event.providerReference).maybeSingle()

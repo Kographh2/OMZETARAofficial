@@ -49,6 +49,7 @@ const shop = z.discriminatedUnion("op", [
   }),
   z.object({
     op: z.literal("buy"),
+    method: z.enum(["omzepay", "qris"]),
     id,
     key: id,
     expected: money,
@@ -63,21 +64,32 @@ const shop = z.discriminatedUnion("op", [
     op: z.literal("withdraw"),
     key: id,
     amount: money.min(1),
-    destination: z
-      .string()
-      .trim()
-      .regex(/^[A-Za-z .-]{2,36} [0-9]{4}$/),
   }),
-  z.object({ op: z.literal("ship"), id, tracking: z.string().trim().max(64).default("") }),
+  z.object({
+    op: z.literal("ship"),
+    id,
+    tracking: z.string().trim().max(64).default(""),
+  }),
   z.object({
     op: z.literal("gps"),
     id,
     lat: z.number().min(-90).max(90),
     lng: z.number().min(-180).max(180),
   }),
-  z.object({ op: z.enum(["simulate", "cancel", "finish"]), id }),
+  z.object({ op: z.enum(["cancel", "finish"]), id }),
 ]);
 const admin = z.discriminatedUnion("op", [
+  z.object({
+    op: z.literal("connect"),
+    id,
+    merchant: z.string().trim().min(2).max(100),
+    credit: z.boolean(),
+    confirmed: z.literal(true),
+    destination: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z .-]{2,36} [0-9]{4}$/),
+  }),
   z.object({
     op: z.enum(["block", "approve", "rider"]),
     id,
@@ -148,7 +160,7 @@ export async function authAction(
   });
   if (error || !data.user)
     return { error: "Kode salah atau sudah kedaluwarsa." };
-  const joined = await createAdminClient().rpc("shop_run", {
+  const joined = await createAdminClient().rpc("shop_run_v1", {
     a: data.user.id,
     op: "join",
     p: {},
@@ -215,10 +227,19 @@ export async function changeShop(input: unknown, file?: File): Promise<Reply> {
     )
       return { error: "Pilih foto produk." };
   }
-  const { data, error } = await db.rpc("shop_run", { a, op: p.op, p });
+  const { data, error } = await db.rpc("shop_run_v1", { a, op: p.op, p });
   if (error) {
     if (uploaded) await db.storage.from("shop-products").remove([uploaded]);
     const reasons: Record<string, string> = {
+      SELF: "Gunakan akun pembeli lain untuk memesan di toko milik Anda.",
+      ISSUER: "Periksa persetujuan dan akun QRIS langsung untuk toko ini.",
+      BLOCKED: "Akun dibatasi. Hubungi admin untuk pemeriksaan.",
+      LOGIN: "Sesi belanja berakhir. Silakan masuk kembali.",
+      STORE: "Toko belum aktif atau tidak menerima pesanan.",
+      QR_LIMIT: "Total QRIS harus Rp100 hingga Rp10.000.000.",
+      DISABLED: "QRIS sedang dalam pemeliharaan.",
+      ORDER: "Periksa status pesanan terbaru.",
+      CREDIT: "Saldo OMZEPAY di toko ini belum cukup.",
       PENDING: "Selesaikan pesanan sebelumnya dahulu.",
       ADDRESS: "Lengkapi alamat di Pengaturan.",
       CITY: "Kurir lokal hanya untuk kota yang sama.",
@@ -234,7 +255,11 @@ export async function changeShop(input: unknown, file?: File): Promise<Reply> {
         reasons[error.message] ||
         (error.code === "23505"
           ? "Alamat toko atau referensi sudah dipakai."
-          : "Tindakan tidak diizinkan atau status sudah berubah."),
+          : error.code === "42501"
+            ? "Akses ditolak. Periksa peran akun dan status pesanan."
+            : error.code === "PGRST202"
+              ? "Modul toko belum terpasang. Hubungi admin."
+              : "Perubahan belum tersimpan. Periksa data dan coba lagi."),
     };
   }
   return { id: data };

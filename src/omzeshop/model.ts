@@ -85,6 +85,8 @@ export type Rules = {
   budget: number;
 };
 export type Order = {
+  qr_locked?: boolean;
+  method: "qris" | "omzepay";
   id: string;
   tenant_id: string;
   buyer: string;
@@ -124,6 +126,9 @@ export type Ledger = {
   sale: string | null;
 };
 export type Data = {
+  wallets?: { store: string; credit: boolean; balance: number }[] | null;
+  reviews?:
+    { store: string; ref: string; amount: number; status: string }[] | null;
   me: User | null;
   blocked?: boolean;
   mine: string | null;
@@ -168,7 +173,7 @@ export function quote(
   };
 }
 export const orderStatus = {
-  pending: "Menunggu simulasi bayar",
+  pending: "Menunggu pembayaran",
   packing: "Sedang dikemas",
   transit: "Dalam pengiriman",
   completed: "Diterima",
@@ -177,7 +182,7 @@ export const orderStatus = {
 export const payoutStatus = {
   queued: "Mengantre",
   approved: "Disetujui",
-  sent: "Simulasi terkirim",
+  sent: "Transfer tercatat",
   rejected: "Ditolak",
 };
 export const balance = (entries: Ledger[]) =>

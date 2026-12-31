@@ -13,7 +13,7 @@ export async function updateSession(
     try {
       const shopSession=isShopHost(request.headers.get("host"))||/^\/omzeshop(?:\/|$)/.test(request.nextUrl.pathname)
       const supabase = createServerClient(config.url, config.anonKey, {
-        ...(shopSession?{cookieOptions:{name:"omzeshop-beta",path:"/",httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax" as const}}:{}),
+        ...(shopSession?{cookieOptions:{name:"omzeshop-v1",path:"/",httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax" as const}}:{}),
         cookies: {
           getAll() {
             return request.cookies.getAll();

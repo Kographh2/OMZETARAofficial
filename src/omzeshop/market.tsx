@@ -19,9 +19,7 @@ import {
   Settings,
   Wallet,
   RefreshCw,
-  Boxes,
   ReceiptText,
-  TicketPercent,
   Navigation,
   X,
 } from "lucide-react";
@@ -45,12 +43,13 @@ import {
 } from "./model";
 import { CourierMap } from "./map";
 import "./market.css";
+import { PayCode, Credits } from "./checkout";
 type Run = (
   p: Record<string, unknown>,
   message?: string,
   file?: File,
 ) => Promise<boolean>;
-const demo: Data = {
+const emptyState: Data = {
   orders: [],
   products: [],
   ledger: [],
@@ -73,7 +72,7 @@ function Logo() {
     <span className="os-logo">
       <Photo src="/brand/omzetara-mark.svg" alt="" />
       <span>
-        <small>BETA</small>OMZESHOP
+        OMZESHOP <small>v1.0</small>
       </span>
     </span>
   );
@@ -137,9 +136,10 @@ function Login({
 }) {
   const [email, set] = useState(""),
     [sent, phase] = useState(false),
+    [code, digits] = useState(""),
     [busy, wait] = useState(false);
   return (
-    <section className="os-panel os-narrow">
+    <section className="os-panel os-narrow os-login">
       <Logo />
       <h1>{sent ? "Periksa email" : "Masuk atau daftar"}</h1>
       <p>
@@ -148,18 +148,18 @@ function Login({
           : "Gunakan email untuk membuat profil belanja khusus OMZESHOP."}
       </p>
       <form
+        key={sent ? "code" : "mail"}
         onSubmit={async (e) => {
-          const f = collect(e);
+          e.preventDefault();
           wait(true);
           try {
-            const res = await authAction(
-              email,
-              String(f.code || ""),
-              sent ? "verify" : "send",
-            );
+            const res = await authAction(email, code, sent ? "verify" : "send");
             if (res.error) notify(res.error);
             else if (sent) after();
-            else phase(true);
+            else {
+              digits("");
+              phase(true);
+            }
           } catch {
             notify("Gagal menghubungi layanan akun.");
           } finally {
@@ -171,6 +171,19 @@ function Login({
           <label>
             Kode email
             <input
+              key="otp"
+              type="text"
+              value={code}
+              onChange={(e) =>
+                digits(
+                  e.target.value.includes("@")
+                    ? ""
+                    : e.target.value.replace(/[^0-9]/g, "").slice(0, 10),
+                )
+              }
+              autoFocus
+              className="os-otp"
+              placeholder="Kode verifikasi"
               name="code"
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -182,6 +195,8 @@ function Login({
           <label>
             Email
             <input
+              key="email"
+              autoComplete="email"
               type="email"
               value={email}
               onChange={(e) => set(e.target.value.trim())}
@@ -189,11 +204,20 @@ function Login({
             />
           </label>
         )}
-        <button className="os-primary" disabled={busy}>
+        <button
+          className="os-primary"
+          disabled={busy || (sent && code.length < 6)}
+        >
           {busy ? "Memproses…" : sent ? "Masuk" : "Kirim kode"}
         </button>
         {sent && (
-          <button type="button" onClick={() => phase(false)}>
+          <button
+            type="button"
+            onClick={() => {
+              digits("");
+              phase(false);
+            }}
+          >
             Ubah email atau kirim ulang
           </button>
         )}
@@ -315,15 +339,19 @@ function Delivery({
       </strong>
       {o.state === "pending" && (
         <small>
-          Otomatis batal jika simulasi belum dibayar dalam 30 menit.
+          Bayar dalam 30 menit. Jika QRIS sudah terbit, ikuti waktu berlaku pada
+          kode.
         </small>
       )}
       {o.state === "pending" && buyer && (
-        <button className="os-primary" onClick={() => action("simulate")}>
-          Simulasikan bayar · tanpa uang asli
-        </button>
+        <PayCode
+          store={o.tenant_id}
+          amount={o.total}
+          sale={o.id}
+          notify={notify}
+        />
       )}
-      {["pending", "packing"].includes(o.state) && (buyer || owner) && (
+      {o.state === "pending" && !o.qr_locked && (buyer || owner) && (
         <button
           onClick={() => {
             if (confirm("Batalkan pesanan dan kembalikan stok?"))
@@ -406,7 +434,7 @@ function Delivery({
               onClick={() => {
                 if (
                   confirm(
-                    "Barang sudah diterima? Saldo simulasi akan diteruskan ke toko.",
+                    "Konfirmasi barang sudah diterima dan sesuai pesanan?",
                   )
                 )
                   action("finish");
@@ -440,7 +468,7 @@ function Payouts({ d, staff, run }: { d: Data; staff: boolean; run: Run }) {
           <p>
             {w.destination} · Mulai {w.due}
           </p>
-          {w.ref && <small>Referensi simulasi · {w.ref}</small>}
+          {w.ref && <small>Referensi transfer · {w.ref}</small>}
           {staff && ["approved", "queued"].includes(w.state) && (
             <>
               {w.state === "queued" ? (
@@ -456,7 +484,7 @@ function Payouts({ d, staff, run }: { d: Data; staff: boolean; run: Run }) {
                     const f = collect(e);
                     if (
                       confirm(
-                        "Selesaikan simulasi antrean #" +
+                        "Sudah mengirim dana untuk antrean #" +
                           w.queue +
                           " sebesar " +
                           rupiah(w.amount) +
@@ -466,10 +494,8 @@ function Payouts({ d, staff, run }: { d: Data; staff: boolean; run: Run }) {
                       void run({ ...f, op: "sent", id: w.id });
                   }}
                 >
-                  {field("Referensi simulasi unik", "ref")}
-                  <button className="os-primary">
-                    Catat simulasi transfer
-                  </button>
+                  {field("Referensi bank unik", "ref")}
+                  <button className="os-primary">Catat transfer bank</button>
                 </form>
               )}
               <button
@@ -583,6 +609,15 @@ function Console({
         />
       )}
       {tab === 0 &&
+        d.reviews?.map((r) => (
+          <div className="os-panel" key={r.ref}>
+            <strong>Perlu rekonsiliasi · {r.status}</strong>
+            <small>
+              {r.ref} · {rupiah(r.amount)}
+            </small>
+          </div>
+        ))}
+      {tab === 0 &&
         d.stores
           .filter((s) => (s.name + s.slug).toLowerCase().includes(q))
           .map((s) => (
@@ -595,8 +630,55 @@ function Console({
               </div>
               <p>{s.description}</p>
               <p>{d.accounts.find((u) => u.id === s.owner_id)?.email}</p>
+              {s.approved && (
+                <details>
+                  <summary>
+                    Pengaturan pembayaran ·{" "}
+                    {d.wallets?.some((w) => w.store === s.id)
+                      ? "Terhubung"
+                      : "Belum aktif"}
+                  </summary>
+                  <form
+                    onSubmit={(e) => {
+                      const f = collect(e);
+                      void run({
+                        ...f,
+                        op: "connect",
+                        id: s.id,
+                        confirmed: !!f.confirmed,
+                        credit: !!f.credit,
+                      });
+                    }}
+                  >
+                    {field(
+                      "Slug merchant OMZETARA dengan pemilik yang sama",
+                      "merchant",
+                    )}
+                    {field(
+                      "Rekening terverifikasi · nama bank dan 4 digit terakhir",
+                      "destination",
+                    )}
+                    <label className="os-row">
+                      <input
+                        name="credit"
+                        type="checkbox"
+                        defaultChecked={
+                          d.wallets?.find((w) => w.store === s.id)?.credit
+                        }
+                      />
+                      Aktifkan OMZEPAY jika program saldo toko sudah disetujui
+                    </label>
+                    <label className="os-row">
+                      <input type="checkbox" required name="confirmed" />
+                      Penyedia menyetujui transaksi langsung dan rekening telah
+                      diverifikasi.
+                    </label>
+                    <button>Simpan akses</button>
+                  </form>
+                </details>
+              )}
               <strong>
-                Saldo simulasi{" "}
+                Subsidi tersedia{" "}
                 {rupiah(balance(d.ledger.filter((l) => l.tenant_id === s.id)))}
               </strong>
               <button
@@ -657,7 +739,7 @@ function Console({
             void run({ ...collect(e), op: "rules", before: r.budget })
           }
         >
-          <h2>Anggaran simulasi</h2>
+          <h2>Anggaran promo</h2>
           <p>
             Diskon platform dicadangkan saat checkout dan dikembalikan jika
             batal. Diskon toko mengurangi harga jual.
@@ -667,7 +749,7 @@ function Console({
           {field("Sisa anggaran (Rp)", "budget", r.budget, "number")}
           <h2>Estimasi per kg</h2>
           <p>
-            Tarif beta manual. Setiap bagian kilogram dibulatkan ke atas per
+            Estimasi tarif per kg. Setiap bagian kilogram dibulatkan ke atas per
             toko.
           </p>
           {field("JNE (Rp)", "jne", r.jne, "number")}
@@ -897,11 +979,11 @@ function WalletView({ d, run }: { d: Data; run: Run }) {
     <>
       <h1>Saldo OMZESHOP</h1>
       <div className="os-wallet">
-        <small>Tersedia · Simulasi</small>
+        <small>Subsidi tersedia</small>
         <h2>{rupiah(balance(d.ledger))}</h2>
         <p>
-          Saldo terpisah dari OMZETARA. Penjualan termasuk subsidi platform
-          setelah barang diterima.
+          Pembayaran pelanggan langsung ke merchant. Saldo ini hanya memuat
+          subsidi platform setelah dikurangi biaya layanan.
         </p>
       </div>
       <form
@@ -912,19 +994,15 @@ function WalletView({ d, run }: { d: Data; run: Run }) {
           if (
             await run(
               { ...form, op: "withdraw", key: key.current },
-              "Masuk antrean simulasi.",
+              "Masuk antrean pencairan.",
             )
           )
             key.current = "";
         }}
       >
-        {field("Nominal simulasi (Rp)", "amount", "", "number")}
-        <label>
-          Tujuan contoh · nama bank dan 4 digit terakhir
-          <input name="destination" placeholder="Bank Demo 1234" required />
-        </label>
-        <small>Gunakan data fiktif. Tidak ada transfer uang asli.</small>
-        <button className="os-primary">Ajukan penarikan simulasi</button>
+        {field("Nominal (Rp)", "amount", "", "number")}
+        <small>Transfer hanya ke rekening terverifikasi oleh admin.</small>
+        <button className="os-primary">Ajukan penarikan</button>
       </form>
       <Payouts d={d} staff={false} run={run} />
       <h2>Mutasi</h2>
@@ -975,6 +1053,8 @@ function CartGroup({
     else next[id] = n;
     update(next);
   }
+  const [method, pay] = useState<"qris" | "omzepay">("qris");
+  const issuer = d.wallets?.find((w) => w.store === s.id);
   const local = s.city.toLowerCase() === d.me?.city.toLowerCase();
   return (
     <section className="os-panel">
@@ -1037,7 +1117,7 @@ function CartGroup({
             ))}
           </div>
           <small>
-            Tarif simulasi per kg. Kurir lokal tersedia dalam kota yang sama.
+            Estimasi tarif per kg. Kurir lokal tersedia dalam kota yang sama.
           </small>
           {d.me?.address && (
             <a href={link("pengaturan")}>
@@ -1063,10 +1143,40 @@ function CartGroup({
               <span>{rupiah(Number(v))}</span>
             </div>
           ))}
+          {d.me && issuer && (
+            <div className="os-method">
+              <h3>Metode pembayaran</h3>
+              <label>
+                <input
+                  type="radio"
+                  checked={method === "qris"}
+                  onChange={() => pay("qris")}
+                />{" "}
+                QRIS
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  disabled={!issuer.credit}
+                  checked={method === "omzepay"}
+                  onChange={() => pay("omzepay")}
+                />{" "}
+                OMZEPAY ·{" "}
+                {issuer.credit ? rupiah(issuer.balance) : "Belum tersedia"}
+              </label>
+              {method === "omzepay" && issuer.balance < cost.total && (
+                <a href={link("akun")}>Isi saldo di Akun</a>
+              )}
+            </div>
+          )}
           {!d.me ? (
             <a className="os-primary" href={link("masuk?next=keranjang")}>
               Masuk untuk checkout
             </a>
+          ) : d.mine === s.id ? (
+            <p>Gunakan akun pembeli lain untuk toko Anda.</p>
+          ) : !issuer ? (
+            <p>Pembayaran toko ini belum diaktifkan oleh admin.</p>
           ) : !d.me.address ? (
             <a href={link("pengaturan")} className="os-primary">
               Lengkapi alamat
@@ -1074,13 +1184,18 @@ function CartGroup({
           ) : (
             <button
               className="os-primary"
-              disabled={selected.some((l) => l.qty > l.product.stock)}
+              disabled={
+                selected.some((l) => l.qty > l.product.stock) ||
+                (method === "omzepay" &&
+                  (!issuer.credit || issuer.balance < cost.total))
+              }
               onClick={async () => {
                 key.current ||= crypto.randomUUID();
                 if (
                   await run(
                     {
                       op: "buy",
+                      method,
                       key: key.current,
                       id: s.id,
                       carrier,
@@ -1090,17 +1205,18 @@ function CartGroup({
                         qty: l.qty,
                       })),
                     },
-                    "Pesanan dibuat. Buka Pesanan untuk simulasi bayar.",
+                    "Pesanan dibuat. Periksa status di Pesanan.",
                   )
                 ) {
                   const next = { ...cart };
                   for (const l of selected) delete next[l.product.id];
                   update(next);
                   key.current = "";
+                  location.assign(link("pesanan"));
                 }
               }}
             >
-              Checkout simulasi · {rupiah(cost.total)}
+              Checkout · {rupiah(cost.total)}
             </button>
           )}
         </>
@@ -1147,25 +1263,25 @@ function Browse({
   );
   if (sort)
     list.sort((a, b) => (price(a) - price(b)) * (sort === "up" ? 1 : -1));
-  const featured =
-    visible.find((p) => p.stock && p.discount) || visible.find((p) => p.stock);
-  const template = !visible.length && !store && !only;
-  const samples: [string, string, number, string][] = [
-    ["Headphone studio", "1505740420928-5e560c06d30e", 249000, "Elektronik"],
-    ["Sepatu lari", "1542291026-7eec264c27ff", 375000, "Busana"],
-    ["Jam tangan klasik", "1523275335684-37898b6baf30", 145000, "Busana"],
-    ["Tas kanvas", "1544816155-12df9643f363", 89000, "Busana"],
-    ["Ransel harian", "1553062407-98eeb64c6a62", 189000, "Hobi"],
-  ];
-  const templates = samples.filter(
-    ([name, , , category]) =>
-      (cat === "Semua" || category === cat) &&
-      name.toLowerCase().includes(filter.toLowerCase()),
-  );
-  if (sort) templates.sort((a, b) => (a[2] - b[2]) * (sort === "up" ? 1 : -1));
-  const icons = [Boxes, ShoppingBag, TicketPercent, Truck];
+
+  const [pageNo, turn] = useState(0);
+  const picks = visible
+    .filter((p) => p.stock)
+    .sort((a, b) => b.discount - a.discount)
+    .slice(0, 5);
+  const featured = picks[pageNo % picks.length];
   return (
     <>
+      <div className="os-search">
+        <Search size={20} />
+        <input
+          aria-label="Pencarian"
+          placeholder="Cari produk, toko, atau kota"
+          type="search"
+          value={filter}
+          onChange={(e) => search(e.target.value)}
+        />
+      </div>
       {store ? (
         <section className="os-store">
           <small>ETALASE TOKO</small>
@@ -1195,42 +1311,51 @@ function Browse({
       ) : only ? (
         <h1>Tersimpan</h1>
       ) : (
-        <section className="os-hero">
-          <div>
-            <small>{featured ? "PILIHAN ETALASE" : "OMZESHOP / BETA"}</small>
-            <h1>{featured?.name || "Dari etalase lokal ke depan pintu."}</h1>
-            <p>
-              {featured
-                ? find(featured).name + " · " + rupiah(price(featured))
-                : "Mulai dari satu produk. Buka toko dan bagikan alamatnya."}
-            </p>
-            <a href={link(featured ? "produk/" + featured.id : "jual")}>
-              {featured ? "Lihat produk" : "Buka toko"} <ArrowRight size={17} />
-            </a>
-          </div>
-          {featured ? (
-            <Photo src={featured.image} alt="" />
-          ) : (
-            <div className="os-art" aria-hidden>
-              {icons.map((Icon, i) => (
-                <i key={i}>
-                  <Icon strokeWidth={1.25} />
-                </i>
-              ))}
+        !filter &&
+        cat === "Semua" && (
+          <section className="os-hero">
+            <div>
+              <small>
+                {featured
+                  ? find(featured).name + "  /  " + featured.category
+                  : "OMZESHOP  /  PENJUAL"}
+              </small>
+              <h1>{featured?.name || "Buka etalase pertamamu."}</h1>
+              <p>
+                {featured
+                  ? rupiah(price(featured)) +
+                    (featured.discount
+                      ? " · Hemat " + featured.discount + "%"
+                      : "")
+                  : "Tambahkan produk dan bagikan tautan tokomu ke pelanggan."}
+              </p>
+              <a href={link(featured ? "produk/" + featured.id : "jual")}>
+                {featured ? "Lihat produk" : "Buka toko"}{" "}
+                <ArrowRight size={17} />
+              </a>
             </div>
-          )}
-        </section>
+            {featured ? (
+              <Photo src={featured.image} alt="" />
+            ) : (
+              <div className="os-bag-art" aria-hidden>
+                <ShoppingBag strokeWidth={1} />
+              </div>
+            )}
+            {picks.length > 1 && (
+              <div className="os-switch">
+                {picks.map((p, i) => (
+                  <button
+                    key={p.id}
+                    aria-label={"Tampilkan " + p.name}
+                    aria-pressed={p.id === featured.id}
+                    onClick={() => turn(i)}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )
       )}
-      <div className="os-search">
-        <Search size={20} />
-        <input
-          aria-label="Pencarian"
-          placeholder="Cari produk, toko, atau kota"
-          type="search"
-          value={filter}
-          onChange={(e) => search(e.target.value)}
-        />
-      </div>
       <div className="os-tabs">
         {["Semua", ...categories].map((c) => (
           <button
@@ -1243,9 +1368,7 @@ function Browse({
         ))}
       </div>
       <div className="os-row spread">
-        <h2>
-          {template ? "Contoh etalase" : cat === "Semua" ? "Semua produk" : cat}
-        </h2>
+        <h2>{cat === "Semua" ? "Semua produk" : cat}</h2>
         <select
           aria-label="Urutkan produk"
           value={sort}
@@ -1257,22 +1380,12 @@ function Browse({
         </select>
       </div>
       <div className="os-grid">
-        {template &&
-          templates.map(([name, id, value, category]) => (
-            <article key={id} className="os-card os-sample">
-              <Photo src={"/brand/sample-" + id + ".jpg"} alt={name} />
-              <div>
-                {name}
-                <strong>{rupiah(value)}</strong>
-                <small>{category} · Contoh</small>
-              </div>
-            </article>
-          ))}
         {list.map((p) => (
           <article key={p.id} className="os-card">
             <a href={link("produk/" + p.id)}>
               <Photo src={p.image} alt={p.name} />
               <span>{p.name}</span>
+              {!!p.discount && <b className="os-off">−{p.discount}%</b>}
             </a>
             <button
               className="os-heart"
@@ -1288,7 +1401,7 @@ function Browse({
             <div>
               {!!p.discount && (
                 <small>
-                  <s>{rupiah(p.price)}</s>　−{p.discount}%
+                  <s>{rupiah(p.price)}</s>
                 </small>
               )}
               <strong>{rupiah(price(p))}</strong>
@@ -1311,7 +1424,7 @@ function Browse({
           </article>
         ))}
       </div>
-      {!list.length && (!template || !templates.length) && (
+      {!list.length && (
         <div className="os-panel">
           <h3>
             {visible.length
@@ -1343,7 +1456,7 @@ export function Market({
   path: string[];
   staff?: boolean;
 }) {
-  const [d, setData] = useState(initial || demo),
+  const [d, setData] = useState(initial || emptyState),
     [notice, notify] = useState(""),
     [busy, wait] = useState(false);
   const [cart, setCart] = useState<Basket>({}),
@@ -1411,7 +1524,10 @@ export function Market({
     if (
       !initial ||
       (!staff &&
-        (!me?.id || !["kurir", "pesanan", "jual", "saldo"].includes(page)))
+        (!me?.id ||
+          !["kurir", "pesanan", "jual", "saldo", "akun", "keranjang"].includes(
+            page,
+          )))
     )
       return;
     let stopped = false,
@@ -1693,6 +1809,7 @@ export function Market({
           <h1>{me.name}</h1>
           <p>{me.email}</p>
         </div>
+        <Credits d={d} notify={notify} />
         {accountLinks.map(({ key, label, icon: Icon }) => (
           <a className="os-menu" key={key} href={link(key)}>
             <Icon size={18} />
@@ -1711,7 +1828,7 @@ export function Market({
         ? "akun"
         : page;
   return (
-    <div className="os">
+    <div className={staff ? "os os-console" : "os"}>
       <header>
         <div>
           <a href={staff ? base : link()}>
@@ -1736,12 +1853,9 @@ export function Market({
             : "os-small"
         }
       >
-        <div className="os-warning">
-          Beta · Semua pembayaran, tarif, saldo dan transfer merupakan simulasi.
-        </div>
         {!initial && !staff && !page && (
           <p role="status">
-            Katalog belum tersambung. Berikut contoh kartu produk.
+            Katalog belum tersambung. Muat ulang sebentar lagi.
           </p>
         )}
         <fieldset disabled={busy}>{shopPage()}</fieldset>

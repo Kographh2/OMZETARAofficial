@@ -1,5 +1,7 @@
 "use server";
-import { headers } from "next/headers";
+import { shopBase } from "./google";
+import { flowOptions, flowCookie } from "@/lib/auth-origin";
+import { cookies, headers } from "next/headers";
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { actor, shopAuth, readShop } from "./server";
@@ -97,6 +99,12 @@ const shop = z.discriminatedUnion("op", [
 ]);
 const admin = z.discriminatedUnion("op", [
   z.object({
+    op: z.literal("reviewPolicy"),
+    enabled: z.boolean(),
+    revision: id,
+  }),
+  z.object({ op: z.literal("holdReview"), id }),
+  z.object({
     op: z.literal("walletSettings"),
     expected: id,
     topup: z.boolean(),
@@ -137,56 +145,107 @@ const admin = z.discriminatedUnion("op", [
     before: money,
   }),
 ]);
-type Reply = { error?: string; id?: string; data?: Data };
+type Reply = { message?: string; error?: string; id?: string; data?: Data };
 const unavailable = "OMZESHOP belum tersambung. Coba lagi nanti.";
 export async function authAction(
   email: string,
-  code: string,
-  mode: "send" | "verify" | "logout" | "login",
+  password: string,
+  mode: "login" | "register" | "logout" | "recover" | "password",
+  confirm?: string,
 ): Promise<Reply> {
-  if (!z.enum(["send", "verify", "logout", "login"]).safeParse(mode).success)
-    return { error: "Periksa permintaan." };
+  if (
+    !z
+      .enum(["login", "register", "logout", "recover", "password"])
+      .safeParse(mode).success
+  )
+    return { error: "Permintaan tidak valid." };
   const auth = await shopAuth();
   if (mode === "logout") {
     await auth.auth.signOut({ scope: "local" });
     return {};
   }
-  const e = z.string().email().max(254).safeParse(email);
+  const h = await headers();
+  const base = shopBase(h.get("host"));
+  if (!base) return { error: "Buka store.omzetara.biz.id untuk melanjutkan." };
   if (
-    !e.success ||
     !rateLimit(
-      requestKeyFromHeaders(
-        await headers(),
-        "shop:" + (mode === "login" ? "send" : mode),
-      ),
-      mode === "send" || mode === "login" ? 4 : 12,
-      60000,
+      requestKeyFromHeaders(h, "shop:" + mode),
+      mode === "login" ? 20 : 5,
+      900000,
     ).ok
   )
-    return { error: "Periksa email atau coba lagi dalam satu menit." };
-  if (mode === "send" || mode === "login") {
-    const { error } = await auth.auth.signInWithOtp({
-      email: e.data,
-      options: { shouldCreateUser: mode === "send" },
-    });
-    return error
-      ? { error: "Kode belum terkirim. Periksa email dan coba lagi nanti." }
-      : {};
+    return { error: "Terlalu banyak percobaan. Coba lagi nanti." };
+  if (mode === "password" || mode === "register") {
+    if (
+      !z.string().min(8).max(72).safeParse(password).success ||
+      password !== confirm
+    )
+      return {
+        error: "Gunakan 8–72 karakter dan pastikan kedua kata sandi sama.",
+      };
   }
+  if (mode === "password") {
+    const user = await auth.auth.getUser();
+    if (!user.data.user) return { error: "Sesi berakhir. Minta tautan baru." };
+    const result = await auth.auth.updateUser({ password });
+    return result.error
+      ? { error: "Kata sandi gagal disimpan. Minta tautan baru." }
+      : { message: "Kata sandi tersimpan." };
+  }
+  const parsed = z.string().trim().email().max(254).safeParse(email);
+  if (!parsed.success) return { error: "Periksa alamat email." };
+  const address = parsed.data.toLowerCase();
   if (
-    !z
-      .string()
-      .regex(/^\d{6,10}$/)
-      .safeParse(code).success
+    !rateLimit(
+      "shop-email:" + mode + ":" + address,
+      mode === "login" ? 10 : 3,
+      900000,
+    ).ok
   )
-    return { error: "Periksa kode email." };
-  const { data, error } = await auth.auth.verifyOtp({
-    email: e.data,
-    token: code,
-    type: "email",
-  });
+    return { error: "Coba lagi dalam beberapa menit." };
+  if (mode === "recover" || mode === "register") {
+    const jar = await cookies();
+    if (base.startsWith("https://"))
+      jar.set(flowCookie, new URL(base).hostname, flowOptions);
+    jar.set("os-next", mode === "recover" ? "password" : "akun", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: base.startsWith("https:"),
+      maxAge: 3600,
+      path: "/",
+    });
+  }
+  if (mode === "recover") {
+    await auth.auth.resetPasswordForEmail(address, {
+      redirectTo: base + "/auth/callback",
+    });
+    return {
+      message:
+        "Jika email terdaftar, buka tautan yang dikirim di browser ini untuk membuat kata sandi.",
+    };
+  }
+  if (!z.string().min(1).max(256).safeParse(password).success)
+    return { error: "Masukkan kata sandi." };
+  const { data, error } =
+    mode === "register"
+      ? await auth.auth.signUp({
+          email: address,
+          password,
+          options: { emailRedirectTo: base + "/auth/callback" },
+        })
+      : await auth.auth.signInWithPassword({ email: address, password });
   if (error || !data.user)
-    return { error: "Kode salah atau sudah kedaluwarsa." };
+    return {
+      error:
+        mode === "register"
+          ? "Pendaftaran gagal. Jika sudah punya akun, pilih Masuk."
+          : "Periksa email dan kata sandi atau gunakan tautan pemulihan.",
+    };
+  if (!data.session)
+    return {
+      message:
+        "Periksa email untuk tautan konfirmasi. Jika sudah terdaftar, langsung masuk.",
+    };
   const joined = await createAdminClient().rpc("shop_run_v1", {
     a: data.user.id,
     op: "join",
@@ -363,6 +422,7 @@ export async function changeShop(input: unknown, file?: File): Promise<Reply> {
   if (error) {
     if (uploaded) await db.storage.from("shop-products").remove([uploaded]);
     const reasons: Record<string, string> = {
+      VERIFYING: "Toko masih menunggu verifikasi.",
       SELF: "Gunakan akun pembeli lain untuk memesan di toko milik Anda.",
       ALREADY_LINKED: "Toko sudah terhubung. Muat ulang untuk melihat status.",
       BANK: "Lengkapi atau periksa rekening di pengaturan OMZETARA terlebih dahulu.",

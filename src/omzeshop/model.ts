@@ -137,6 +137,11 @@ export type AccountEntry = {
   name?: string;
 };
 export type Data = {
+  reviewPolicy?: { enabled: boolean; revision: string };
+  decisions?: Record<
+    string,
+    "pending" | "manual" | "held" | "approved" | "automatic"
+  >;
   wallet?: {
     config?: { revision: string; deposits: boolean; withdrawals: boolean };
     available: number;

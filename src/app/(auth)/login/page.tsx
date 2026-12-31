@@ -1,3 +1,4 @@
+import { GoogleLogin } from "@/components/google-login";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -39,6 +40,7 @@ export default async function LoginPage() {
         Gunakan akun admin toko atau kasir yang sudah terdaftar.
       </p>
 
+      <GoogleLogin/>
       <form action={signInAction} className="mt-6 space-y-4">
         <Field label="Email" htmlFor="email">
           <input

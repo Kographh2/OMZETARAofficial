@@ -153,43 +153,44 @@ function Login({
       );
     if (params.get("next") === "keranjang") go("keranjang");
   }, [notify]);
-  const [email, set] = useState(""),
-    [sent, phase] = useState(false),
-    [code, digits] = useState(""),
-    [busy, wait] = useState(false);
+  const [busy, wait] = useState(false),
+    [recover, reset] = useState(false),
+    [message, tell] = useState("");
   return (
     <section className="os-panel os-narrow os-login">
       <Logo />
-      {!sent && (
-        <div className="os-choice">
-          {["Masuk", "Daftar"].map((v, i) => (
-            <button
-              type="button"
-              disabled={busy}
-              key={v}
-              aria-pressed={signup === !!i}
-              onClick={() => register(!!i)}
-            >
-              {v}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="os-choice">
+        {["Masuk", "Daftar"].map((v, i) => (
+          <button
+            type="button"
+            key={v}
+            disabled={busy}
+            aria-pressed={!recover && signup === !!i}
+            onClick={() => {
+              reset(false);
+              register(!!i);
+              tell("");
+            }}
+          >
+            {v}
+          </button>
+        ))}
+      </div>
       <h1>
-        {sent
-          ? "Periksa email"
+        {recover
+          ? "Buat kata sandi"
           : signup
             ? "Buat akun belanja"
             : "Selamat datang"}
       </h1>
       <p>
-        {sent
-          ? "Masukkan kode yang dikirim ke " + email
+        {recover
+          ? "Untuk akun lama atau kata sandi yang terlupa, gunakan email akun Anda."
           : signup
-            ? "Daftar dengan Google atau verifikasi email untuk mulai berbelanja."
-            : "Masuk dengan Google atau minta kode sekali pakai ke email terdaftar."}
+            ? "Sudah punya akun OMZETARA? Pilih Masuk dan gunakan akun tersebut."
+            : "Gunakan akun OMZETARA atau OMZESHOP yang sudah terdaftar."}
       </p>
-      {!sent && (
+      {!recover && (
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -216,85 +217,154 @@ function Login({
         </form>
       )}
       <form
-        key={sent ? "code" : "mail"}
+        key={recover ? "recover" : signup ? "new" : "login"}
         onSubmit={async (e) => {
           e.preventDefault();
+          const f = new FormData(e.currentTarget);
           wait(true);
+          tell("");
           try {
-            const res = await authAction(
-              email,
-              code,
-              sent ? "verify" : signup ? "send" : "login",
+            const result = await authAction(
+              String(f.get("email")),
+              String(f.get("password") || ""),
+              recover ? "recover" : signup ? "register" : "login",
+              String(f.get("confirm") || ""),
             );
-            if (res.error) notify(res.error);
-            else if (sent) after();
-            else {
-              digits("");
-              phase(true);
-            }
+            if (result.error || result.message)
+              tell(result.error || result.message || "");
+            else after();
           } catch {
-            notify("Gagal menghubungi layanan akun.");
+            tell("Tidak bisa menghubungi layanan akun. Silakan coba lagi.");
           } finally {
             wait(false);
           }
         }}
       >
-        {sent ? (
+        <label>
+          Email
+          <input
+            name="email"
+            type="email"
+            autoComplete="username"
+            required
+            maxLength={254}
+          />
+        </label>
+        {!recover && (
           <label>
-            Kode email
+            Kata sandi
             <input
-              key="otp"
-              type="text"
-              value={code}
-              onChange={(e) =>
-                digits(
-                  e.target.value.includes("@")
-                    ? ""
-                    : e.target.value.replace(/[^0-9]/g, "").slice(0, 10),
-                )
-              }
-              autoFocus
-              className="os-otp"
-              placeholder="Kode verifikasi"
-              name="code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{6,10}"
+              name="password"
               required
-            />
-          </label>
-        ) : (
-          <label>
-            Email
-            <input
-              key="email"
-              autoComplete="email"
-              type="email"
-              value={email}
-              onChange={(e) => set(e.target.value.trim())}
-              required
+              type="password"
+              minLength={signup ? 8 : 1}
+              maxLength={signup ? 72 : 256}
+              autoComplete={signup ? "new-password" : "current-password"}
             />
           </label>
         )}
-        <button
-          className="os-primary"
-          disabled={busy || (sent && code.length < 6)}
-        >
-          {busy ? "Memproses…" : sent ? "Masuk" : "Kirim kode"}
+        {!recover && signup && (
+          <label>
+            Ulangi kata sandi
+            <input
+              name="confirm"
+              type="password"
+              required
+              minLength={8}
+              maxLength={72}
+              autoComplete="new-password"
+            />
+          </label>
+        )}
+        {message && <p role="status">{message}</p>}
+        <button className="os-primary" disabled={busy}>
+          {busy
+            ? "Memproses…"
+            : recover
+              ? "Kirim tautan"
+              : signup
+                ? "Daftar dengan email"
+                : "Masuk dengan email"}
         </button>
-        {sent && (
+        {!signup && !recover && (
           <button
             type="button"
+            disabled={busy}
             onClick={() => {
-              digits("");
-              phase(false);
+              reset(true);
+              tell("");
             }}
           >
-            Ubah email atau kirim ulang
+            Lupa atau belum punya kata sandi?
           </button>
         )}
       </form>
     </section>
+  );
+}
+function ChangePassword() {
+  const [open, show] = useState(false),
+    [message, tell] = useState(""),
+    [busy, wait] = useState(false);
+  useEffect(() => {
+    show(new URLSearchParams(location.search).has("password"));
+  }, []);
+  return (
+    <details
+      className="os-panel"
+      open={open}
+      onToggle={(e) => show(e.currentTarget.open)}
+    >
+      <summary>Buat atau ubah kata sandi</summary>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const form = e.currentTarget,
+            f = new FormData(form);
+          wait(true);
+          try {
+            const r = await authAction(
+              "",
+              String(f.get("password")),
+              "password",
+              String(f.get("confirm")),
+            );
+            tell(r.error || r.message || "");
+            if (!r.error) form.reset();
+          } catch {
+            tell("Periksa koneksi dan coba lagi.");
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        <p>Kata sandi ini juga digunakan untuk akun OMZETARA Anda.</p>
+        <label>
+          Kata sandi baru
+          <input
+            type="password"
+            name="password"
+            autoComplete="new-password"
+            required
+            minLength={8}
+            maxLength={72}
+          />
+        </label>
+        <label>
+          Ulangi kata sandi
+          <input
+            type="password"
+            name="confirm"
+            autoComplete="new-password"
+            required
+            minLength={8}
+            maxLength={72}
+          />
+        </label>
+        <button disabled={busy}>Simpan kata sandi</button>
+        {message && <p role="status">{message}</p>}
+      </form>
+    </details>
   );
 }
 function Rider({ o, notify }: { o: Order; notify: (s: string) => void }) {
@@ -753,6 +823,36 @@ function Console({
         ))}
       </div>
       {tab === 5 && <WalletQueue d={d} run={run} />}
+      {tab === 0 && d.reviewPolicy && (
+        <section className="os-panel">
+          <label className="os-row">
+            <input
+              type="checkbox"
+              checked={d.reviewPolicy.enabled}
+              onChange={(e) => {
+                const enabled = e.target.checked;
+                if (
+                  enabled ||
+                  confirm(
+                    "Alihkan semua pengajuan tertunda ke pemeriksaan manual?",
+                  )
+                )
+                  void run({
+                    op: "reviewPolicy",
+                    enabled,
+                    revision: d.reviewPolicy?.revision,
+                  });
+              }}
+            />
+            Persetujuan otomatis untuk pelanggan berbayar
+          </label>
+          <small>
+            Hanya untuk pemilik sekaligus admin aktif dengan pembayaran dan
+            identitas terverifikasi. Pengajuan yang belum memenuhi syarat dalam
+            5 menit diperiksa manual. Toko yang dinonaktifkan tetap ditahan.
+          </small>
+        </section>
+      )}
       {tab <= 1 && (
         <input
           type="search"
@@ -784,6 +884,31 @@ function Console({
               </div>
               <p>{s.description}</p>
               <p>{d.accounts.find((u) => u.id === s.owner_id)?.email}</p>
+              {d.decisions?.[s.id] && (
+                <p>
+                  {
+                    {
+                      pending: "Pemeriksaan otomatis",
+                      manual: "Perlu pemeriksaan manual",
+                      held: "Ditahan admin",
+                      automatic: "Disetujui otomatis",
+                      approved: "Disetujui admin",
+                    }[d.decisions[s.id]]
+                  }
+                </p>
+              )}
+              {!s.approved && d.decisions?.[s.id] === "pending" && (
+                <button
+                  onClick={() =>
+                    void run(
+                      { op: "holdReview", id: s.id },
+                      "Pengajuan ditahan untuk tinjauan manual.",
+                    )
+                  }
+                >
+                  Tahan pengajuan
+                </button>
+              )}
               {s.approved && <ShopRoute d={d} s={s} run={run} />}
               <strong>
                 Subsidi tersedia{" "}
@@ -884,6 +1009,21 @@ function Seller({
   const [edit, set] = useState<Product | null | undefined>(),
     [tab, select] = useState(0);
   const own = d.products.filter((p) => p.tenant_id === d.mine);
+  if (s && !s.approved)
+    return (
+      <section className="os-panel os-narrow" role="status">
+        <ShopIcon size={32} />
+        <small>{s.name}</small>
+        <h1>Sedang menunggu verifikasi</h1>
+        <p>
+          Pengajuan toko sedang diperiksa. Halaman ini akan diperbarui otomatis.
+          Anda tetap bisa berbelanja selama menunggu.
+        </p>
+        <a href={link("akun")}>
+          Kembali ke akun <ArrowRight size={18} />
+        </a>
+      </section>
+    );
   return (
     <>
       <div className="os-row spread">
@@ -1869,7 +2009,7 @@ export function Market({
         : "Buka toko",
       icon: ShopIcon,
     },
-    ...(d.mine
+    ...(d.stores.some((t) => t.id === d.mine && t.approved)
       ? [{ key: "saldo", label: "Saldo dan penarikan", icon: Wallet }]
       : []),
     ...(me?.courier
@@ -2113,6 +2253,7 @@ export function Market({
       return (
         <div className="os-settings">
           <h1>Pengaturan akun</h1>
+          <ChangePassword />
           <section className="os-person">
             {d.avatar ? (
               <Photo src={d.avatar} alt="Foto profil" />
@@ -2187,7 +2328,12 @@ export function Market({
           </form>
         </div>
       );
-    if (page === "jual")
+    if (
+      page === "jual" ||
+      (page === "saldo" &&
+        d.mine &&
+        !d.stores.find((t) => t.id === d.mine)?.approved)
+    )
       return <Seller d={d} run={run} notify={notify} link={link} />;
     if (page === "saldo" && d.mine) return <WalletView run={run} d={d} />;
     return (

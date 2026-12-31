@@ -1,5 +1,6 @@
 "use server";
 
+import {loginOrigin} from "@/lib/auth-origin";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -15,7 +16,7 @@ function redirectWith(path: string, message: string, kind: "ok" | "error" = "err
 
 function safeNextPath(value: FormDataEntryValue | null): string | null {
   if (typeof value !== "string") return null;
-  if (!value.startsWith("/") || value.startsWith("//")) return null;
+  if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\") || /[\r\n\t]/.test(value)) return null;
   return value;
 }
 
@@ -92,7 +93,7 @@ export async function signUpAction(formData: FormData): Promise<void> {
   }
 
   const supabase = await createServerSupabase();
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
+  const appUrl = loginOrigin(requestHeaders.get("host"))??(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,

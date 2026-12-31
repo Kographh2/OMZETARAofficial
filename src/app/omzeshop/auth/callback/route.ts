@@ -1,3 +1,4 @@
+import { flowCookie, flowOptions } from "@/lib/auth-origin";
 import { NextRequest, NextResponse } from "next/server";
 import { shopBase } from "@/omzeshop/google";
 import { shopAuth } from "@/omzeshop/server";
@@ -11,6 +12,8 @@ export async function GET(req: NextRequest) {
     r.headers.set("Cache-Control", "no-store");
     r.headers.set("Referrer-Policy", "no-referrer");
     r.cookies.delete("os-next");
+    if (base.startsWith("https:"))
+      r.cookies.set(flowCookie, "", { ...flowOptions, maxAge: 0 });
     return r;
   };
   const code = req.nextUrl.searchParams.get("code");
@@ -22,7 +25,9 @@ export async function GET(req: NextRequest) {
   )
     return back("masuk?google=error");
   const auth = await shopAuth();
-  const { data, error } = await auth.auth.exchangeCodeForSession(code);
+  const { data, error } = await auth.auth
+    .exchangeCodeForSession(code)
+    .catch(() => ({ data: { user: null }, error: true }));
   if (error || !data.user) return back("masuk?google=error");
   try {
     if (data.user.email_confirmed_at && data.user.email) {
@@ -33,9 +38,11 @@ export async function GET(req: NextRequest) {
       });
       if (!joined.error)
         return back(
-          req.cookies.get("os-next")?.value === "keranjang"
-            ? "keranjang"
-            : "akun",
+          req.cookies.get("os-next")?.value === "password"
+            ? "pengaturan?password=1"
+            : req.cookies.get("os-next")?.value === "keranjang"
+              ? "keranjang"
+              : "akun",
         );
     }
   } catch {

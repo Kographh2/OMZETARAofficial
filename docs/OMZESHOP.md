@@ -2,11 +2,11 @@
 
 ## Penerapan
 
-1. Cadangkan basis data dan jalankan migrasi sampai 0044, lalu migrasi 0045 sampai 0049 secara berurutan sebelum mengaktifkan aplikasi baru. Riwayat pembayaran uji tidak menjadi dana nyata. Periksa kembali anggaran promo dan katalog. Versi ini memanggil shop_state_v1 dan shop_run_v1.
+1. Cadangkan basis data dan jalankan migrasi sampai 0044, lalu migrasi 0045 sampai 0050 secara berurutan sebelum mengaktifkan aplikasi baru. Riwayat pembayaran uji tidak menjadi dana nyata. Periksa kembali anggaran promo dan katalog. Versi ini memanggil shop_state_v1 dan shop_run_v1.
 2. Hubungkan store.omzetara.biz.id ke proyek Next.js yang sama melalui Domains di Vercel. Ikuti target DNS yang diberikan dan tunggu HTTPS aktif. Jalur alternatif tersedia di /omzeshop.
-3. Pengguna masuk kembali setelah perubahan cookie. Di Supabase Auth periksa templat Magic Link dan Confirm signup yang digunakan proyek. Sertakan kode {{ .Token }} untuk login email. Pertahankan tautan yang diperlukan aplikasi lain pada proyek bersama. Uji pengguna lama dan baru.
+3. Gunakan satu proyek Supabase Auth untuk OMZETARA dan OMZESHOP. Pengguna dapat masuk dengan email dan kata sandi lama atau Google. Sesi belanja serta sesi operasional disimpan terpisah.
 4. Di /super-admin/merchant pastikan merchant sudah terhubung ke BinderPay OMZETARA. Merchant utama yang telah ditetapkan memakai konfigurasi platform. Merchant independen memakai proyek langsung masing-masing. Izin QRIS dan VA web mengikuti /pembayaran.
-5. Di /super-admin/omzeshop setujui toko. Sistem memakai ID akun pemilik yang sama. Jika lebih dari satu merchant POS aktif terhubung ke akun itu, pilih nama yang tepat. Tidak perlu memasukkan slug atau menyalin kredensial.
+5. Tinjau pengajuan di /super-admin/omzeshop. Sistem memakai ID akun pemilik yang sama. Jika lebih dari satu merchant POS aktif terhubung ke akun itu, pilih nama yang tepat. Tidak perlu memasukkan slug atau menyalin kredensial.
 6. Periksa checkout dari akun pembeli lain. Toko sendiri tidak dapat dibeli dari akun pemilik. Pastikan pesanan QRIS tetap menunggu sampai webhook terverifikasi dan saldo hanya berubah sekali. Periksa transaksi tertahan dengan catatan penyedia sebelum melakukan koreksi.
 
 ## Operasional
@@ -27,28 +27,40 @@ Jalankan [0046_shop_profiles.sql](../supabase/migrations/0046_shop_profiles.sql)
 2. Pada Audience pilih External jika pelanggan umum boleh mendaftar. Selama Testing tambahkan email penguji. Sebelum peluncuran publikasikan aplikasi dan selesaikan verifikasi jika diminta Google.
 3. Pada Data Access gunakan openid, email dan profile saja. Tidak perlu akses Gmail, Drive atau kontak.
 4. Di Supabase Dashboard buka Authentication → Sign In / Providers → Google. Salin Callback URL proyek yang ditampilkan. Umumnya berbentuk `https://<project-ref>.supabase.co/auth/v1/callback`.
-5. Di Google Auth Platform → Clients → Create Client pilih Web application. Masukkan `https://store.omzetara.biz.id` dalam Authorized JavaScript origins. Masukkan **Callback URL dari Supabase** dalam Authorized redirect URIs. Untuk pengembangan lokal dengan proyek Supabase hosted tambahkan origin `http://localhost:3000` dan gunakan callback Supabase proyek pengembangan.
+5. Di Google Auth Platform → Clients → Create Client pilih Web application. Tambahkan origins HTTPS yang dipakai, termasuk `https://store.omzetara.biz.id`, `https://pos.omzetara.biz.id` dan `https://omzetara.biz.id`. Masukkan Callback URL milik Supabase dalam Authorized redirect URIs. Untuk pengembangan lokal tambahkan origin `http://localhost:3000` dan gunakan callback Supabase proyek pengembangan.
 6. Salin Client ID dan Client Secret ke provider Google di Supabase, aktifkan dan simpan. Jangan memasukkan secret ke Git, kode browser atau variabel NEXT_PUBLIC. Biarkan pemeriksaan nonce aktif.
 
 ### 2. Supabase
 
-- Di Authentication → URL Configuration → Redirect URLs tambahkan `https://store.omzetara.biz.id/auth/callback` dan, hanya untuk pengembangan, `http://localhost:3000/omzeshop/auth/callback`. Pertahankan Site URL dan redirect aplikasi POS yang sudah dipakai. Hindari wildcard.
-- Di Authentication → Sign In / Providers aktifkan Email, Google dan pendaftaran pengguna baru. Daftar memakai OTP email dengan pembuatan akun. Masuk melalui email hanya untuk akun yang sudah ada. Google menggunakan satu alur untuk pelanggan lama dan baru.
-- Pastikan templat Magic Link dan Confirm signup memuat `<p>Kode verifikasi Anda <strong>{{ .Token }}</strong></p>`. Gunakan 6–10 digit. Pertahankan tautan untuk aplikasi lain. Periksa pengiriman SMTP dan limit OTP.
-- Gunakan konfigurasi Supabase proyek yang sudah ada di server. Tidak ada ENV Google tambahan. Jika mengubah konfigurasi Next.js, lakukan deployment baru.
-- Akses produksi dari domain toko. Jalur Google hanya diaktifkan untuk host toko dan localhost:3000 saat development. Aplikasi menukar kode PKCE di server, memeriksa akun toko, lalu membuka akun atau keranjang. Gunakan browser yang sama sepanjang login.
+Aktifkan Email, Google dan pendaftaran pengguna di Authentication → Sign In / Providers. Buka Authentication → URL Configuration. Pertahankan Site URL yang sudah digunakan oleh proyek bersama. Tambahkan setiap URL berikut sebagai entri tersendiri di Redirect URLs untuk host yang digunakan.
+
+```text
+https://store.omzetara.biz.id/auth/callback
+https://pos.omzetara.biz.id/auth/callback
+https://pos.omzetara.biz.id/auth/callback?next=/onboarding
+https://omzetara.biz.id/auth/callback
+https://omzetara.biz.id/auth/callback?next=/onboarding
+https://www.omzetara.biz.id/auth/callback
+https://www.omzetara.biz.id/auth/callback?next=/onboarding
+https://product.omzetara.biz.id/auth/callback
+https://product.omzetara.biz.id/auth/callback?next=/onboarding
+```
+
+Pada proyek pengembangan saja tambahkan http://localhost:3000/auth/callback dan http://localhost:3000/omzeshop/auth/callback. Tidak ada variabel Google baru. Pastikan templat Confirm signup dan Reset password berisi tautan `{{ .ConfirmationURL }}` agar pelanggan tidak perlu menyalin kode. Jika Confirm email aktif, akun baru membuka tautan konfirmasi terlebih dahulu. Pertahankan templat layanan lain yang masih membutuhkan kode.
 
 ### 3. Uji penerimaan
 
-Uji akun baru dan lama, OTP berawalan nol, pembatalan Google, akun diblokir, kembali ke keranjang, unggah/ganti/hapus foto, lalu keluar dan masuk sebagai pengguna lain. Pastikan foto dan mutasi akun pertama tidak muncul. Jika Google menunjukkan redirect_uri_mismatch, cocokkan URL Google dengan callback Supabase. Jika kembali ke beranda POS, periksa Redirect URLs di Supabase. Jika provider belum aktif, periksa Client ID, Client Secret dan audience penguji.
+Uji dari browser yang sama sepanjang alur PKCE. Masuk dari domain toko harus berakhir di akun atau keranjang toko. Masuk dari OMZETARA membuka onboarding untuk akun baru, dashboard untuk anggota aktif atau halaman admin sesuai hak akses. Pastikan akun terblokir gagal masuk ke toko. Uji juga pemulihan dengan Lupa atau belum punya kata sandi untuk pengguna lama yang dahulu memakai OTP. Penggantian kata sandi berlaku untuk kedua aplikasi.
 
-Referensi [Supabase Google](https://supabase.com/docs/guides/auth/social-sign-in/auth-google), [URL redirect](https://supabase.com/docs/guides/auth/redirect-urls), [OTP email](https://supabase.com/docs/guides/auth/auth-email-passwordless).
+Alur login mencatat host asal dalam cookie 10 menit tanpa menyimpan token di cookie bersama. Bila Supabase mengirim kode ke Site URL, middleware mengembalikan kode ke callback host asal yang diizinkan. Periksa daftar Redirect URLs jika masalah berulang. Jangan menyalin URL berisi kode ke log atau tiket dukungan. Kesalahan redirect_uri_mismatch di Google perlu diperiksa terhadap URL callback Supabase.
+
+Referensi [Google](https://supabase.com/docs/guides/auth/social-sign-in/auth-google), [Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls) dan [kata sandi](https://supabase.com/docs/guides/auth/passwords).
 
 ## Penilaian dan etalase
 
 Jalankan [0047_shop_reviews.sql](../supabase/migrations/0047_shop_reviews.sql) setelah 0046. Tabel penilaian dilindungi RLS. Hanya server yang membaca ringkasan dan menyimpan ulasan melalui RPC. Jalankan tests/shop-reviews.sql pada basis data uji dengan fixture tests/shop-live.sql.
 
-- Setelah masuk, pilih Akun → Buka toko. Pengajuan dan perubahan profil toko memerlukan persetujuan Admin OMZETARA sebelum tayang.
+- Setelah masuk, pilih Akun → Buka toko. Pengajuan harus lolos verifikasi sebelum tayang. Perubahan profil toko yang sudah aktif dikirim untuk pemeriksaan manual.
 - Di Pesanan, konfirmasikan penerimaan barang, lalu pilih Beri penilaian untuk tiap produk. Satu penilaian berlaku untuk satu jenis produk per pesanan, termasuk jika jumlah belinya lebih dari satu. Komentar opsional tampil secara publik tanpa identitas pemesan. Detail produk menampilkan tiga komentar terbaru dan persentase dari seluruh penilaian yang memenuhi syarat.
 - Beranda menampilkan saldo tersedia untuk akun yang masuk. Pilih OMZEPAY untuk melihat mutasi, tagihan aktif dan dana ditahan.
 
@@ -83,3 +95,19 @@ Pasang [0049_shop_auto.sql](../supabase/migrations/0049_shop_auto.sql) setelah 0
 - Alfamart dan Indomaret memakai izin VA web dan sakelar pemeliharaan ritel. Pastikan kedua kanal tersedia di proyek BinderPay terkait. Pelanggan melihat kode dan barcode di Pesanan. Tagihan pesanan gerai berawalan OSR, sedangkan isi saldo berawalan OPR. Kode yang dipindai tidak otomatis menandakan lunas.
 - Rekening pencairan subsidi mengikuti pengaturan rekening POS. Hanya nama bank dan empat digit terakhir yang ditampilkan. Periksa data rekening lengkap secara terpisah. Penarikan tetap menggunakan verifikasi dan transfer bank manual dengan referensi unik. Jangan menafsirkan kode gerai sebagai kode tarik tunai.
 - Untuk pengujian di database terisolasi, jalankan tests/shop-auto.sql dengan fixture tests/shop-live.sql dan migrasi 0049. Jangan jalankan fixture pada produksi.
+
+## Verifikasi toko
+
+Terapkan [0050_shop_verification.sql](../supabase/migrations/0050_shop_verification.sql) setelah 0049. Aktifkan Supabase Cron sebelum migrasi agar pengecekan latar belakang tetap berjalan saat browser ditutup. Migrasi mendaftarkan job omzeshop-verification setiap menit jika pg_cron tersedia. Jika Cron baru diaktifkan setelah migrasi, jalankan sekali sebagai operator database:
+
+```sql
+select cron.schedule('omzeshop-verification','* * * * *','select public.shop_review_due(null)');
+```
+
+Tanpa Cron, pemeriksaan berjalan saat penjual atau admin memuat status. Pemeriksaan paling awal setelah 20 detik dan diulang selama lima menit sejak pengajuan. Kasus yang belum memenuhi syarat pada akhir jendela ini menunggu keputusan manual. Aplikasi tidak menjanjikan waktu persetujuan kepada pemohon.
+
+Opsi Persetujuan otomatis di tab Toko aktif untuk pengajuan baru. Mematikannya memindahkan antrean yang tersisa ke pemeriksaan manual. Menyalakannya kembali tidak membuka keputusan lama. Gunakan Tahan pengajuan untuk mengambil alih satu permohonan. Pengajuan sebelum migrasi tetap mengikuti keputusan sebelumnya.
+
+Kriteria diperiksa di database dan hanya dikirimkan sebagai status operasional ke admin. Pengguna harus memiliki email terkonfirmasi, menjadi pemilik dan admin aktif pada satu tenant aktif, serta memiliki periode langganan berbayar yang sedang berjalan. Pembayaran online dicocokkan dengan invoice dan peristiwa pembayaran produksi. Pembayaran manual harus diaktifkan oleh admin platform. Trial, bonus di luar periode bayar, akun diblokir, konflik merchant dan transaksi bermasalah tidak memenuhi syarat. Persetujuan awal tidak mengaktifkan kanal pembayaran yang belum diizinkan.
+
+Pengujian terisolasi ada di tests/shop-verification.sql. Jangan jalankan fixture di produksi.

@@ -1,3 +1,4 @@
+import { GoogleLogin } from "@/components/google-login";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -34,6 +35,7 @@ export default async function RegisterPage() {
         dan tautan pesanan.
       </p>
 
+      <GoogleLogin/>
       <form action={signUpAction} className="mt-6 space-y-4">
         <Field label="Nama Anda" htmlFor="displayName">
           <input

@@ -1,3 +1,4 @@
+import { flowCookie, flowOptions } from "@/lib/auth-origin";
 import { NextRequest, NextResponse } from "next/server";
 import { shopBase } from "@/omzeshop/google";
 import { shopAuth } from "@/omzeshop/server";
@@ -42,6 +43,8 @@ export async function POST(req: NextRequest) {
         path: "/",
       },
     );
+    if (base.startsWith("https:"))
+      res.cookies.set(flowCookie, new URL(base).hostname, flowOptions);
     return res;
   } catch {
     return fail();

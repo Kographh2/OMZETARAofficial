@@ -66,6 +66,7 @@ supabase/.branches/
 !/supabase/migrations/0043_private_receiver.sql
 !/supabase/migrations/0044_omzeshop.sql
 !/supabase/migrations/0045_shop_live.sql
+!/supabase/migrations/0046_shop_profiles.sql
 *.key
 *.key.pub
 

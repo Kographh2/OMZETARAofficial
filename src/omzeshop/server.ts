@@ -51,5 +51,15 @@ export async function readShop(staff: boolean): Promise<Data | null> {
     "stores",
   ])
     data[k] ??= [];
+  if (!staff && a && data.me && !data.blocked) {
+    const db = createAdminClient();
+    const [avatar, history] = await Promise.all([
+      db.from("shop_avatars").select("image").eq("account_id", a).maybeSingle(),
+      db.rpc("shop_credit_history", { account: a }),
+    ]);
+    data.history = history.data ?? undefined;
+    if (avatar.data?.image)
+      data.avatar = "data:image/webp;base64," + avatar.data.image;
+  }
   return data as Data;
 }

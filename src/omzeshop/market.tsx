@@ -128,12 +128,24 @@ function collect(e: FormEvent<HTMLFormElement>) {
   return result;
 }
 function Login({
+  base,
   after,
   notify,
 }: {
+  base: string;
   after: () => void;
   notify: (s: string) => void;
 }) {
+  const [signup, register] = useState(false),
+    [next, go] = useState("akun");
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.has("google"))
+      notify(
+        "Google belum terhubung atau proses dibatalkan. Coba kembali atau gunakan email.",
+      );
+    if (params.get("next") === "keranjang") go("keranjang");
+  }, [notify]);
   const [email, set] = useState(""),
     [sent, phase] = useState(false),
     [code, digits] = useState(""),
@@ -141,19 +153,72 @@ function Login({
   return (
     <section className="os-panel os-narrow os-login">
       <Logo />
-      <h1>{sent ? "Periksa email" : "Masuk atau daftar"}</h1>
+      {!sent && (
+        <div className="os-choice">
+          {["Masuk", "Daftar"].map((v, i) => (
+            <button
+              type="button"
+              disabled={busy}
+              key={v}
+              aria-pressed={signup === !!i}
+              onClick={() => register(!!i)}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+      )}
+      <h1>
+        {sent
+          ? "Periksa email"
+          : signup
+            ? "Buat akun belanja"
+            : "Selamat datang"}
+      </h1>
       <p>
         {sent
           ? "Masukkan kode yang dikirim ke " + email
-          : "Gunakan email untuk membuat profil belanja khusus OMZESHOP."}
+          : signup
+            ? "Daftar dengan Google atau verifikasi email untuk mulai berbelanja."
+            : "Masuk dengan Google atau minta kode sekali pakai ke email terdaftar."}
       </p>
+      {!sent && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            wait(true);
+            try {
+              const response = await fetch(base + "/auth/google?next=" + next, {
+                method: "POST",
+              });
+              if (!response.ok) throw Error();
+              const { url } = await response.json();
+              if (new URL(url).protocol !== "https:") throw Error();
+              location.assign(url);
+            } catch {
+              notify("Google belum tersedia. Coba lagi atau gunakan email.");
+              wait(false);
+            }
+          }}
+        >
+          <button disabled={busy} className="os-google">
+            <Photo src="/brand/google-g.png" alt="" />
+            Lanjutkan dengan Google
+          </button>
+          <small className="os-or">atau dengan email</small>
+        </form>
+      )}
       <form
         key={sent ? "code" : "mail"}
         onSubmit={async (e) => {
           e.preventDefault();
           wait(true);
           try {
-            const res = await authAction(email, code, sent ? "verify" : "send");
+            const res = await authAction(
+              email,
+              code,
+              sent ? "verify" : signup ? "send" : "login",
+            );
             if (res.error) notify(res.error);
             else if (sent) after();
             else {
@@ -1054,6 +1119,15 @@ function CartGroup({
     update(next);
   }
   const [method, pay] = useState<"qris" | "omzepay">("qris");
+  const snapshot = JSON.stringify([
+    method,
+    carrier,
+    cost.total,
+    selected.map((l) => [l.product.id, l.qty]),
+  ]);
+  useEffect(() => {
+    key.current = "";
+  }, [snapshot]);
   const issuer = d.wallets?.find((w) => w.store === s.id);
   const local = s.city.toLowerCase() === d.me?.city.toLowerCase();
   return (
@@ -1170,7 +1244,23 @@ function CartGroup({
             </div>
           )}
           {!d.me ? (
-            <a className="os-primary" href={link("masuk?next=keranjang")}>
+            <a
+              className="os-primary"
+              href={link("masuk?next=keranjang")}
+              onClick={() => {
+                try {
+                  const item = new URLSearchParams(location.search).get("beli");
+                  if (item)
+                    sessionStorage.setItem(
+                      "shop:resume",
+                      JSON.stringify({ item, until: Date.now() + 600000 }),
+                    );
+                  else sessionStorage.removeItem("shop:resume");
+                } catch {
+                  /* Cart remains available. */
+                }
+              }}
+            >
               Masuk untuk checkout
             </a>
           ) : d.mine === s.id ? (
@@ -1245,7 +1335,11 @@ function Browse({
 }) {
   const [filter, search] = useState(""),
     [cat, choose] = useState("Semua"),
-    [sort, order] = useState("");
+    [sort, order] = useState(""),
+    [ready, inStock] = useState(false),
+    [discount, promo] = useState(false),
+    [limit, setLimit] = useState("");
+  const startX = useRef<number | null>(null);
   const visible = d.products.filter(
     (p) =>
       p.visible &&
@@ -1256,6 +1350,9 @@ function Browse({
   const find = (p: Product) => d.stores.find((s) => s.id === p.tenant_id)!;
   const list = visible.filter(
     (p) =>
+      (!ready || p.stock > 0) &&
+      (!discount || p.discount > 0) &&
+      (!limit || price(p) <= Number(limit)) &&
       (cat === "Semua" || p.category === cat) &&
       (p.name + " " + find(p).name + " " + find(p).city)
         .toLowerCase()
@@ -1313,7 +1410,19 @@ function Browse({
       ) : (
         !filter &&
         cat === "Semua" && (
-          <section className="os-hero">
+          <section
+            className="os-hero"
+            onTouchStart={(e) => {
+              startX.current = e.touches[0].clientX;
+            }}
+            onTouchEnd={(e) => {
+              if (startX.current === null || picks.length < 2) return;
+              const delta = startX.current - e.changedTouches[0].clientX;
+              if (Math.abs(delta) > 50)
+                turn((pageNo + picks.length + Math.sign(delta)) % picks.length);
+              startX.current = null;
+            }}
+          >
             <div>
               <small>
                 {featured
@@ -1379,6 +1488,51 @@ function Browse({
           <option value="down">Termahal</option>
         </select>
       </div>
+      <details className="os-refine">
+        <summary>
+          Filter produk{" "}
+          {ready || discount || limit ? "· " + list.length + " hasil" : ""}
+        </summary>
+        <div className="os-row">
+          <label className="os-row">
+            <input
+              type="checkbox"
+              checked={ready}
+              onChange={(e) => inStock(e.target.checked)}
+            />
+            Stok tersedia
+          </label>
+          <label className="os-row">
+            <input
+              type="checkbox"
+              checked={discount}
+              onChange={(e) => promo(e.target.checked)}
+            />
+            Diskon
+          </label>
+          <label>
+            Harga maksimum (Rp)
+            <input
+              type="text"
+              inputMode="numeric"
+              placeholder="Tanpa batas"
+              value={limit}
+              onChange={(e) =>
+                setLimit(e.target.value.replace(/\D/g, "").slice(0, 12))
+              }
+            />
+          </label>
+          <button
+            onClick={() => {
+              inStock(false);
+              promo(false);
+              setLimit("");
+            }}
+          >
+            Reset filter
+          </button>
+        </div>
+      </details>
       <div className="os-grid">
         {list.map((p) => (
           <article key={p.id} className="os-card">
@@ -1459,11 +1613,38 @@ export function Market({
   const [d, setData] = useState(initial || emptyState),
     [notice, notify] = useState(""),
     [busy, wait] = useState(false);
+
   const [cart, setCart] = useState<Basket>({}),
     [saved, setSaved] = useState<string[]>([]);
   const [page = "", pid] = path,
     me = d.me;
   const link = (s = "") => base + "/" + s;
+  const [direct, buyOnly] = useState("");
+  useEffect(() => {
+    if (page !== "keranjang") return;
+    let buy = new URLSearchParams(location.search).get("beli");
+    try {
+      const resume = JSON.parse(
+        sessionStorage.getItem("shop:resume") || "null",
+      );
+      if (
+        !buy &&
+        resume?.until > Date.now() &&
+        typeof resume.item === "string"
+      ) {
+        buy = resume.item;
+        history.replaceState(
+          history.state,
+          "",
+          "?beli=" + encodeURIComponent(resume.item),
+        );
+      }
+      sessionStorage.removeItem("shop:resume");
+    } catch {
+      /* Use URL selection. */
+    }
+    buyOnly(buy || "");
+  }, [page]);
   const uid = me?.id || "guest",
     cartKey = "shop:bag:" + uid,
     favKey = "shop:hearts:" + uid;
@@ -1665,17 +1846,77 @@ export function Market({
             <h1>{product.name}</h1>
             <h2>{rupiah(price(product))}</h2>
             {!!product.discount && <del>{rupiah(product.price)}</del>}
-            <p>{product.description}</p>
+            <div className="os-buy">
+              <button
+                className="os-primary"
+                disabled={!product.stock || seller.id === d.mine}
+                onClick={() => {
+                  try {
+                    localStorage.setItem(
+                      cartKey,
+                      JSON.stringify({
+                        ...cart,
+                        [product.id]: cart[product.id] || 1,
+                      }),
+                    );
+                    location.assign(
+                      link("keranjang?beli=" + encodeURIComponent(product.id)),
+                    );
+                  } catch {
+                    notify(
+                      "Penyimpanan browser tidak tersedia. Tambahkan ke keranjang terlebih dahulu.",
+                    );
+                  }
+                }}
+              >
+                Beli sekarang
+              </button>
+              <button
+                aria-label="Tambah ke keranjang"
+                disabled={!product.stock || seller.id === d.mine}
+                onClick={() => add(product)}
+              >
+                <ShoppingCart size={19} /> Keranjang
+              </button>
+            </div>
+            <details open>
+              <summary>Detail produk</summary>
+              <p>{product.description}</p>
+            </details>
             <p>
               {product.grams} gram · Stok {product.stock}
             </p>
-            <button
-              className="os-primary"
-              disabled={!product.stock || seller.id === d.mine}
-              onClick={() => add(product)}
-            >
-              Tambah ke keranjang
-            </button>
+            <div className="os-row">
+              <button
+                aria-pressed={saved.includes(product.id)}
+                onClick={() => save(product.id)}
+              >
+                <Heart
+                  size={16}
+                  fill={saved.includes(product.id) ? "currentColor" : "none"}
+                />
+                {saved.includes(product.id) ? "Tersimpan" : "Simpan"}
+              </button>
+              <button
+                onClick={async () => {
+                  try {
+                    if (navigator.share)
+                      await navigator.share({
+                        title: product.name,
+                        url: location.href,
+                      });
+                    else {
+                      await navigator.clipboard.writeText(location.href);
+                      notify("Tautan disalin.");
+                    }
+                  } catch {
+                    notify("Tautan belum dibagikan.");
+                  }
+                }}
+              >
+                <Share2 size={16} /> Bagikan
+              </button>
+            </div>
             <a href={link("keranjang")}>
               Lihat keranjang <ArrowRight size={16} />
             </a>
@@ -1685,7 +1926,12 @@ export function Market({
     if (page === "keranjang")
       return (
         <>
-          <h1>Keranjang</h1>
+          <h1>{direct ? "Beli sekarang" : "Keranjang"}</h1>
+          {direct && (
+            <a href={link("keranjang")}>
+              Lihat seluruh keranjang <ArrowRight size={16} />
+            </a>
+          )}
           {!bag.length && (
             <p>
               Keranjang masih kosong. <a href={link()}>Jelajahi produk</a>
@@ -1701,12 +1947,18 @@ export function Market({
             </button>
           )}
           {d.stores
-            .filter((s) => bag.some((p) => p.tenant_id === s.id))
+            .filter((s) =>
+              bag.some(
+                (p) => (!direct || direct === p.id) && p.tenant_id === s.id,
+              ),
+            )
             .map((s) => (
               <CartGroup
                 key={s.id}
                 s={s}
-                items={bag.filter((p) => p.tenant_id === s.id)}
+                items={bag.filter(
+                  (p) => (!direct || direct === p.id) && p.tenant_id === s.id,
+                )}
                 cart={cart}
                 update={update}
                 link={link}
@@ -1729,6 +1981,7 @@ export function Market({
     if (!me)
       return (
         <Login
+          base={base}
           notify={notify}
           after={() =>
             location.assign(
@@ -1770,44 +2023,99 @@ export function Market({
     }
     if (page === "pengaturan")
       return (
-        <form
-          className="os-panel"
-          onSubmit={(e) =>
-            void run(
-              { ...collect(e), op: "profile" },
-              "Profil dan alamat tersimpan.",
-            )
-          }
-        >
+        <div className="os-settings">
           <h1>Pengaturan akun</h1>
-          <p>{me.email}</p>
-          {field("Nama penerima", "name", me.name)}
-          {field("Nomor telepon", "phone", me.phone, "tel")}
-          {field("Kota", "city", me.city)}
-          {field("Kode pos", "postcode", me.postcode)}
-          <label>
-            Alamat pengiriman
-            <textarea
-              name="address"
-              required
-              minLength={8}
-              maxLength={350}
-              defaultValue={me.address}
-            />
-          </label>
-          <button className="os-primary">Simpan perubahan</button>
-          <a href={link("keranjang")}>Kembali ke keranjang</a>
-        </form>
+          <section className="os-person">
+            {d.avatar ? (
+              <Photo src={d.avatar} alt="Foto profil" />
+            ) : (
+              <UserRound size={44} />
+            )}
+            <div>
+              <strong>{me.name}</strong>
+              <p>{me.email}</p>
+            </div>
+            <label>
+              Ganti foto
+              <input
+                type="file"
+                disabled={busy}
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) {
+                    if (file.size > 3145728)
+                      return notify("Ukuran foto maksimal 3 MB.");
+                    void run(
+                      { op: "avatar", remove: false },
+                      "Foto profil diperbarui.",
+                      file,
+                    );
+                  }
+                }}
+              />
+            </label>
+            {d.avatar && (
+              <button
+                disabled={busy}
+                onClick={() =>
+                  void run({ op: "avatar", remove: true }, "Foto dihapus.")
+                }
+              >
+                Hapus foto
+              </button>
+            )}
+            <small>
+              JPG, PNG atau WebP · Maks. 3 MB · Hanya terlihat oleh Anda
+            </small>
+          </section>
+          <form
+            className="os-panel"
+            onSubmit={(e) =>
+              void run(
+                { ...collect(e), op: "profile" },
+                "Profil dan alamat tersimpan.",
+              )
+            }
+          >
+            <h2>Alamat pengiriman</h2>
+            {field("Nama penerima", "name", me.name)}
+            {field("Nomor telepon", "phone", me.phone, "tel")}
+            {field("Kota", "city", me.city)}
+            {field("Kode pos", "postcode", me.postcode)}
+            <label>
+              Alamat pengiriman
+              <textarea
+                name="address"
+                required
+                minLength={8}
+                maxLength={350}
+                defaultValue={me.address}
+              />
+            </label>
+            <button className="os-primary">Simpan perubahan</button>
+            <a href={link("keranjang")}>Kembali ke keranjang</a>
+          </form>
+        </div>
       );
     if (page === "jual")
       return <Seller d={d} run={run} notify={notify} link={link} />;
     if (page === "saldo" && d.mine) return <WalletView run={run} d={d} />;
     return (
       <>
-        <div className="os-wallet">
-          <small>Akun belanja</small>
-          <h1>{me.name}</h1>
-          <p>{me.email}</p>
+        <div className="os-person">
+          {d.avatar ? (
+            <Photo src={d.avatar} alt="Foto profil" />
+          ) : (
+            <UserRound size={40} />
+          )}
+          <div>
+            <small>Akun belanja</small>
+            <h1>{me.name}</h1>
+            <p>{me.email}</p>
+          </div>
+          <a href={link("pengaturan")}>Edit profil</a>
         </div>
         <Credits d={d} notify={notify} />
         {accountLinks.map(({ key, label, icon: Icon }) => (

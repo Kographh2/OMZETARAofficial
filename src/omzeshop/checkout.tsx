@@ -137,6 +137,17 @@ export function Credits({
               onChange={(e) => change(Number(e.target.value))}
             />
           </label>
+          <div className="os-row">
+            {[25000, 50000, 100000].map((v) => (
+              <button
+                key={v}
+                aria-pressed={v === amount}
+                onClick={() => change(v)}
+              >
+                {rupiah(v)}
+              </button>
+            ))}
+          </div>
           <PayCode
             key={shop.id + ":" + amount + ":" + current?.balance}
             store={shop.id}
@@ -147,6 +158,29 @@ export function Credits({
       ) : (
         <small>Belum ada toko yang mengaktifkan OMZEPAY.</small>
       )}
+      <details>
+        <summary>Riwayat OMZEPAY · semua toko</summary>
+        {!d.history ? (
+          <p>Riwayat belum tersedia.</p>
+        ) : !d.history.length ? (
+          <p>Belum ada transaksi.</p>
+        ) : (
+          d.history.map((tx, i) => (
+            <div className="os-row spread" key={i}>
+              <span>
+                {d.stores.find((x) => x.id === tx.tenant_id)?.name || "Toko"} ·{" "}
+                {tx.amount > 0 ? "Isi saldo" : "Belanja"}
+                <br />
+                <small>{date(tx.created_at)}</small>
+              </span>
+              <strong>
+                {tx.amount > 0 ? "+" : ""}
+                {rupiah(tx.amount)}
+              </strong>
+            </div>
+          ))
+        )}
+      </details>
     </section>
   );
 }

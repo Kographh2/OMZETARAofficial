@@ -16,3 +16,30 @@
 - Dana QRIS dibayarkan langsung ke merchant. Saldo pencairan penjual hanya mencakup subsidi promo setelah biaya layanan Rp50 per pesanan, minimum nol. Rekonsiliasi sisa biaya secara terpisah. Transfer dilakukan manual setelah verifikasi rekening dan antrean hari kerja. Catat referensi bank setelah transfer berhasil.
 - Tarif JNE dan J&T merupakan estimasi berdasarkan berat dan pengaturan tarif. Penjual memasukkan resi secara manual. GPS memerlukan izin perangkat kurir lokal.
 - Untuk pengujian lokal gunakan basis data terisolasi. Jalankan tests/omzeshop.sql setelah 0044 dan tests/shop-live.sql setelah 0045 dengan fixture sebelumnya. Jangan jalankan fixture pada produksi.
+
+## Profil, email dan Google
+
+Jalankan [0046_shop_profiles.sql](../supabase/migrations/0046_shop_profiles.sql) setelah 0045. Foto disimpan sebagai WebP 256 × 256 privat per akun. Riwayat kredit menampilkan hingga 50 mutasi terakhir milik pengguna. Migrasi tidak menggabungkan saldo antarmerchant.
+
+### 1. Google Auth Platform
+
+1. Buka [Google Cloud Console](https://console.cloud.google.com/auth/overview), pilih proyek lalu buka Google Auth Platform. Isi Branding dengan nama OMZESHOP, email dukungan dan kontak pengembang. Gunakan URL halaman utama, privasi dan ketentuan yang aktif dan sesuai dengan layanan. Verifikasi domain yang diminta Google.
+2. Pada Audience pilih External jika pelanggan umum boleh mendaftar. Selama Testing tambahkan email penguji. Sebelum peluncuran publikasikan aplikasi dan selesaikan verifikasi jika diminta Google.
+3. Pada Data Access gunakan openid, email dan profile saja. Tidak perlu akses Gmail, Drive atau kontak.
+4. Di Supabase Dashboard buka Authentication → Sign In / Providers → Google. Salin Callback URL proyek yang ditampilkan. Umumnya berbentuk `https://<project-ref>.supabase.co/auth/v1/callback`.
+5. Di Google Auth Platform → Clients → Create Client pilih Web application. Masukkan `https://store.omzetara.biz.id` dalam Authorized JavaScript origins. Masukkan **Callback URL dari Supabase** dalam Authorized redirect URIs. Untuk pengembangan lokal dengan proyek Supabase hosted tambahkan origin `http://localhost:3000` dan gunakan callback Supabase proyek pengembangan.
+6. Salin Client ID dan Client Secret ke provider Google di Supabase, aktifkan dan simpan. Jangan memasukkan secret ke Git, kode browser atau variabel NEXT_PUBLIC. Biarkan pemeriksaan nonce aktif.
+
+### 2. Supabase
+
+- Di Authentication → URL Configuration → Redirect URLs tambahkan `https://store.omzetara.biz.id/auth/callback` dan, hanya untuk pengembangan, `http://localhost:3000/omzeshop/auth/callback`. Pertahankan Site URL dan redirect aplikasi POS yang sudah dipakai. Hindari wildcard.
+- Di Authentication → Sign In / Providers aktifkan Email, Google dan pendaftaran pengguna baru. Daftar memakai OTP email dengan pembuatan akun. Masuk melalui email hanya untuk akun yang sudah ada. Google menggunakan satu alur untuk pelanggan lama dan baru.
+- Pastikan templat Magic Link dan Confirm signup memuat `<p>Kode verifikasi Anda <strong>{{ .Token }}</strong></p>`. Gunakan 6–10 digit. Pertahankan tautan untuk aplikasi lain. Periksa pengiriman SMTP dan limit OTP.
+- Gunakan konfigurasi Supabase proyek yang sudah ada di server. Tidak ada ENV Google tambahan. Jika mengubah konfigurasi Next.js, lakukan deployment baru.
+- Akses produksi dari domain toko. Jalur Google hanya diaktifkan untuk host toko dan localhost:3000 saat development. Aplikasi menukar kode PKCE di server, memeriksa akun toko, lalu membuka akun atau keranjang. Gunakan browser yang sama sepanjang login.
+
+### 3. Uji penerimaan
+
+Uji akun baru dan lama, OTP berawalan nol, pembatalan Google, akun diblokir, kembali ke keranjang, unggah/ganti/hapus foto, lalu keluar dan masuk sebagai pengguna lain. Pastikan foto dan mutasi akun pertama tidak muncul. Jika Google menunjukkan redirect_uri_mismatch, cocokkan URL Google dengan callback Supabase. Jika kembali ke beranda POS, periksa Redirect URLs di Supabase. Jika provider belum aktif, periksa Client ID, Client Secret dan audience penguji.
+
+Referensi [Supabase Google](https://supabase.com/docs/guides/auth/social-sign-in/auth-google), [URL redirect](https://supabase.com/docs/guides/auth/redirect-urls), [OTP email](https://supabase.com/docs/guides/auth/auth-email-passwordless).

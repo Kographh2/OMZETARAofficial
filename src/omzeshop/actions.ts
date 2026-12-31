@@ -15,6 +15,7 @@ const id = z.string().uuid(),
   description = z.string().trim().max(1000),
   percent = z.number().int().min(0).max(100);
 const shop = z.discriminatedUnion("op", [
+  z.object({ op: z.literal("avatar"), remove: z.boolean() }),
   z.object({
     op: z.literal("profile"),
     name,
@@ -118,9 +119,9 @@ const unavailable = "OMZESHOP belum tersambung. Coba lagi nanti.";
 export async function authAction(
   email: string,
   code: string,
-  mode: "send" | "verify" | "logout",
+  mode: "send" | "verify" | "logout" | "login",
 ): Promise<Reply> {
-  if (!z.enum(["send", "verify", "logout"]).safeParse(mode).success)
+  if (!z.enum(["send", "verify", "logout", "login"]).safeParse(mode).success)
     return { error: "Periksa permintaan." };
   const auth = await shopAuth();
   if (mode === "logout") {
@@ -131,16 +132,19 @@ export async function authAction(
   if (
     !e.success ||
     !rateLimit(
-      requestKeyFromHeaders(await headers(), "shop:" + mode),
-      mode === "send" ? 4 : 12,
+      requestKeyFromHeaders(
+        await headers(),
+        "shop:" + (mode === "login" ? "send" : mode),
+      ),
+      mode === "send" || mode === "login" ? 4 : 12,
       60000,
     ).ok
   )
     return { error: "Periksa email atau coba lagi dalam satu menit." };
-  if (mode === "send") {
+  if (mode === "send" || mode === "login") {
     const { error } = await auth.auth.signInWithOtp({
       email: e.data,
-      options: { shouldCreateUser: true },
+      options: { shouldCreateUser: mode === "send" },
     });
     return error
       ? { error: "Kode belum terkirim. Periksa email dan coba lagi nanti." }
@@ -188,6 +192,42 @@ export async function changeShop(input: unknown, file?: File): Promise<Reply> {
   if (!rateLimit("shop:" + a + ":" + p.op, p.op === "gps" ? 30 : 20, 60000).ok)
     return { error: "Tunggu sebentar sebelum mencoba lagi." };
   const db = createAdminClient();
+  if (p.op === "avatar") {
+    const state = await readShop(false);
+    if (!state?.me || state.blocked) return { error: "Akun tidak tersedia." };
+    const table = db.from("shop_avatars");
+    if (p.remove) {
+      const result = await table.delete().eq("account_id", a);
+      return result.error ? { error: "Foto tidak dapat dihapus." } : {};
+    }
+    if (
+      !(file instanceof File) ||
+      !file.size ||
+      file.size > 3 * 1024 * 1024 ||
+      !["image/png", "image/jpeg", "image/webp"].includes(file.type)
+    )
+      return { error: "Pilih JPG, PNG atau WebP hingga 3 MB." };
+    const photo = sharp(Buffer.from(await file.arrayBuffer()), {
+      limitInputPixels: 20000000,
+    });
+    const meta = await photo.metadata().catch(() => null);
+    if (!meta?.format || !["png", "jpeg", "webp"].includes(meta.format))
+      return { error: "Format foto tidak didukung." };
+    const bytes = await photo
+      .rotate()
+      .resize(256, 256, { fit: "cover" })
+      .webp({ quality: 83 })
+      .toBuffer()
+      .catch(() => null);
+    if (!bytes) return { error: "Foto tidak terbaca." };
+    const result = await table.upsert({
+      account_id: a,
+      image: bytes.toString("base64"),
+    });
+    return result.error
+      ? { error: "Foto gagal disimpan. Periksa konfigurasi profil." }
+      : {};
+  }
   let uploaded = "";
   if (p.op === "product") {
     const prefix =

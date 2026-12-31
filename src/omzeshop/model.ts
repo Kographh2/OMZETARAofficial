@@ -126,6 +126,8 @@ export type Ledger = {
   sale: string | null;
 };
 export type Data = {
+  avatar?: string;
+  history?: { tenant_id: string; amount: number; created_at: string }[];
   wallets?: { store: string; credit: boolean; balance: number }[] | null;
   reviews?:
     { store: string; ref: string; amount: number; status: string }[] | null;

@@ -44,7 +44,7 @@ export async function merchantAccess(db:SupabaseClient,t:string,b:string|null=nu
  const {data,error}=await db.rpc("payment_channels",{t,b,with_key:withKey})
  if(error||!data||(!data.main&&(!data.partner||(withKey&&!data.key)||data.partner===base.partnerId)))return null
  const care=await channelCare(db)
- const flags={qris:data.qris===true&&!care.qris,va:data.va===true&&!care.va,main:data.main===true,care}
+ const flags={retail:data.va===true&&!care.retail,qris:data.qris===true&&!care.qris,va:data.va===true&&!care.va,main:data.main===true,care}
  const config=withKey?(data.main?base:{...base,partnerId:String(data.partner),privateKey:normalizePem(data.key,"PRIVATE")}):null
  const personal=Boolean(b && data.personal_partner && flags.qris)
  if(personal && (data.personal_partner===base.partnerId || (withKey&&!data.personal_secret)))return null

@@ -155,7 +155,11 @@ export function AccountWallet({
                   notify(result.error);
                   return;
                 }
-                window.history.replaceState(window.history.state,"",location.pathname+"#omzepay");
+                window.history.replaceState(
+                  window.history.state,
+                  "",
+                  location.pathname + "#omzepay",
+                );
                 location.reload();
               }
             } catch {
@@ -265,8 +269,64 @@ export function AccountWallet({
 }
 export function WalletQueue({ d, run }: { d: Data; run: Run }) {
   if (!d.wallet) return <p>Layanan saldo belum terhubung.</p>;
+  const config = d.wallet.config;
   return (
     <>
+      {config && (
+        <form
+          className="os-panel"
+          key={config.revision}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget),
+              topup = f.has("topup"),
+              payout = f.has("payout");
+            const enabling =
+              (topup && !config.deposits) || (payout && !config.withdrawals);
+            if (
+              enabling &&
+              !confirm(
+                "Persetujuan penyedia dan tinjauan hukum untuk layanan ini sudah lengkap, serta proses verifikasi rekening siap?",
+              )
+            )
+              return;
+            void run(
+              {
+                op: "walletSettings",
+                expected: config.revision,
+                topup,
+                payout,
+                confirmed: enabling,
+              },
+              "Pengaturan OMZEPAY disimpan.",
+            );
+          }}
+        >
+          <h2>OMZEPAY · Saldo pribadi</h2>
+          <label className="os-row">
+            <input
+              type="checkbox"
+              name="topup"
+              defaultChecked={config.deposits}
+            />
+            Isi saldo melalui BinderPay OMZETARA
+          </label>
+          <p>
+            QRIS, Alfamart dan Indomaret mengikuti status pemeliharaan
+            masing-masing. Aktifkan hanya setelah persetujuan penggunaan kanal
+            untuk isi saldo.
+          </p>
+          <label className="os-row">
+            <input
+              type="checkbox"
+              name="payout"
+              defaultChecked={config.withdrawals}
+            />
+            Penarikan manual ke rekening pribadi
+          </label>
+          <button className="os-primary">Simpan pengaturan saldo</button>
+        </form>
+      )}
       <h2>Penarikan akun dan pemeriksaan</h2>
       <p>
         Verifikasi identitas dan rekening di luar aplikasi. Transfer manual

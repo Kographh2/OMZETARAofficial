@@ -70,7 +70,8 @@ export async function POST(request: Request) {
     return new Response(null, { status: 400 });
   }
   const ref = payload?.trxId;
-  const shopRetail = typeof ref==="string" && ref.startsWith("OPR");
+  const orderRetail = typeof ref==="string" && ref.startsWith("OSR");
+  const shopRetail = orderRetail || (typeof ref==="string" && ref.startsWith("OPR"));
   if (typeof ref === "string" && (ref.startsWith("OMV") || shopRetail)) {
     const parsed = z
       .object({
@@ -98,12 +99,12 @@ export async function POST(request: Request) {
       const v=parsed.data;
       const partner=request.headers.get("x-partner-id")?.trim();
       const cfg=billingConfig();
-      if(!partner || !cfg || cfg.environment!=="production" || partner!==cfg.partnerId ||
+      if(!partner || !cfg || cfg.environment!=="production" || (!orderRetail && partner!==cfg.partnerId) ||
         !["ALFAMART","INDOMARET"].includes(v.additionalInfo.channel) ||
         !verifyBinderPayString(buildBinderPayStringToSign("POST","/v1.0/transfer-va/payment",rawBody,ts),request.headers.get("x-signature")||"",cfg))
         return new Response(null,{status:401});
-      const {data,error}=await db.rpc("omzepay_confirm",{
-        i,issuer:partner,received:v.paidAmount.value,
+      const {data,error}=await db.rpc(orderRetail?"shop_confirm_order":"omzepay_confirm",{
+        ...(orderRetail?{reference:ref}:{i}),issuer:partner,received:v.paidAmount.value,
         event_key:createHash("sha256").update(rawBody).digest("hex"),outcome:"paid",
         ch:v.additionalInfo.channel,code_in:v.virtualAccountNo,contract_in:v.additionalInfo.contractId
       });

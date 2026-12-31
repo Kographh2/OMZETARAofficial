@@ -69,6 +69,7 @@ supabase/.branches/
 !/supabase/migrations/0046_shop_profiles.sql
 !/supabase/migrations/0047_shop_reviews.sql
 !/supabase/migrations/0048_omzepay_channels.sql
+!/supabase/migrations/0049_shop_auto.sql
 *.key
 *.key.pub
 

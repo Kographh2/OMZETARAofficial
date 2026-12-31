@@ -3,24 +3,22 @@ import { AccountWallet } from "./account-wallet";
 import { useRef, useState } from "react";
 import { requestQR } from "./pay";
 import { date, rupiah, type Data } from "./model";
-import { QrCode } from "lucide-react";
+import { PayTicket } from "@/components/pay-ticket";
 
 export function PayCode({
+  method,
   store,
   sale,
   amount,
   notify,
 }: {
+  method: string;
   store: string;
   sale: string;
   amount: number;
   notify: (s: string) => void;
 }) {
-  const [code, set] = useState<{
-      src: string;
-      expires: string;
-      amount: number;
-    } | null>(null),
+  const [code, set] = useState<Parameters<typeof PayTicket>[0] | null>(null),
     [pending, wait] = useState(false);
   const key = useRef("");
   async function load() {
@@ -32,15 +30,19 @@ export function PayCode({
         notify(result.error);
         return;
       }
-      const qr = await import("qrcode");
-      const src = await qr.toDataURL(result.qr, {
-        margin: 4,
-        width: 480,
-        errorCorrectionLevel: "M",
-      });
-      set({ src, amount: result.amount, expires: result.expires });
+      const image =
+        result.channel === "QRIS"
+          ? await import("qrcode").then((q) =>
+              q.toDataURL(result.code, {
+                margin: 4,
+                width: 480,
+                errorCorrectionLevel: "M",
+              }),
+            )
+          : undefined;
+      set({ ...result, image, live: true });
     } catch {
-      notify("QRIS belum tampil. Periksa koneksi dan coba lagi.");
+      notify("Tagihan belum tampil. Periksa koneksi dan coba lagi.");
     } finally {
       wait(false);
     }
@@ -53,30 +55,24 @@ export function PayCode({
         className="os-primary"
         onClick={load}
       >
-        <QrCode size={18} />
-        {pending ? "Menyiapkan QRIS…" : "Tampilkan QRIS"} · {rupiah(amount)}
+        {pending
+          ? "Menyiapkan…"
+          : method === "qris"
+            ? "Tampilkan QRIS"
+            : "Tampilkan kode " +
+              (method === "alfamart" ? "Alfamart" : "Indomaret")}{" "}
+        · {rupiah(amount)}
       </button>
     );
   return (
-    <div className="os-code">
-      <b>QRIS · {rupiah(code.amount)}</b>
-      {Date.parse(code.expires) > Date.now() ? (
-        <>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={code.src} alt="QRIS pembayaran" />
-          <small>Berlaku sampai {date(code.expires)}</small>
-          <a download="OMZESHOP-QRIS.png" href={code.src}>
-            Simpan QRIS
-          </a>
-          <p>
-            Periksa nama merchant dan nominal sebelum membayar. Menunggu
-            konfirmasi penyedia.
-          </p>
-        </>
-      ) : (
-        <p>QRIS kedaluwarsa. Periksa riwayat sebelum membayar lagi.</p>
+    <>
+      <PayTicket {...code} />
+      {code.image && (
+        <a download="OMZESHOP-QRIS.png" href={code.image}>
+          Simpan QRIS
+        </a>
       )}
-    </div>
+    </>
   );
 }
 

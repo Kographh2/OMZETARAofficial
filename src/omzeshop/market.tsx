@@ -48,6 +48,7 @@ import {
   ProductInfo,
   HomeBalance,
 } from "./product-info";
+import { PayLogo } from "@/components/pay-ticket";
 import { WalletQueue } from "./account-wallet";
 import { PayCode, Credits } from "./checkout";
 type Run = (
@@ -421,12 +422,13 @@ function Delivery({
       </strong>
       {o.state === "pending" && (
         <small>
-          Bayar dalam 30 menit. Jika QRIS sudah terbit, ikuti waktu berlaku pada
+          Bayar dalam 30 menit. Setelah tagihan terbit, ikuti waktu berlaku pada
           kode.
         </small>
       )}
       {o.state === "pending" && buyer && (
         <PayCode
+          method={o.method}
           store={o.tenant_id}
           amount={o.total}
           sale={o.id}
@@ -627,6 +629,70 @@ function BackHandle() {
     </button>
   );
 }
+function ShopRoute({ d, s, run }: { d: Data; s: Store; run: Run }) {
+  const info = d.links?.[s.id],
+    methods = d.wallets?.find((x) => x.store === s.id);
+  if (!info) return <p>Pengaturan pembayaran belum tersedia.</p>;
+  if (!info.bound) {
+    if (!info.choices?.length)
+      return (
+        <p>
+          Belum ada merchant OMZETARA aktif dengan akun pemilik yang sama.{" "}
+          <a href="/super-admin/merchant">Periksa merchant</a>
+        </p>
+      );
+    return (
+      <div className="os-panel">
+        <strong>Pilih merchant milik akun ini</strong>
+        {info.choices.map((c) => (
+          <button
+            key={c.id}
+            onClick={() => {
+              if (
+                confirm(
+                  "Hubungkan pembayaran " + s.name + " ke " + c.name + "?",
+                )
+              )
+                void run(
+                  { op: "bind", id: s.id, merchant: c.id },
+                  "Merchant terhubung.",
+                );
+            }}
+          >
+            {c.name} · {c.main ? "Utama" : "Langsung"}
+          </button>
+        ))}
+      </div>
+    );
+  }
+  if (!info.active)
+    return (
+      <p>
+        Pembayaran ditahan. Periksa status pemilik, merchant dan transaksi
+        bermasalah.
+      </p>
+    );
+  return (
+    <div className="os-panel">
+      <strong>BinderPay · {info.choices?.[0]?.name}</strong>
+      <span>
+        {[methods?.qris && "QRIS", methods?.retail && "Alfamart & Indomaret"]
+          .filter(Boolean)
+          .join(" · ") || "Belum ada kanal aktif"}
+      </span>
+      {(!methods?.retail || !methods?.qris) && (
+        <small>
+          Periksa izin di <a href="/super-admin/merchant">Merchant</a> dan
+          metode web di akun toko. Gerai mengikuti izin VA web dan status
+          pemeliharaan ritel.
+        </small>
+      )}
+      {!info.bank && (
+        <small>Lengkapi rekening di OMZETARA sebelum mencairkan subsidi.</small>
+      )}
+    </div>
+  );
+}
 function Console({
   d,
   run,
@@ -718,54 +784,7 @@ function Console({
               </div>
               <p>{s.description}</p>
               <p>{d.accounts.find((u) => u.id === s.owner_id)?.email}</p>
-              {s.approved && (
-                <details>
-                  <summary>
-                    Pengaturan pembayaran ·{" "}
-                    {d.wallets?.some((w) => w.store === s.id)
-                      ? "Terhubung"
-                      : "Belum aktif"}
-                  </summary>
-                  <form
-                    onSubmit={(e) => {
-                      const f = collect(e);
-                      void run({
-                        ...f,
-                        op: "connect",
-                        id: s.id,
-                        confirmed: !!f.confirmed,
-                        credit: !!f.credit,
-                      });
-                    }}
-                  >
-                    {field(
-                      "Slug merchant OMZETARA dengan pemilik yang sama",
-                      "merchant",
-                    )}
-                    {field(
-                      "Rekening terverifikasi · nama bank dan 4 digit terakhir",
-                      "destination",
-                    )}
-                    <label className="os-row">
-                      <input
-                        name="credit"
-                        type="checkbox"
-                        defaultChecked={
-                          d.wallets?.find((w) => w.store === s.id)?.credit
-                        }
-                      />
-                      Izinkan penggunaan kredit toko lama (terpisah dari saldo
-                      akun)
-                    </label>
-                    <label className="os-row">
-                      <input type="checkbox" required name="confirmed" />
-                      Penyedia menyetujui transaksi langsung dan rekening telah
-                      diverifikasi.
-                    </label>
-                    <button>Simpan akses</button>
-                  </form>
-                </details>
-              )}
+              {s.approved && <ShopRoute d={d} s={s} run={run} />}
               <strong>
                 Subsidi tersedia{" "}
                 {rupiah(balance(d.ledger.filter((l) => l.tenant_id === s.id)))}
@@ -1148,7 +1167,20 @@ function CartGroup({
     else next[id] = n;
     update(next);
   }
-  const [method, pay] = useState<"qris" | "omzepay">("qris");
+  const issuer = d.wallets?.find((w) => w.store === s.id);
+  const [choice, pay] = useState<Order["method"]>("qris");
+  const method =
+    choice === "omzepay" && issuer?.credit && issuer.balance
+      ? choice
+      : choice === "qris" && issuer?.qris
+        ? choice
+        : choice !== "omzepay" && choice !== "qris" && issuer?.retail
+          ? choice
+          : issuer?.qris
+            ? "qris"
+            : issuer?.retail
+              ? "alfamart"
+              : "omzepay";
   const snapshot = JSON.stringify([
     method,
     carrier,
@@ -1158,7 +1190,7 @@ function CartGroup({
   useEffect(() => {
     key.current = "";
   }, [snapshot]);
-  const issuer = d.wallets?.find((w) => w.store === s.id);
+
   const local = s.city.toLowerCase() === d.me?.city.toLowerCase();
   return (
     <section className="os-panel">
@@ -1250,26 +1282,39 @@ function CartGroup({
           {d.me && issuer && (
             <div className="os-method">
               <h3>Metode pembayaran</h3>
-              <label>
-                <input
-                  type="radio"
-                  checked={method === "qris"}
-                  onChange={() => pay("qris")}
-                />{" "}
-                QRIS
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  disabled={!issuer.credit || !issuer.balance}
-                  checked={method === "omzepay"}
-                  onChange={() => pay("omzepay")}
-                />{" "}
-                Kredit toko ·{" "}
-                {issuer.credit ? rupiah(issuer.balance) : "Belum tersedia"}
-              </label>
+              {(["qris", "alfamart", "indomaret"] as const).map(
+                (ch) =>
+                  (ch === "qris" ? issuer.qris : issuer.retail) && (
+                    <label key={ch}>
+                      <input
+                        type="radio"
+                        name={"channel-" + s.id}
+                        checked={method === ch}
+                        onChange={() => pay(ch)}
+                      />
+                      <PayLogo code={ch.toUpperCase()} />
+                    </label>
+                  ),
+              )}
+              {issuer.retail && (
+                <small>
+                  Untuk gerai, tunjukkan kode di Pesanan. Periksa total termasuk
+                  biaya kanal sebelum membayar.
+                </small>
+              )}
+              {issuer.credit && issuer.balance > 0 && (
+                <label>
+                  <input
+                    type="radio"
+                    name={"channel-" + s.id}
+                    checked={method === "omzepay"}
+                    onChange={() => pay("omzepay")}
+                  />
+                  Kredit toko · {rupiah(issuer.balance)}
+                </label>
+              )}
               {method === "omzepay" && issuer.balance < cost.total && (
-                <small>Kredit toko kurang. Pilih QRIS untuk melanjutkan.</small>
+                <small>Kredit toko kurang. Pilih metode lain.</small>
               )}
             </div>
           )}
@@ -1295,8 +1340,13 @@ function CartGroup({
             </a>
           ) : d.mine === s.id ? (
             <p>Gunakan akun pembeli lain untuk toko Anda.</p>
-          ) : !issuer ? (
-            <p>Pembayaran toko ini belum diaktifkan oleh admin.</p>
+          ) : !issuer ||
+            (!issuer.qris &&
+              !issuer.retail &&
+              !(issuer.credit && issuer.balance)) ? (
+            <p>
+              Pembayaran toko sedang tidak tersedia. Silakan coba lagi nanti.
+            </p>
           ) : !d.me.address ? (
             <a href={link("pengaturan")} className="os-primary">
               Lengkapi alamat

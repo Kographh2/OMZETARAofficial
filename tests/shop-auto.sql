@@ -1,0 +1,52 @@
+-- Disposable fixtures from shop-live.sql, then 0049
+begin;
+do $$
+declare b uuid; st uuid; item uuid; cmd jsonb; a uuid; m uuid; sale uuid; x jsonb; ref_id text;
+begin
+ select user_id into a from platform_admins limit 1;
+ select id into b from shop_accounts where email='buyer@example.test';
+ select id into st from shop_stores where slug='test-live';
+ select merchant into m from shop_issuers where tenant_id=st;
+ select id into item from shop_products where tenant_id=st limit 1;
+ assert omzepay_state(b,false)->'config' is null;
+ begin perform omzepay_settings(b,(select revision from omzepay_config),true,true,true);raise exception 'unauthorized';exception when insufficient_privilege then null;end;
+ begin perform omzepay_settings(a,(select revision from omzepay_config),true,true,false);raise exception 'missing confirmation';exception when insufficient_privilege then null;end;
+ assert omzepay_settings(a,(omzepay_state(a,true)->'config'->>'revision')::uuid,true,true,true);
+ assert omzepay_state(b,false)->>'qris'='true';
+ assert not has_function_privilege('authenticated','shop_bind(uuid,uuid,uuid)','execute');
+ assert not exists(select from shop_routes where store=st);
+ assert shop_state_v1(b,false)->'links'='null'::jsonb;
+ -- Replace the test fixture's reversed store with an unlinked, approved store.
+ delete from shop_issuers where tenant_id=st;
+ perform shop_run_v1(a,'approve',jsonb_build_object('id',st,'enabled',true));
+ assert (select merchant from shop_issuers where tenant_id=st)=m;
+ assert shop_state_v1(a,true)->'links'->st::text->>'bound'='true';
+ cmd:=jsonb_build_object('id',st,'key',gen_random_uuid(),'items',jsonb_build_array(jsonb_build_object('id',item,'qty',1)),'carrier','Lokal','expected',26050,'method','alfamart');
+ update merchant_channels set allow_va=true,web_va=true where tenant_id=m;
+ update channel_maintenance set retail=true;
+ begin perform shop_run_v1(b,'buy',cmd);raise exception 'maintenance';exception when others then assert sqlerrm='DISABLED';end;
+ update channel_maintenance set retail=false;
+ sale:=shop_run_v1(b,'buy',cmd);
+ x:=shop_checkout_prepare(b,st,sale,gen_random_uuid(),'platform');
+ ref_id:=x->>'ref';
+ assert ref_id='OSR'||sale::text;
+ assert x->>'partner'='merchant-test';
+ assert shop_retail_issue(b,ref_id,'123456','C1',31050,5000,now()+interval '40 minutes');
+ assert not shop_webhook(ref_id,'merchant-test',31050,'other','paid');
+ assert not shop_confirm_order(ref_id,'merchant-test',31050,'ticket','paid','INDOMARET','123456','C1');
+ assert not shop_confirm_order(ref_id,'merchant-test',26050,'ticket','paid','ALFAMART','123456','C1');
+ assert shop_confirm_order(ref_id,'merchant-test',31050,'ticket','paid','ALFAMART','123456','C1');
+ assert shop_confirm_order(ref_id,'merchant-test',31050,'ticket','paid','ALFAMART','123456','C1');
+ assert (select state from shop_orders where id=sale)='packing';
+ update merchant_channels set use_main=false,partner='fixture-main',secret_id=gen_random_uuid() where use_main;
+ update merchant_channels set use_main=true,partner=null,secret_id=null where tenant_id=m;
+ sale:=shop_run_v1(b,'buy',cmd||jsonb_build_object('method','qris','key',gen_random_uuid()));
+ x:=shop_checkout_prepare(b,st,sale,gen_random_uuid(),'platform');
+ assert x->>'main'='true' and x->>'partner'='platform';
+ assert shop_issue(b,x->>'ref','test-payload',now()+interval '10 minutes');
+ assert not shop_webhook(x->>'ref','merchant-test',26050,'test3','paid');
+ assert shop_webhook(x->>'ref','platform',26050,'test3','paid');
+ update tenants set status='suspended' where id=m;
+ assert not exists(select from shop_routes where store=st);
+end $$;
+rollback;

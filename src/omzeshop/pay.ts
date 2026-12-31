@@ -11,10 +11,42 @@ import { createBinderPayQris } from "@/lib/payments/binderpay";
 import { rateLimit } from "@/lib/rate-limit";
 const uuid = z.string().uuid();
 const params = z.object({ store: uuid, key: uuid, sale: uuid }).strict();
+async function retailBarcode(channel: string, code: string) {
+  const barcode =
+    channel === "QRIS"
+      ? undefined
+      : await import("bwip-js/node")
+          .then(
+            async ({ default: b }) =>
+              "data:image/png;base64," +
+              (
+                await b.toBuffer({
+                  bcid: "code128",
+                  text: code,
+                  scale: 4,
+                  height: 18,
+                  paddingwidth: 14,
+                  paddingheight: 3,
+                  backgroundcolor: "FFFFFF",
+                })
+              ).toString("base64"),
+          )
+          .catch(() => undefined);
+
+  return barcode;
+}
 export async function requestQR(
   input: unknown,
 ): Promise<
-  { error: string } | { qr: string; amount: number; expires: string }
+  | { error: string }
+  | {
+      code: string;
+      channel: string;
+      fee: number;
+      barcode?: string;
+      amount: number;
+      expires: string;
+    }
 > {
   const parsed = params.safeParse(input);
   if (!parsed.success) return { error: "Periksa nominal dan pesanan." };
@@ -22,38 +54,75 @@ export async function requestQR(
   if (!a) return { error: "Masuk kembali untuk membayar." };
   if (!rateLimit("shop-qr:" + a, 12, 60000).ok)
     return { error: "Tunggu sebentar sebelum mencoba lagi." };
-  if (billingConfig()?.environment !== "production")
-    return { error: "Pembayaran QRIS produksi belum tersedia." };
+  const config = billingConfig();
+  if (config?.environment !== "production")
+    return { error: "Pembayaran produksi belum tersedia." };
   const db = createAdminClient();
   const m = parsed.data;
-  const { data, error } = await db.rpc("shop_prepare", {
+  const { data, error } = await db.rpc("shop_checkout_prepare", {
     a,
     t: m.store,
     sale_id: m.sale,
     request_key: m.key,
-    deposit: null,
+    main_partner: config.partnerId,
   });
   if (error || !data)
     return {
       error:
         error?.message === "PENDING_QR"
-          ? "QRIS sedang diperiksa atau kedaluwarsa. Jangan bayar dua kali."
+          ? "Tagihan sedang diperiksa atau kedaluwarsa. Jangan bayar dua kali."
           : error?.message === "ORDER"
             ? "Periksa kembali status pesanan."
-            : "QRIS belum tersedia untuk toko ini.",
+            : "Kanal pembayaran toko belum tersedia.",
     };
-  if (data.qr)
-    return { qr: data.qr, amount: data.amount, expires: data.expires };
+  if (data.code)
+    return {
+      code: data.code,
+      channel: data.channel,
+      barcode: await retailBarcode(data.channel, data.code),
+      fee: data.fee,
+      amount: data.amount,
+      expires: data.expires,
+    };
   try {
     const access = await merchantAccess(db, data.merchant, null, true);
     if (
-      !access?.qris ||
-      access.main ||
+      !access ||
+      access.main !== data.main ||
+      (data.channel === "QRIS" ? !access.qris : !access.retail) ||
       !access.config ||
       access.config.partnerId !== data.partner ||
       access.config.environment !== "production"
     )
       throw Error();
+    if (data.channel !== "QRIS") {
+      if (!["ALFAMART", "INDOMARET"].includes(data.channel)) throw Error();
+      const details = await issueBillingCode(
+        access.config,
+        data.channel,
+        m.sale,
+        data.ref,
+        data.amount,
+      );
+      const saved = await db.rpc("shop_retail_issue", {
+        a,
+        reference: data.ref,
+        content: details.code,
+        contract_in: details.contract,
+        total: details.expected,
+        cost: details.fee,
+        expiry: details.expires,
+      });
+      if (saved.error || saved.data !== true) throw Error();
+      return {
+        code: details.code,
+        barcode: await retailBarcode(data.channel, details.code),
+        amount: details.expected,
+        channel: data.channel,
+        expires: details.expires,
+        fee: details.fee,
+      };
+    }
     const intent = await createBinderPayQris(
       {
         orderId: m.sale,
@@ -79,11 +148,17 @@ export async function requestQR(
       expiry: expires,
     });
     if (stored.error || stored.data !== true) throw Error();
-    return { amount: data.amount, expires, qr: intent.qrContent };
+    return {
+      amount: data.amount,
+      expires,
+      code: intent.qrContent,
+      channel: "QRIS",
+      fee: 0,
+    };
   } catch {
     return {
       error:
-        "QRIS belum dapat diterbitkan. Periksa riwayat sebelum membayar kembali.",
+        "Tagihan belum dapat diterbitkan. Periksa riwayat sebelum membayar kembali.",
     };
   }
 }
@@ -179,26 +254,7 @@ export async function accountTicket(i: string) {
     return null;
   const { data: x } = await createAdminClient().rpc("omzepay_ticket", { a, i });
   if (!x) return null;
-  const barcode =
-    x.channel === "QRIS"
-      ? undefined
-      : await import("bwip-js/node")
-          .then(
-            async ({ default: b }) =>
-              "data:image/png;base64," +
-              (
-                await b.toBuffer({
-                  bcid: "code128",
-                  text: x.code,
-                  scale: 4,
-                  height: 18,
-                  paddingwidth: 14,
-                  paddingheight: 3,
-                  backgroundcolor: "FFFFFF",
-                })
-              ).toString("base64"),
-          )
-          .catch(() => undefined);
+  const barcode = await retailBarcode(x.channel, x.code);
   return {
     channel: String(x.channel),
     amount: Number(x.total),

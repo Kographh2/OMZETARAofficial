@@ -86,7 +86,7 @@ export type Rules = {
 };
 export type Order = {
   qr_locked?: boolean;
-  method: "qris" | "omzepay";
+  method: "qris" | "omzepay" | "alfamart" | "indomaret";
   id: string;
   tenant_id: string;
   buyer: string;
@@ -138,6 +138,7 @@ export type AccountEntry = {
 };
 export type Data = {
   wallet?: {
+    config?: { revision: string; deposits: boolean; withdrawals: boolean };
     available: number;
     held: number;
     qris: boolean;
@@ -155,7 +156,24 @@ export type Data = {
   };
   avatar?: string;
   history?: { tenant_id: string; amount: number; created_at: string }[];
-  wallets?: { store: string; credit: boolean; balance: number }[] | null;
+  links?: Record<
+    string,
+    {
+      bound: boolean;
+      active: boolean;
+      bank: boolean;
+      choices?: { name: string; id: string; main: boolean }[] | null;
+    }
+  >;
+  wallets?:
+    | {
+        qris: boolean;
+        retail: boolean;
+        store: string;
+        credit: boolean;
+        balance: number;
+      }[]
+    | null;
   reviews?:
     { store: string; ref: string; amount: number; status: string }[] | null;
   me: User | null;

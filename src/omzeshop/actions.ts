@@ -66,7 +66,7 @@ const shop = z.discriminatedUnion("op", [
   }),
   z.object({
     op: z.literal("buy"),
-    method: z.enum(["omzepay", "qris"]),
+    method: z.enum(["omzepay", "qris", "alfamart", "indomaret"]),
     id,
     key: id,
     expected: money,
@@ -97,21 +97,22 @@ const shop = z.discriminatedUnion("op", [
 ]);
 const admin = z.discriminatedUnion("op", [
   z.object({
+    op: z.literal("walletSettings"),
+    expected: id,
+    topup: z.boolean(),
+    payout: z.boolean(),
+    confirmed: z.boolean(),
+  }),
+  z.object({
     op: z.literal("accountProcess"),
     id,
     step: z.enum(["approve", "reject", "sent"]),
     ref: z.string().trim().max(80).optional(),
   }),
   z.object({
-    op: z.literal("connect"),
+    op: z.literal("bind"),
     id,
-    merchant: z.string().trim().min(2).max(100),
-    credit: z.boolean(),
-    confirmed: z.literal(true),
-    destination: z
-      .string()
-      .trim()
-      .regex(/^[A-Za-z .-]{2,36} [0-9]{4}$/),
+    merchant: id,
   }),
   z.object({
     op: z.enum(["block", "approve", "rider"]),
@@ -214,6 +215,24 @@ export async function changeShop(input: unknown, file?: File): Promise<Reply> {
   if (!rateLimit("shop:" + a + ":" + p.op, p.op === "gps" ? 30 : 20, 60000).ok)
     return { error: "Tunggu sebentar sebelum mencoba lagi." };
   const db = createAdminClient();
+  if (p.op === "walletSettings") {
+    const { expected, topup, payout, confirmed } = p;
+    const { data, error } = await db.rpc("omzepay_settings", {
+      a,
+      expected,
+      topup,
+      payout,
+      confirmed,
+    });
+    return data === true && !error
+      ? {}
+      : {
+          error:
+            error?.message === "STALE"
+              ? "Pengaturan telah berubah. Muat ulang sebelum menyimpan."
+              : "Periksa persetujuan dan akses pengaturan saldo.",
+        };
+  }
   if (p.op === "accountWithdraw") {
     const { data, error } = await db.rpc("omzepay_begin", {
       a,
@@ -345,12 +364,14 @@ export async function changeShop(input: unknown, file?: File): Promise<Reply> {
     if (uploaded) await db.storage.from("shop-products").remove([uploaded]);
     const reasons: Record<string, string> = {
       SELF: "Gunakan akun pembeli lain untuk memesan di toko milik Anda.",
-      ISSUER: "Periksa persetujuan dan akun QRIS langsung untuk toko ini.",
+      ALREADY_LINKED: "Toko sudah terhubung. Muat ulang untuk melihat status.",
+      BANK: "Lengkapi atau periksa rekening di pengaturan OMZETARA terlebih dahulu.",
       BLOCKED: "Akun dibatasi. Hubungi admin untuk pemeriksaan.",
       LOGIN: "Sesi belanja berakhir. Silakan masuk kembali.",
       STORE: "Toko belum aktif atau tidak menerima pesanan.",
-      QR_LIMIT: "Total QRIS harus Rp100 hingga Rp10.000.000.",
-      DISABLED: "QRIS sedang dalam pemeliharaan.",
+      QR_LIMIT: "Total tagihan harus Rp100 hingga Rp10.000.000.",
+      DISABLED:
+        "Metode pembayaran tidak tersedia. Muat ulang dan pilih metode aktif.",
       ORDER: "Periksa status pesanan terbaru.",
       CREDIT: "Saldo OMZEPAY di toko ini belum cukup.",
       PENDING: "Selesaikan pesanan sebelumnya dahulu.",

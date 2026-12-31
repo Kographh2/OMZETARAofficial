@@ -126,6 +126,13 @@ export type Ledger = {
   sale: string | null;
 };
 export type Data = {
+  ratings?: {
+    counts: Record<string, Record<number, number>> | null;
+    mine: Record<string, number> | null;
+    recent:
+      | { product: string; stars: number; body: string; created_at: string }[]
+      | null;
+  };
   avatar?: string;
   history?: { tenant_id: string; amount: number; created_at: string }[];
   wallets?: { store: string; credit: boolean; balance: number }[] | null;

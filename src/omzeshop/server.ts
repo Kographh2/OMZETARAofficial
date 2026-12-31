@@ -51,6 +51,10 @@ export async function readShop(staff: boolean): Promise<Data | null> {
     "stores",
   ])
     data[k] ??= [];
+  if (!staff && !data.blocked) {
+    const ratings = await createAdminClient().rpc("shop_ratings", { a });
+    data.ratings = ratings.data ?? undefined;
+  }
   if (!staff && a && data.me && !data.blocked) {
     const db = createAdminClient();
     const [avatar, history] = await Promise.all([

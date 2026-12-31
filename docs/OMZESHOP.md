@@ -43,3 +43,11 @@ Jalankan [0046_shop_profiles.sql](../supabase/migrations/0046_shop_profiles.sql)
 Uji akun baru dan lama, OTP berawalan nol, pembatalan Google, akun diblokir, kembali ke keranjang, unggah/ganti/hapus foto, lalu keluar dan masuk sebagai pengguna lain. Pastikan foto dan mutasi akun pertama tidak muncul. Jika Google menunjukkan redirect_uri_mismatch, cocokkan URL Google dengan callback Supabase. Jika kembali ke beranda POS, periksa Redirect URLs di Supabase. Jika provider belum aktif, periksa Client ID, Client Secret dan audience penguji.
 
 Referensi [Supabase Google](https://supabase.com/docs/guides/auth/social-sign-in/auth-google), [URL redirect](https://supabase.com/docs/guides/auth/redirect-urls), [OTP email](https://supabase.com/docs/guides/auth/auth-email-passwordless).
+
+## Penilaian dan etalase
+
+Jalankan [0047_shop_reviews.sql](../supabase/migrations/0047_shop_reviews.sql) setelah 0046. Tabel penilaian dilindungi RLS. Hanya server yang membaca ringkasan dan menyimpan ulasan melalui RPC. Jalankan tests/shop-reviews.sql pada basis data uji dengan fixture tests/shop-live.sql.
+
+- Setelah masuk, pilih Akun → Buka toko. Pengajuan dan perubahan profil toko memerlukan persetujuan Admin OMZETARA sebelum tayang.
+- Di Pesanan, konfirmasikan penerimaan barang, lalu pilih Beri penilaian untuk tiap produk. Satu penilaian berlaku untuk satu jenis produk per pesanan, termasuk jika jumlah belinya lebih dari satu. Komentar opsional tampil secara publik tanpa identitas pemesan. Detail produk menampilkan tiga komentar terbaru dan persentase dari seluruh penilaian yang memenuhi syarat.
+- Beranda menunjukkan saldo per toko yang mengaktifkan kredit OMZEPAY. Geser daftar saldo lalu ketuk nama toko untuk membuka rincian di Akun.

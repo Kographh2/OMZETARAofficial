@@ -2,7 +2,6 @@
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import {
   ArrowRight,
-  ShoppingBag,
   ShoppingCart,
   Store as ShopIcon,
   House,
@@ -43,6 +42,12 @@ import {
 } from "./model";
 import { CourierMap } from "./map";
 import "./market.css";
+import {
+  RateItem,
+  RatingLabel,
+  ProductInfo,
+  HomeBalance,
+} from "./product-info";
 import { PayCode, Credits } from "./checkout";
 type Run = (
   p: Record<string, unknown>,
@@ -371,15 +376,26 @@ function Delivery({
       </div>
       <small>{date(o.created_at)}</small>
       {o.items.map((l) => (
-        <div className="os-line" key={l.id}>
-          <Photo src={l.image} alt="" />
-          <div>
-            {l.name}
-            <small>
-              {l.qty} × {rupiah(l.price)}
-            </small>
+        <div key={l.id}>
+          <div className="os-line">
+            <Photo src={l.image} alt="" />
+            <div>
+              {l.name}
+              <small>
+                {l.qty} × {rupiah(l.price)}
+              </small>
+            </div>
+            <strong>{rupiah(l.price * l.qty)}</strong>
           </div>
-          <strong>{rupiah(l.price * l.qty)}</strong>
+          {buyer && o.state === "completed" && o.buyer === d.me?.id && (
+            <RateItem
+              d={d}
+              invoice={o.id}
+              item={l.id}
+              name={l.name}
+              run={run}
+            />
+          )}
         </div>
       ))}
       <div className="os-row spread">
@@ -851,6 +867,12 @@ function Seller({
           </a>
         )}
       </div>
+      {!s && (
+        <p>
+          Setelah diajukan, toko akan ditinjau Admin OMZETARA. Etalase baru
+          terlihat setelah disetujui.
+        </p>
+      )}
       {s && (
         <>
           <p>
@@ -1369,6 +1391,7 @@ function Browse({
   const featured = picks[pageNo % picks.length];
   return (
     <>
+      {!only && !store && <HomeBalance d={d} link={link} />}
       <div className="os-search">
         <Search size={20} />
         <input
@@ -1409,6 +1432,7 @@ function Browse({
         <h1>Tersimpan</h1>
       ) : (
         !filter &&
+        featured &&
         cat === "Semua" && (
           <section
             className="os-hero"
@@ -1425,31 +1449,20 @@ function Browse({
           >
             <div>
               <small>
-                {featured
-                  ? find(featured).name + "  /  " + featured.category
-                  : "OMZESHOP  /  PENJUAL"}
+                {find(featured).name} / {featured.category}
               </small>
-              <h1>{featured?.name || "Buka etalase pertamamu."}</h1>
+              <h1>{featured.name}</h1>
               <p>
-                {featured
-                  ? rupiah(price(featured)) +
-                    (featured.discount
-                      ? " · Hemat " + featured.discount + "%"
-                      : "")
-                  : "Tambahkan produk dan bagikan tautan tokomu ke pelanggan."}
+                {rupiah(price(featured))}
+                {featured.discount > 0
+                  ? " · Hemat " + featured.discount + "%"
+                  : ""}
               </p>
-              <a href={link(featured ? "produk/" + featured.id : "jual")}>
-                {featured ? "Lihat produk" : "Buka toko"}{" "}
-                <ArrowRight size={17} />
+              <a href={link("produk/" + featured.id)}>
+                Lihat produk <ArrowRight size={17} />
               </a>
             </div>
-            {featured ? (
-              <Photo src={featured.image} alt="" />
-            ) : (
-              <div className="os-bag-art" aria-hidden>
-                <ShoppingBag strokeWidth={1} />
-              </div>
-            )}
+            <Photo src={featured.image} alt="" />
             {picks.length > 1 && (
               <div className="os-switch">
                 {picks.map((p, i) => (
@@ -1559,6 +1572,7 @@ function Browse({
                 </small>
               )}
               <strong>{rupiah(price(p))}</strong>
+              <RatingLabel d={d} id={p.id} />
               <a href={link(find(p).slug)}>{find(p).name}</a>
               <small>
                 {find(p).city} · Stok {p.stock}
@@ -1592,7 +1606,7 @@ function Browse({
               ? "Coba kata kunci atau kategori lain."
               : only
                 ? "Ketuk hati pada foto produk untuk menyimpannya."
-                : "Produk akan tampil setelah toko disetujui dan penjual menerbitkan produk."}
+                : "Belum ada produk yang tersedia."}
           </p>
         </div>
       )}
@@ -1706,9 +1720,15 @@ export function Market({
       !initial ||
       (!staff &&
         (!me?.id ||
-          !["kurir", "pesanan", "jual", "saldo", "akun", "keranjang"].includes(
-            page,
-          )))
+          ![
+            "",
+            "kurir",
+            "pesanan",
+            "jual",
+            "saldo",
+            "akun",
+            "keranjang",
+          ].includes(page)))
     )
       return;
     let stopped = false,
@@ -1784,7 +1804,11 @@ export function Market({
     { key: "pesanan", label: "Riwayat pesanan", icon: ReceiptText },
     {
       key: "jual",
-      label: d.mine ? "Kelola toko" : "Buka toko",
+      label: d.mine
+        ? d.stores.find((s) => s.id === d.mine)?.approved
+          ? "Kelola toko"
+          : "Toko · Menunggu persetujuan"
+        : "Buka toko",
       icon: ShopIcon,
     },
     ...(d.mine
@@ -1836,92 +1860,98 @@ export function Market({
       );
     if (page === "produk" && product && seller)
       return (
-        <section className="os-detail">
-          <Photo src={product.image} alt={product.name} />
-          <div>
-            <a href={link(seller.slug)}>
-              <ShopIcon size={18} />
-              {seller.name} · {seller.city}
-            </a>
-            <h1>{product.name}</h1>
-            <h2>{rupiah(price(product))}</h2>
-            {!!product.discount && <del>{rupiah(product.price)}</del>}
-            <div className="os-buy">
-              <button
-                className="os-primary"
-                disabled={!product.stock || seller.id === d.mine}
-                onClick={() => {
-                  try {
-                    localStorage.setItem(
-                      cartKey,
-                      JSON.stringify({
-                        ...cart,
-                        [product.id]: cart[product.id] || 1,
-                      }),
-                    );
-                    location.assign(
-                      link("keranjang?beli=" + encodeURIComponent(product.id)),
-                    );
-                  } catch {
-                    notify(
-                      "Penyimpanan browser tidak tersedia. Tambahkan ke keranjang terlebih dahulu.",
-                    );
-                  }
-                }}
-              >
-                Beli sekarang
-              </button>
-              <button
-                aria-label="Tambah ke keranjang"
-                disabled={!product.stock || seller.id === d.mine}
-                onClick={() => add(product)}
-              >
-                <ShoppingCart size={19} /> Keranjang
-              </button>
-            </div>
-            <details open>
-              <summary>Detail produk</summary>
-              <p>{product.description}</p>
-            </details>
-            <p>
-              {product.grams} gram · Stok {product.stock}
-            </p>
-            <div className="os-row">
-              <button
-                aria-pressed={saved.includes(product.id)}
-                onClick={() => save(product.id)}
-              >
-                <Heart
-                  size={16}
-                  fill={saved.includes(product.id) ? "currentColor" : "none"}
-                />
-                {saved.includes(product.id) ? "Tersimpan" : "Simpan"}
-              </button>
-              <button
-                onClick={async () => {
-                  try {
-                    if (navigator.share)
-                      await navigator.share({
-                        title: product.name,
-                        url: location.href,
-                      });
-                    else {
-                      await navigator.clipboard.writeText(location.href);
-                      notify("Tautan disalin.");
+        <>
+          <section className="os-detail">
+            <Photo src={product.image} alt={product.name} />
+            <div>
+              <a href={link(seller.slug)}>
+                <ShopIcon size={18} />
+                {seller.name} · {seller.city}
+              </a>
+              <h1>{product.name}</h1>
+              <RatingLabel d={d} id={product.id} />
+              <h2>{rupiah(price(product))}</h2>
+              {!!product.discount && <del>{rupiah(product.price)}</del>}
+              <div className="os-buy">
+                <button
+                  className="os-primary"
+                  disabled={!product.stock || seller.id === d.mine}
+                  onClick={() => {
+                    try {
+                      localStorage.setItem(
+                        cartKey,
+                        JSON.stringify({
+                          ...cart,
+                          [product.id]: cart[product.id] || 1,
+                        }),
+                      );
+                      location.assign(
+                        link(
+                          "keranjang?beli=" + encodeURIComponent(product.id),
+                        ),
+                      );
+                    } catch {
+                      notify(
+                        "Penyimpanan browser tidak tersedia. Tambahkan ke keranjang terlebih dahulu.",
+                      );
                     }
-                  } catch {
-                    notify("Tautan belum dibagikan.");
-                  }
-                }}
-              >
-                <Share2 size={16} /> Bagikan
-              </button>
+                  }}
+                >
+                  Beli sekarang
+                </button>
+                <button
+                  aria-label="Tambah ke keranjang"
+                  disabled={!product.stock || seller.id === d.mine}
+                  onClick={() => add(product)}
+                >
+                  <ShoppingCart size={19} /> Keranjang
+                </button>
+              </div>
+              <details open>
+                <summary>Detail produk</summary>
+                <p>{product.description}</p>
+              </details>
+              <p>
+                {product.grams} gram · Stok {product.stock}
+              </p>
+              <div className="os-row">
+                <button
+                  aria-pressed={saved.includes(product.id)}
+                  onClick={() => save(product.id)}
+                >
+                  <Heart
+                    size={16}
+                    fill={saved.includes(product.id) ? "currentColor" : "none"}
+                  />
+                  {saved.includes(product.id) ? "Tersimpan" : "Simpan"}
+                </button>
+                <button
+                  onClick={async () => {
+                    try {
+                      if (navigator.share)
+                        await navigator.share({
+                          title: product.name,
+                          url: location.href,
+                        });
+                      else {
+                        await navigator.clipboard.writeText(location.href);
+                        notify("Tautan disalin.");
+                      }
+                    } catch {
+                      notify("Tautan belum dibagikan.");
+                    }
+                  }}
+                >
+                  <Share2 size={16} /> Bagikan
+                </button>
+              </div>
+              <a href={link("keranjang")}>
+                Lihat keranjang <ArrowRight size={16} />
+              </a>
             </div>
-            <a href={link("keranjang")}>
-              Lihat keranjang <ArrowRight size={16} />
-            </a>
-          </div>
-        </section>
+          </section>
+          <ProductInfo d={d} p={product} s={seller} link={link} />
+        </>
       );
     if (page === "keranjang")
       return (
@@ -2145,8 +2175,8 @@ export function Market({
           {staff ? (
             <strong>Admin OMZETARA</strong>
           ) : (
-            <a href={link("jual")}>
-              <ShopIcon size={17} /> {d.mine ? "Toko saya" : "Buka toko"}
+            <a href={link("akun")}>
+              <UserRound size={17} /> {me ? "Profil" : "Masuk"}
             </a>
           )}
           <button aria-label="Muat ulang" onClick={() => location.reload()}>

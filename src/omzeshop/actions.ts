@@ -15,6 +15,13 @@ const id = z.string().uuid(),
   description = z.string().trim().max(1000),
   percent = z.number().int().min(0).max(100);
 const shop = z.discriminatedUnion("op", [
+  z.object({
+    op: z.literal("rate"),
+    invoice: id,
+    item: id,
+    score: z.number().int().min(1).max(5),
+    note: z.string().trim().max(400),
+  }),
   z.object({ op: z.literal("avatar"), remove: z.boolean() }),
   z.object({
     op: z.literal("profile"),
@@ -192,6 +199,25 @@ export async function changeShop(input: unknown, file?: File): Promise<Reply> {
   if (!rateLimit("shop:" + a + ":" + p.op, p.op === "gps" ? 30 : 20, 60000).ok)
     return { error: "Tunggu sebentar sebelum mencoba lagi." };
   const db = createAdminClient();
+  if (p.op === "rate") {
+    const { invoice, item, score, note } = p;
+    const { error } = await db.rpc("shop_rate", {
+      a,
+      invoice,
+      item,
+      score,
+      note,
+    });
+    if (!error) return {};
+    return {
+      error:
+        error.code === "23505"
+          ? "Produk ini sudah dinilai untuk pesanan tersebut."
+          : error.code === "42501"
+            ? "Hanya pembeli yang sudah menerima produk ini yang bisa menilai."
+            : "Penilaian belum tersimpan. Coba lagi nanti.",
+    };
+  }
   if (p.op === "avatar") {
     const state = await readShop(false);
     if (!state?.me || state.blocked) return { error: "Akun tidak tersedia." };

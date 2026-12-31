@@ -101,10 +101,14 @@ export function Credits({
   );
   const [chosen, pick] = useState(""),
     [amount, change] = useState(50000);
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get("store");
+    if (id) pick(id);
+  }, []);
   const shop = eligible.find((s) => s.id === chosen) || eligible[0];
   const current = d.wallets?.find((w) => w.store === shop?.id);
   return (
-    <section className="os-panel">
+    <section id="omzepay" className="os-panel">
       <h2>OMZEPAY</h2>
       <p>
         Saldo dititipkan langsung ke toko yang dipilih dan hanya bisa

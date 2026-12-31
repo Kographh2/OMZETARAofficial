@@ -124,12 +124,24 @@ export async function checkout(
       expires: qr.expiresAt.toISOString(),
     };
   } else {
+    details = { ...base, ...await issueBillingCode(config, ch, i, ref, x.amount) };
+  }
+  const saved = await db.rpc("billing_ready", { i, details });
+  if (saved.error) throw Error("SAVE");
+  return { ...x, ...details, state: "pending" };
+}
+
+// Shared OMZETARA VA/retail adapter. The caller supplies a persisted server reference.
+export async function issueBillingCode(
+  config: NonNullable<ReturnType<typeof billingConfig>>,
+  ch: string, i: string, ref: string, amount: number,
+) {
     const result = await binderPayRequest(
       "/v1.0/transfer-va/create-va",
       {
         virtualAccountName: "OMZETARA " + i.slice(0, 8),
         trxId: ref,
-        totalAmount: { value: String(x.amount), currency: "IDR" },
+        totalAmount: { value: String(amount), currency: "IDR" },
         virtualAccountTrxType: "C",
         expiredDate: formatJakartaIso(new Date(Date.now() + 3600000)),
         additionalInfo: { channel: ch },
@@ -142,20 +154,15 @@ export async function checkout(
     if (
       v.trxId !== ref ||
       v.additionalInfo.channel !== ch ||
-      ![x.amount, x.amount + fee].includes(v.totalAmount.value) ||
+      ![amount, amount + fee].includes(v.totalAmount.value) ||
       Date.parse(v.expiredDate) <= Date.now()
     )
       throw Error("MISMATCH");
-    details = {
-      ...base,
+    return {
       expected: v.totalAmount.value,
       fee,
       code: v.virtualAccountNo,
       contract: v.additionalInfo.contractId,
       expires: v.expiredDate,
     };
-  }
-  const saved = await db.rpc("billing_ready", { i, details });
-  if (saved.error) throw Error("SAVE");
-  return { ...x, ...details, state: "pending" };
 }

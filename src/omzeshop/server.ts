@@ -51,6 +51,13 @@ export async function readShop(staff: boolean): Promise<Data | null> {
     "stores",
   ])
     data[k] ??= [];
+  if (a && (staff || data.me) && !data.blocked) {
+    const { data: wallet } = await createAdminClient().rpc("omzepay_state", {
+      a,
+      staff,
+    });
+    if (wallet) data.wallet = wallet;
+  }
   if (!staff && !data.blocked) {
     const ratings = await createAdminClient().rpc("shop_ratings", { a });
     data.ratings = ratings.data ?? undefined;

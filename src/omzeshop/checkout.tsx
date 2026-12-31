@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { AccountWallet } from "./account-wallet";
+import { useRef, useState } from "react";
 import { requestQR } from "./pay";
 import { date, rupiah, type Data } from "./model";
-import { QrCode, Wallet } from "lucide-react";
+import { QrCode } from "lucide-react";
 
 export function PayCode({
   store,
@@ -11,7 +12,7 @@ export function PayCode({
   notify,
 }: {
   store: string;
-  sale?: string;
+  sale: string;
   amount: number;
   notify: (s: string) => void;
 }) {
@@ -26,11 +27,7 @@ export function PayCode({
     wait(true);
     try {
       key.current ||= crypto.randomUUID();
-      const result = await requestQR(
-        sale
-          ? { store, sale, key: key.current }
-          : { store, key: key.current, amount },
-      );
+      const result = await requestQR({ store, sale, key: key.current });
       if ("error" in result) {
         notify(result.error);
         return;
@@ -52,17 +49,12 @@ export function PayCode({
     return (
       <button
         type="button"
-        disabled={pending || (!sale && (amount < 10000 || amount > 1000000))}
+        disabled={pending}
         className="os-primary"
         onClick={load}
       >
         <QrCode size={18} />
-        {pending
-          ? "Menyiapkan QRIS…"
-          : sale
-            ? "Tampilkan QRIS"
-            : "Isi saldo via QRIS"}{" "}
-        · {rupiah(amount)}
+        {pending ? "Menyiapkan QRIS…" : "Tampilkan QRIS"} · {rupiah(amount)}
       </button>
     );
   return (
@@ -90,101 +82,47 @@ export function PayCode({
 
 export function Credits({
   d,
+  run,
   notify,
-}: {
-  d: Data;
-  notify: (s: string) => void;
-}) {
-  const eligible = d.stores.filter(
-    (s) =>
-      s.id !== d.mine && d.wallets?.some((w) => w.store === s.id && w.credit),
-  );
-  const [chosen, pick] = useState(""),
-    [amount, change] = useState(50000);
-  useEffect(() => {
-    const id = new URLSearchParams(location.search).get("store");
-    if (id) pick(id);
-  }, []);
-  const shop = eligible.find((s) => s.id === chosen) || eligible[0];
-  const current = d.wallets?.find((w) => w.store === shop?.id);
+}: Parameters<typeof AccountWallet>[0]) {
+  const old = d.wallets?.filter((w) => w.balance > 0) ?? [];
   return (
     <section id="omzepay" className="os-panel">
-      <h2>OMZEPAY</h2>
-      <p>
-        Saldo dititipkan langsung ke toko yang dipilih dan hanya bisa
-        dibelanjakan di toko itu. Tidak bisa diuangkan atau dipindahkan.
-      </p>
-      {shop ? (
-        <>
-          <label>
-            Toko penerima
-            <select value={shop.id} onChange={(e) => pick(e.target.value)}>
-              {eligible.map((s) => (
-                <option value={s.id} key={s.id}>
-                  {s.name} · {s.city}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="os-wallet">
-            <Wallet />
-            <small>{shop.name}</small>
-            <h2>{rupiah(current?.balance || 0)}</h2>
-          </div>
-          <label>
-            Isi saldo · Rp10.000 sampai Rp1.000.000
-            <input
-              value={amount || ""}
-              type="number"
-              min={10000}
-              max={1000000}
-              onChange={(e) => change(Number(e.target.value))}
-            />
-          </label>
-          <div className="os-row">
-            {[25000, 50000, 100000].map((v) => (
-              <button
-                key={v}
-                aria-pressed={v === amount}
-                onClick={() => change(v)}
-              >
-                {rupiah(v)}
-              </button>
-            ))}
-          </div>
-          <PayCode
-            key={shop.id + ":" + amount + ":" + current?.balance}
-            store={shop.id}
-            amount={amount}
-            notify={notify}
-          />
-        </>
-      ) : (
-        <small>Belum ada toko yang mengaktifkan OMZEPAY.</small>
+      <AccountWallet d={d} run={run} notify={notify} />
+      {(old.length > 0 || !!d.history?.length) && (
+        <details>
+          <summary>Kredit toko lama · terpisah dari akun</summary>
+          {old.map((w) => (
+            <p key={w.store}>
+              {d.stores.find((s) => s.id === w.store)?.name ?? "Toko"} ·{" "}
+              {rupiah(w.balance)}
+            </p>
+          ))}
+          <p>
+            Hanya dapat digunakan di toko asal. Kredit ini tidak dapat ditarik.
+          </p>
+          {!d.history ? (
+            <p>Riwayat belum tersedia.</p>
+          ) : !d.history.length ? (
+            <p>Belum ada transaksi.</p>
+          ) : (
+            d.history.map((tx, i) => (
+              <div className="os-row spread" key={i}>
+                <span>
+                  {d.stores.find((x) => x.id === tx.tenant_id)?.name || "Toko"}{" "}
+                  · {tx.amount > 0 ? "Isi saldo" : "Belanja"}
+                  <br />
+                  <small>{date(tx.created_at)}</small>
+                </span>
+                <strong>
+                  {tx.amount > 0 ? "+" : ""}
+                  {rupiah(tx.amount)}
+                </strong>
+              </div>
+            ))
+          )}
+        </details>
       )}
-      <details>
-        <summary>Riwayat OMZEPAY · semua toko</summary>
-        {!d.history ? (
-          <p>Riwayat belum tersedia.</p>
-        ) : !d.history.length ? (
-          <p>Belum ada transaksi.</p>
-        ) : (
-          d.history.map((tx, i) => (
-            <div className="os-row spread" key={i}>
-              <span>
-                {d.stores.find((x) => x.id === tx.tenant_id)?.name || "Toko"} ·{" "}
-                {tx.amount > 0 ? "Isi saldo" : "Belanja"}
-                <br />
-                <small>{date(tx.created_at)}</small>
-              </span>
-              <strong>
-                {tx.amount > 0 ? "+" : ""}
-                {rupiah(tx.amount)}
-              </strong>
-            </div>
-          ))
-        )}
-      </details>
     </section>
   );
 }

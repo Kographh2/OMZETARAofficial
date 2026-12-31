@@ -6,13 +6,13 @@
 2. Hubungkan store.omzetara.biz.id ke proyek Next.js yang sama melalui Domains di Vercel. Ikuti target DNS yang diberikan dan tunggu HTTPS aktif. Jalur alternatif tersedia di /omzeshop.
 3. Pengguna masuk kembali setelah perubahan cookie. Di Supabase Auth periksa templat Magic Link dan Confirm signup yang digunakan proyek. Sertakan kode {{ .Token }} untuk login email. Pertahankan tautan yang diperlukan aplikasi lain pada proyek bersama. Uji pengguna lama dan baru.
 4. Di /super-admin/merchant hubungkan proyek langsung milik merchant. Aktifkan QRIS untuk merchant dan kanal web di /pembayaran. Pastikan konfigurasi gateway produksi dan webhook bertanda tangan mengarah ke /api/payments/webhook/binderpay pada host produksi.
-5. Di /super-admin/omzeshop setujui toko, lalu buka Pengaturan pembayaran. Masukkan slug toko POS dengan pemilik yang sama, nama bank dan empat digit akhir rekening terverifikasi. Periksa persetujuan penyedia sebelum aktivasi. Aktifkan kredit OMZEPAY hanya setelah persetujuan tertulis penyedia dan tinjauan hukum untuk layanan tersebut.
+5. Di /super-admin/omzeshop setujui toko, lalu buka Pengaturan pembayaran. Masukkan slug toko POS dengan pemilik yang sama, nama bank dan empat digit akhir rekening terverifikasi. Periksa persetujuan penyedia sebelum aktivasi. Izin kredit toko hanya mengatur penggunaan saldo toko lama.
 6. Periksa checkout dari akun pembeli lain. Toko sendiri tidak dapat dibeli dari akun pemilik. Pastikan pesanan QRIS tetap menunggu sampai webhook terverifikasi dan saldo hanya berubah sekali. Periksa transaksi tertahan dengan catatan penyedia sebelum melakukan koreksi.
 
 ## Operasional
 
 - QRIS diterbitkan dari Pesanan setelah checkout. Selama kode aktif, ikuti waktu kedaluwarsanya. Pemindaian tidak mengubah status menjadi lunas.
-- OMZEPAY adalah kredit pembeli per toko. Isi lewat QRIS Rp10.000 sampai Rp1.000.000. Kredit tidak dapat ditransfer, ditarik atau dipakai di toko lain.
+- OMZEPAY adalah saldo akun. Kredit toko lama hanya berlaku di toko asal. Tagihan toko yang sudah diterbitkan sebelum migrasi tetap diproses melalui referensi lama.
 - Dana QRIS dibayarkan langsung ke merchant. Saldo pencairan penjual hanya mencakup subsidi promo setelah biaya layanan Rp50 per pesanan, minimum nol. Rekonsiliasi sisa biaya secara terpisah. Transfer dilakukan manual setelah verifikasi rekening dan antrean hari kerja. Catat referensi bank setelah transfer berhasil.
 - Tarif JNE dan J&T merupakan estimasi berdasarkan berat dan pengaturan tarif. Penjual memasukkan resi secara manual. GPS memerlukan izin perangkat kurir lokal.
 - Untuk pengujian lokal gunakan basis data terisolasi. Jalankan tests/omzeshop.sql setelah 0044 dan tests/shop-live.sql setelah 0045 dengan fixture sebelumnya. Jangan jalankan fixture pada produksi.
@@ -50,4 +50,26 @@ Jalankan [0047_shop_reviews.sql](../supabase/migrations/0047_shop_reviews.sql) s
 
 - Setelah masuk, pilih Akun → Buka toko. Pengajuan dan perubahan profil toko memerlukan persetujuan Admin OMZETARA sebelum tayang.
 - Di Pesanan, konfirmasikan penerimaan barang, lalu pilih Beri penilaian untuk tiap produk. Satu penilaian berlaku untuk satu jenis produk per pesanan, termasuk jika jumlah belinya lebih dari satu. Komentar opsional tampil secara publik tanpa identitas pemesan. Detail produk menampilkan tiga komentar terbaru dan persentase dari seluruh penilaian yang memenuhi syarat.
-- Beranda menunjukkan saldo per toko yang mengaktifkan kredit OMZEPAY. Geser daftar saldo lalu ketuk nama toko untuk membuka rincian di Akun.
+- Beranda menampilkan saldo tersedia untuk akun yang masuk. Pilih OMZEPAY untuk melihat mutasi, tagihan aktif dan dana ditahan.
+
+## Saldo akun OMZEPAY
+
+Pasang [0048_omzepay_channels.sql](../supabase/migrations/0048_omzepay_channels.sql) setelah 0047. Koordinasikan perubahan dengan deployment aplikasi karena migrasi menghentikan penerbitan tagihan isi kredit toko lama. Pastikan endpoint webhook produksi menggunakan implementasi Next.js yang telah diperbarui sebelum mengaktifkan setoran.
+
+Saldo dihitung di PostgreSQL dari transaksi milik akun terautentikasi. Penjualan merchant, kas toko, biaya kanal, subsidi, dan kredit per toko tidak menjadi sumber saldo ini. Tidak ada pemindahan saldo antar akun atau pembayaran ke penjual independen melalui saldo ini. Checkout toko tetap memakai QRIS langsung atau kredit toko lama. Jangan menerima setoran pelanggan jika manfaat dan pencairan dana belum siap.
+
+### Pengaturan dan pemeriksaan sebelum rilis
+
+- Konfigurasi database privat public.omzepay_config memiliki dua sakelar terpisah, deposits dan withdrawals. Keduanya nonaktif pada instalasi awal. Hanya operator database berwenang yang mengubah konfigurasi ini. Tidak ada kunci pembayaran baru. Gunakan konfigurasi pembayaran platform OMZETARA yang sudah ada.
+- Tunggu persetujuan untuk penggunaan kanal isi saldo, tinjauan hukum dan kesiapan rekonsiliasi serta prosedur identifikasi nasabah. Jangan mengaktifkan transaksi nyata hanya untuk menguji tampilan. Dukungan pembayaran ritel biasa tidak membuktikan dukungan isi saldo atau tarik tunai.
+- Jalankan tests/omzepay-channels.sql di database terisolasi dengan fixture tests/shop-live.sql. Uji integrasi resmi sebelum produksi. Pastikan notifikasi QRIS dan gerai mengarah ke /api/payments/webhook/binderpay. Referensi OPQ dan OPR dikhususkan untuk saldo pribadi. Jangan alihkan ke endpoint POS lama.
+- Nominal Rp10.000 sampai Rp1.000.000 per permintaan. Satu tagihan aktif per akun. Bila biaya ditambahkan penyedia, total tagihan harus sama dengan nominal ditambah biaya. Hanya pokok yang masuk ke saldo setelah webhook terverifikasi. Transaksi kedaluwarsa atau akun yang diblokir saat pembayaran diterima masuk pemeriksaan.
+- Jangan memindahkan dana dari merchant independen ke akun melalui perubahan tabel manual. Hanya tagihan platform dengan identitas dan nominal yang cocok dapat menambah saldo.
+
+### Penarikan manual
+
+Pemilik akun mengirim nama bank dan empat digit terakhir sebagai petunjuk pencocokan. Verifikasi identitas dan data rekening lengkap melalui prosedur terpisah yang aman. Petunjuk rekening saja tidak cukup untuk transfer.
+
+Di /super-admin/omzeshop pilih OMZEPAY. Periksa permintaan, tolak jika verifikasi gagal atau setujui sebelum transfer bank. Pastikan status sudah disetujui sebelum membayar. Hanya petugas yang menyetujui dapat mencatat transfer dengan referensi unik setelah bukti bank diterima. Bila jaringan bermasalah, periksa mutasi bank dan audit sebelum melakukan tindakan apa pun. Jangan mengirim uang dua kali. Persetujuan tidak otomatis mengirim uang. Penolakan sebelum persetujuan melepaskan dana yang ditahan.
+
+Rekonsiliasi manual diperlukan untuk pengembalian dana, transaksi dalam pemeriksaan dan transfer bermasalah setelah persetujuan. Pencairan melalui QRIS atau kasir minimarket tidak tersedia.

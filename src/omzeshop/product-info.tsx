@@ -241,44 +241,20 @@ export function HomeBalance({
   d: Data;
   link: (path: string) => string;
 }) {
-  const wallets =
-    d.wallets
-      ?.filter(
-        (w) =>
-          w.credit &&
-          w.store !== d.mine &&
-          d.stores.some((s) => s.approved && s.id === w.store),
-      )
-      .sort((a, b) => b.balance - a.balance) ?? [];
   return (
     <section aria-label="OMZEPAY" className="os-paystrip">
       <a href={link("akun#omzepay")}>
         <Wallet size={20} />
         OMZEPAY
       </a>
-      {d.me ? (
-        wallets.length ? (
-          <div>
-            {wallets.map((w) => (
-              <a
-                key={w.store}
-                href={link(
-                  "akun?store=" + encodeURIComponent(w.store) + "#omzepay",
-                )}
-              >
-                <small>{d.stores.find((s) => s.id === w.store)?.name}</small>
-                <strong>{rupiah(w.balance)}</strong>
-              </a>
-            ))}
-          </div>
-        ) : (
-          <small>Belum ada saldo toko aktif</small>
-        )
-      ) : (
-        <a href={link("akun")}>
-          Masuk untuk lihat saldo <ChevronRight size={15} />
-        </a>
-      )}
+      <a href={link("akun#omzepay")}>
+        {d.me
+          ? d.wallet
+            ? rupiah(d.wallet.available)
+            : "Saldo belum tersedia"
+          : "Masuk untuk lihat saldo"}
+        <ChevronRight size={15} />
+      </a>
     </section>
   );
 }

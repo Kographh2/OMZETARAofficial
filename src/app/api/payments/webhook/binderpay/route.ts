@@ -70,7 +70,8 @@ export async function POST(request: Request) {
     return new Response(null, { status: 400 });
   }
   const ref = payload?.trxId;
-  if (typeof ref === "string" && ref.startsWith("OMV")) {
+  const shopRetail = typeof ref==="string" && ref.startsWith("OPR");
+  if (typeof ref === "string" && (ref.startsWith("OMV") || shopRetail)) {
     const parsed = z
       .object({
         trxId: z.string(),
@@ -93,6 +94,22 @@ export async function POST(request: Request) {
     )
       return new Response(null, { status: 400 });
     const db = createAdminClient();
+    if(shopRetail){
+      const v=parsed.data;
+      const partner=request.headers.get("x-partner-id")?.trim();
+      const cfg=billingConfig();
+      if(!partner || !cfg || cfg.environment!=="production" || partner!==cfg.partnerId ||
+        !["ALFAMART","INDOMARET"].includes(v.additionalInfo.channel) ||
+        !verifyBinderPayString(buildBinderPayStringToSign("POST","/v1.0/transfer-va/payment",rawBody,ts),request.headers.get("x-signature")||"",cfg))
+        return new Response(null,{status:401});
+      const {data,error}=await db.rpc("omzepay_confirm",{
+        i,issuer:partner,received:v.paidAmount.value,
+        event_key:createHash("sha256").update(rawBody).digest("hex"),outcome:"paid",
+        ch:v.additionalInfo.channel,code_in:v.virtualAccountNo,contract_in:v.additionalInfo.contractId
+      });
+      if(error||data!==true)return new Response(null,{status:error?503:409});
+      return NextResponse.json({responseCode:"2002500",responseMessage:"Successful"});
+    }
     const { data: x } = await db
       .from("billing_orders")
       .select("partner")
@@ -169,6 +186,16 @@ export async function POST(request: Request) {
   }
 
   const admin = createAdminClient();
+  if(event.providerReference.startsWith("OPQ")){
+    const i=event.providerReference.slice(3);
+    if(!z.string().uuid().safeParse(i).success || config.environment!=="production"||!billingConfig()||partnerId!==config.partnerId)return new Response(null,{status:403});
+    if(!["paid","refunded"].includes(event.status))return NextResponse.json(SUCCESS_BODY);
+    const amount=money.safeParse(payload.paidAmount??payload.totalAmount??payload.amount);
+    if(!amount.success||amount.data.value!==event.amountIdr)return new Response(null,{status:400});
+    const {data,error}=await admin.rpc("omzepay_confirm",{i,issuer:partnerId,received:event.amountIdr,event_key:createHash("sha256").update(rawBody).digest("hex"),outcome:event.status,ch:"QRIS",code_in:null,contract_in:payload.additionalInfo?.contractId??null});
+    if(error||data!==true)return new Response(null,{status:error?503:409});
+    return NextResponse.json(SUCCESS_BODY);
+  }
   if (/^OSQ[a-f0-9]{32}$/.test(event.providerReference)) {
     if (config.environment !== "production" || !billingConfig()) return new Response(null,{status:403});
     if (!["paid","refunded"].includes(event.status)) return NextResponse.json(SUCCESS_BODY);

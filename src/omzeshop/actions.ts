@@ -16,6 +16,15 @@ const id = z.string().uuid(),
   percent = z.number().int().min(0).max(100);
 const shop = z.discriminatedUnion("op", [
   z.object({
+    op: z.literal("accountWithdraw"),
+    key: id,
+    amount: money.min(10000).max(1000000),
+    bank: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z .-]{2,36} [0-9]{4}$/),
+  }),
+  z.object({
     op: z.literal("rate"),
     invoice: id,
     item: id,
@@ -87,6 +96,12 @@ const shop = z.discriminatedUnion("op", [
   z.object({ op: z.enum(["cancel", "finish"]), id }),
 ]);
 const admin = z.discriminatedUnion("op", [
+  z.object({
+    op: z.literal("accountProcess"),
+    id,
+    step: z.enum(["approve", "reject", "sent"]),
+    ref: z.string().trim().max(80).optional(),
+  }),
   z.object({
     op: z.literal("connect"),
     id,
@@ -199,6 +214,38 @@ export async function changeShop(input: unknown, file?: File): Promise<Reply> {
   if (!rateLimit("shop:" + a + ":" + p.op, p.op === "gps" ? 30 : 20, 60000).ok)
     return { error: "Tunggu sebentar sebelum mencoba lagi." };
   const db = createAdminClient();
+  if (p.op === "accountWithdraw") {
+    const { data, error } = await db.rpc("omzepay_begin", {
+      a,
+      k: p.key,
+      n: p.amount,
+      ch: "BANK",
+      issuer: null,
+      hint: p.bank,
+    });
+    return error || !data?.id
+      ? {
+          error:
+            error?.message === "BALANCE"
+              ? "Saldo akun tidak cukup."
+              : "Penarikan tidak tersedia atau masih ada transaksi dalam pemeriksaan.",
+        }
+      : { id: data.id };
+  }
+  if (p.op === "accountProcess") {
+    const { data, error } = await db.rpc("omzepay_process", {
+      a,
+      i: p.id,
+      step: p.step,
+      reference: p.ref ?? null,
+    });
+    return error || data !== true
+      ? {
+          error:
+            "Periksa status, hak petugas dan referensi transfer. Jangan ulangi transfer.",
+        }
+      : {};
+  }
   if (p.op === "rate") {
     const { invoice, item, score, note } = p;
     const { error } = await db.rpc("shop_rate", {

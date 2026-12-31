@@ -125,7 +125,27 @@ export type Ledger = {
   created_at: string;
   sale: string | null;
 };
+export type AccountEntry = {
+  id: string;
+  amount: number;
+  channel: string;
+  status: string;
+  created: string;
+  expires?: string;
+  bank?: string;
+  email?: string;
+  name?: string;
+};
 export type Data = {
+  wallet?: {
+    available: number;
+    held: number;
+    qris: boolean;
+    retail: boolean;
+    withdraw: boolean;
+    history: AccountEntry[] | null;
+    queue?: AccountEntry[] | null;
+  };
   ratings?: {
     counts: Record<string, Record<number, number>> | null;
     mine: Record<string, number> | null;

@@ -2,20 +2,15 @@
 import { actor } from "./server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/server";
-import { billingConfig, merchantAccess } from "@/lib/payments/billing";
+import {
+  billingConfig,
+  merchantAccess,
+  issueBillingCode,
+} from "@/lib/payments/billing";
 import { createBinderPayQris } from "@/lib/payments/binderpay";
 import { rateLimit } from "@/lib/rate-limit";
 const uuid = z.string().uuid();
-const params = z.union([
-  z.object({ store: uuid, key: uuid, sale: uuid }).strict(),
-  z
-    .object({
-      store: uuid,
-      key: uuid,
-      amount: z.number().int().min(10000).max(1000000),
-    })
-    .strict(),
-]);
+const params = z.object({ store: uuid, key: uuid, sale: uuid }).strict();
 export async function requestQR(
   input: unknown,
 ): Promise<
@@ -34,9 +29,9 @@ export async function requestQR(
   const { data, error } = await db.rpc("shop_prepare", {
     a,
     t: m.store,
-    sale_id: "sale" in m ? m.sale : null,
+    sale_id: m.sale,
     request_key: m.key,
-    deposit: "amount" in m ? m.amount : null,
+    deposit: null,
   });
   if (error || !data)
     return {
@@ -61,7 +56,7 @@ export async function requestQR(
       throw Error();
     const intent = await createBinderPayQris(
       {
-        orderId: "sale" in m ? m.sale : m.key,
+        orderId: m.sale,
         tenantId: data.merchant,
         amountIdr: data.amount,
         method: "qris",
@@ -91,4 +86,125 @@ export async function requestQR(
         "QRIS belum dapat diterbitkan. Periksa riwayat sebelum membayar kembali.",
     };
   }
+}
+
+const topup = z
+  .object({
+    key: uuid,
+    amount: z.number().int().min(10000).max(1000000),
+    channel: z.enum(["QRIS", "ALFAMART", "INDOMARET"]),
+  })
+  .strict();
+export async function accountTopup(input: unknown) {
+  const params = topup.safeParse(input);
+  const a = await actor(false);
+  const cfg = billingConfig();
+  if (
+    !a ||
+    !params.success ||
+    !rateLimit("omzepay:" + a, 8, 60000).ok ||
+    cfg?.environment !== "production"
+  )
+    return { error: "Periksa akun, nominal dan ketersediaan pembayaran." };
+  const { key, amount, channel } = params.data;
+  const db = createAdminClient();
+  const { data: x, error } = await db.rpc("omzepay_begin", {
+    a,
+    k: key,
+    n: amount,
+    ch: channel,
+    issuer: cfg.partnerId,
+    hint: null,
+  });
+  if (error || !x?.id)
+    return {
+      error:
+        error?.message === "HOLD"
+          ? "Buka tagihan aktif di riwayat sebelum mengisi saldo lagi."
+          : "Isi saldo belum tersedia. Periksa riwayat.",
+    };
+  if (!x.new) return { id: x.id as string };
+  try {
+    const i: string = x.id;
+    let details;
+    if (channel === "QRIS") {
+      const ref = "OPQ" + i;
+      const qr = await createBinderPayQris(
+        {
+          orderId: i,
+          tenantId: a,
+          amountIdr: x.amount,
+          method: "qris",
+          providerReference: ref,
+          idempotencyKey: i,
+        },
+        cfg,
+      );
+      if (!qr.qrContent || !qr.contractId || qr.providerReference !== ref)
+        throw Error();
+      details = {
+        code: qr.qrContent,
+        contract: qr.contractId,
+        expected: qr.providerAmountIdr,
+        fee: qr.feeAmountIdr ?? 0,
+        expires: qr.expiresAt.toISOString(),
+      };
+    } else
+      details = await issueBillingCode(cfg, channel, i, "OPR" + i, x.amount);
+    const result = await db.rpc("omzepay_issue", {
+      a,
+      i,
+      content: details.code,
+      contract_in: details.contract,
+      total: details.expected,
+      cost: details.fee,
+      expiry: details.expires,
+    });
+    if (result.error || result.data !== true) throw Error();
+    return { id: i };
+  } catch {
+    return {
+      error:
+        "Tagihan sedang diperiksa. Jangan bayar dua kali. Periksa riwayat.",
+    };
+  }
+}
+export async function accountTicket(i: string) {
+  const a = await actor(false);
+  if (
+    !a ||
+    !uuid.safeParse(i).success ||
+    !rateLimit("ticket:" + a, 20, 60000).ok
+  )
+    return null;
+  const { data: x } = await createAdminClient().rpc("omzepay_ticket", { a, i });
+  if (!x) return null;
+  const barcode =
+    x.channel === "QRIS"
+      ? undefined
+      : await import("bwip-js/node")
+          .then(
+            async ({ default: b }) =>
+              "data:image/png;base64," +
+              (
+                await b.toBuffer({
+                  bcid: "code128",
+                  text: x.code,
+                  scale: 4,
+                  height: 18,
+                  paddingwidth: 14,
+                  paddingheight: 3,
+                  backgroundcolor: "FFFFFF",
+                })
+              ).toString("base64"),
+          )
+          .catch(() => undefined);
+  return {
+    channel: String(x.channel),
+    amount: Number(x.total),
+    fee: Number(x.fee),
+    expires: String(x.expires),
+    barcode,
+    code: String(x.code),
+  };
 }

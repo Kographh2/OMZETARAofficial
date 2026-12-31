@@ -48,6 +48,7 @@ import {
   ProductInfo,
   HomeBalance,
 } from "./product-info";
+import { WalletQueue } from "./account-wallet";
 import { PayCode, Credits } from "./checkout";
 type Run = (
   p: Record<string, unknown>,
@@ -655,17 +656,22 @@ function Console({
         </a>
       </div>
       <div className="os-tabs">
-        {["Toko", "Pengguna", "Pesanan", "Penarikan", "Promo & ongkir"].map(
-          (name, i) => (
-            <button
-              key={i}
-              aria-current={i === tab ? "page" : undefined}
-              onClick={() => select(i)}
-            >
-              {name}
-            </button>
-          ),
-        )}
+        {[
+          "Toko",
+          "Pengguna",
+          "Pesanan",
+          "Penarikan toko",
+          "Promo & ongkir",
+          "OMZEPAY",
+        ].map((name, i) => (
+          <button
+            key={i}
+            aria-current={i === tab ? "page" : undefined}
+            onClick={() => select(i)}
+          >
+            {name}
+          </button>
+        ))}
       </div>
       <div className="os-stats">
         {[
@@ -680,6 +686,7 @@ function Console({
           </div>
         ))}
       </div>
+      {tab === 5 && <WalletQueue d={d} run={run} />}
       {tab <= 1 && (
         <input
           type="search"
@@ -747,7 +754,8 @@ function Console({
                           d.wallets?.find((w) => w.store === s.id)?.credit
                         }
                       />
-                      Aktifkan OMZEPAY jika program saldo toko sudah disetujui
+                      Izinkan penggunaan kredit toko lama (terpisah dari saldo
+                      akun)
                     </label>
                     <label className="os-row">
                       <input type="checkbox" required name="confirmed" />
@@ -1253,15 +1261,15 @@ function CartGroup({
               <label>
                 <input
                   type="radio"
-                  disabled={!issuer.credit}
+                  disabled={!issuer.credit || !issuer.balance}
                   checked={method === "omzepay"}
                   onChange={() => pay("omzepay")}
                 />{" "}
-                OMZEPAY ·{" "}
+                Kredit toko ·{" "}
                 {issuer.credit ? rupiah(issuer.balance) : "Belum tersedia"}
               </label>
               {method === "omzepay" && issuer.balance < cost.total && (
-                <a href={link("akun")}>Isi saldo di Akun</a>
+                <small>Kredit toko kurang. Pilih QRIS untuk melanjutkan.</small>
               )}
             </div>
           )}
@@ -2147,7 +2155,7 @@ export function Market({
           </div>
           <a href={link("pengaturan")}>Edit profil</a>
         </div>
-        <Credits d={d} notify={notify} />
+        <Credits d={d} notify={notify} run={run} />
         {accountLinks.map(({ key, label, icon: Icon }) => (
           <a className="os-menu" key={key} href={link(key)}>
             <Icon size={18} />
